@@ -154,6 +154,9 @@ public class ProxyServer extends NanoHTTPD {
         register("/device_204", new YoutubeiEndpoint("device_204"));
         // Everything else under /youtubei/v1 (liking, subscribing, notifications): answered with
         // an empty protobuf message rather than a 404, which the apps show as an error.
+        // 10.x reads video comments from the Google+ API; answered from InnerTube comments.
+        register("/plus/v1whitelisted/streams/http://www.youtube.com/*/activities/filtered", new PlusCommentsEndpoint());
+        register("/plus/v1whitelisted/activities/*/comments", new PlusCommentsEndpoint());
         register("/youtubei/v1/*", new YoutubeiEndpoint("unknown"));
         register("/youtubei/v1/*/*", new YoutubeiEndpoint("unknown"));
 

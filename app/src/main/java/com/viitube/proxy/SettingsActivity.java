@@ -411,7 +411,7 @@ public class SettingsActivity extends Activity {
 
         ryd = new CheckBox(this);
         ryd.setText("Show dislikes (Return YouTube Dislike)");
-        ryd.setChecked(config.getBool("ryd_enabled", false));
+        ryd.setChecked(config.getBool("ryd_enabled", true));
         option(screen, null, ryd,
                 "YouTube removed the public dislike count; this reads it back from the Return "
                         + "YouTube Dislike service and shows it on the dislike button and in the "

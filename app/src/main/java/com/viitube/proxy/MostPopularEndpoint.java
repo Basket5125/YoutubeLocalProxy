@@ -173,7 +173,7 @@ public class MostPopularEndpoint implements Endpoint {
 
         // Dislikes from Return YouTube Dislike, read for the whole page side by side.
         java.util.Map<String, String> dislikes = new java.util.HashMap<String, String>();
-        if (config.getBool("ryd_enabled", false)) {
+        if (config.getBool("ryd_enabled", true)) {
             java.util.List<String> ids = new java.util.ArrayList<String>();
             for (int i = 0; i < items.length(); i++) ids.add(items.optJSONObject(i) == null ? "" : items.optJSONObject(i).optString("id"));
             dislikes = InnertubeEndpoint.rydDislikes(ids, context, 2500);

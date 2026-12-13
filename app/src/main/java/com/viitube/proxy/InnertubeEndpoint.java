@@ -599,7 +599,7 @@ public class InnertubeEndpoint implements Endpoint {
             for (Video video : next) {
                 if (!isValidVideoId(video.id)) continue;
                 ENRICH_POOL.submit(new MetadataTask(video, config, context));
-                if (config.getYouTubeApiKey().isEmpty()) ENRICH_POOL.submit(new LikesTask(video, context, config.getBool("ryd_enabled", false)));
+                if (config.getYouTubeApiKey().isEmpty()) ENRICH_POOL.submit(new LikesTask(video, context, config.getBool("ryd_enabled", true)));
             }
         }
     }
@@ -851,7 +851,7 @@ public class InnertubeEndpoint implements Endpoint {
         page.video.id = videoId;
         Future<Runnable> metadata = ENRICH_POOL.submit(new MetadataTask(page.video, config, context));
         Future<Runnable> likes = config.getYouTubeApiKey().isEmpty()
-                ? ENRICH_POOL.submit(new LikesTask(page.video, context, config.getBool("ryd_enabled", false))) : null;
+                ? ENRICH_POOL.submit(new LikesTask(page.video, context, config.getBool("ryd_enabled", true))) : null;
 
         JSONObject response = post("next", watchNextPayload(videoId, config), config);
 
@@ -1265,9 +1265,137 @@ public class InnertubeEndpoint implements Endpoint {
         }
     }
 
+    // ------------------------------------------------------------------ replies
+
+    /** commentId -> youtube.com's token for the thread's replies (commentRepliesRenderer). */
+    private static final java.util.Map<String, String> REPLY_TOKENS =
+            new java.util.LinkedHashMap<String, String>(64, 0.75f, true) {
+                @Override
+                protected boolean removeEldestEntry(java.util.Map.Entry<String, String> eldest) {
+                    return size() > 600;
+                }
+            };
+
+    /** The replies read so far of one comment, with the token for the ones after them. */
+    private static final class LoadedReplies {
+        final List<Comment> replies = new ArrayList<Comment>();
+        String continuation = "";
+        boolean started;
+        long loadedAt;
+    }
+
+    private static final java.util.Map<String, LoadedReplies> REPLIES =
+            new java.util.LinkedHashMap<String, LoadedReplies>(8, 0.75f, true) {
+                @Override
+                protected boolean removeEldestEntry(java.util.Map.Entry<String, LoadedReplies> eldest) {
+                    return size() > MemoryBudget.entries(16);
+                }
+            };
+
+    /** Notes the replies token of every thread of a comments page. */
+    private static void rememberReplyTokens(JSONObject response) {
+        List<JSONObject> threads = new ArrayList<JSONObject>();
+        collectObjects(response, "commentThreadRenderer", threads, 200);
+        for (JSONObject thread : threads) {
+            String id = findFirst(thread, "commentId");
+            JSONObject replies = thread.optJSONObject("replies");
+            JSONObject renderer = replies == null ? null : replies.optJSONObject("commentRepliesRenderer");
+            if (id.isEmpty() || renderer == null) continue;
+            String token = replyContinuation(renderer);
+            if (!token.isEmpty()) {
+                synchronized (REPLY_TOKENS) {
+                    REPLY_TOKENS.put(id, token);
+                }
+            }
+        }
+    }
+
+    /** The token of a continuationItemRenderer under {@code node}: its endpoint, or its "Show more" button. */
+    private static String replyContinuation(Object node) {
+        List<JSONObject> items = new ArrayList<JSONObject>();
+        collectObjects(node, "continuationItemRenderer", items, 4);
+        for (JSONObject item : items) {
+            JSONObject endpoint = item.optJSONObject("continuationEndpoint");
+            JSONObject command = endpoint == null ? null : endpoint.optJSONObject("continuationCommand");
+            if (command == null) {
+                JSONObject button = item.optJSONObject("button");
+                JSONObject renderer = button == null ? null : button.optJSONObject("buttonRenderer");
+                JSONObject wrapper = renderer == null ? null : renderer.optJSONObject("command");
+                command = wrapper == null ? null : wrapper.optJSONObject("continuationCommand");
+            }
+            String token = command == null ? "" : command.optString("token", "");
+            if (!token.isEmpty()) return token;
+        }
+        return "";
+    }
+
+    /** Whether the comment has replies this tweak can read (its comments page was read first). */
+    static boolean hasReplies(String commentId) {
+        synchronized (REPLY_TOKENS) {
+            return REPLY_TOKENS.containsKey(commentId);
+        }
+    }
+
+    /** Up to {@code limit} replies of a comment, oldest first, as youtube.com lists them. */
+    static List<Comment> replies(String commentId, int limit, Config config) throws Exception {
+        String first;
+        synchronized (REPLY_TOKENS) {
+            first = REPLY_TOKENS.get(commentId);
+        }
+        List<Comment> out = new ArrayList<Comment>();
+        if (first == null) return out;
+        LoadedReplies loaded;
+        synchronized (REPLIES) {
+            loaded = REPLIES.get(commentId);
+            if (loaded == null || System.currentTimeMillis() - loaded.loadedAt > COMMENTS_MAX_AGE_MS) {
+                loaded = new LoadedReplies();
+                REPLIES.put(commentId, loaded);
+            }
+        }
+        synchronized (loaded) {
+            for (int request = 0; request < COMMENT_REQUESTS && loaded.replies.size() < limit; request++) {
+                if (loaded.started && loaded.continuation.isEmpty()) break;
+                String token = loaded.started ? loaded.continuation : first;
+                JSONObject response = post("next", new JSONObject()
+                        .put("context", context(config).getJSONObject("context")).put("continuation", token), config);
+                loaded.started = true;
+                loaded.loadedAt = System.currentTimeMillis();
+                int before = loaded.replies.size();
+                List<JSONObject> threads = new ArrayList<JSONObject>();
+                collectCommentEntities(response, threads, 200);
+                if (threads.isEmpty()) collectObjects(response, "commentViewModel", threads, 200);
+                attachToolbars(response, threads);
+                for (JSONObject thread : threads) {
+                    Comment reply = parseComment(thread);
+                    if (reply.text.isEmpty() && reply.author.isEmpty()) continue;
+                    boolean known = reply.id.equals(commentId);
+                    for (Comment seen : loaded.replies) known |= !reply.id.isEmpty() && reply.id.equals(seen.id);
+                    if (!known) loaded.replies.add(reply);
+                }
+                String next = replyContinuation(response);
+                loaded.continuation = next.equals(token) || loaded.replies.size() == before ? "" : next;
+            }
+            for (int i = 0; i < loaded.replies.size() && i < limit; i++) out.add(loaded.replies.get(i));
+            return out;
+        }
+    }
+
+    /** Whether YouTube has more replies than {@code shown}. */
+    static boolean hasMoreReplies(String commentId, int shown) {
+        LoadedReplies loaded;
+        synchronized (REPLIES) {
+            loaded = REPLIES.get(commentId);
+        }
+        if (loaded == null) return hasReplies(commentId);
+        synchronized (loaded) {
+            return loaded.replies.size() > shown || !loaded.continuation.isEmpty();
+        }
+    }
+
     /** One page's worth of threads, in whichever of the three shapes YouTube answered with. */
     private static void addComments(JSONObject response, LoadedComments loaded, int limit)
             throws JSONException {
+        rememberReplyTokens(response);
         List<JSONObject> threads = new ArrayList<JSONObject>();
         collectCommentEntities(response, threads, limit);
         attachToolbars(response, threads);
@@ -1499,6 +1627,49 @@ public class InnertubeEndpoint implements Endpoint {
         }
     }
 
+    /**
+     * The signed-in account's notification inbox (the bell of youtube.com), as videos: each
+     * notificationRenderer gives its video, message as the title and the time it was sent.
+     */
+    static List<Video> notifications(Config config) {
+        List<Video> videos = new ArrayList<Video>();
+        if (!YouTubeAuth.signedIn()) return videos;
+        try {
+            JSONObject response = post("notification/get_notification_menu", context(config)
+                    .put("notificationsMenuRequestType", "NOTIFICATIONS_MENU_REQUEST_TYPE_INBOX"), config);
+            collectNotifications(response, videos);
+        } catch (Exception e) {
+            android.util.Log.w("YouTubeAuth", "notifications failed: " + e);
+        }
+        return videos;
+    }
+
+    private static void collectNotifications(Object node, List<Video> out) {
+        if (node instanceof JSONArray) {
+            JSONArray array = (JSONArray) node;
+            for (int i = 0; i < array.length(); i++) collectNotifications(array.opt(i), out);
+            return;
+        }
+        if (!(node instanceof JSONObject)) return;
+        JSONObject object = (JSONObject) node;
+        JSONObject renderer = object.optJSONObject("notificationRenderer");
+        if (renderer != null) {
+            JSONObject watch = renderer.optJSONObject("navigationEndpoint");
+            watch = watch == null ? null : watch.optJSONObject("watchEndpoint");
+            String id = watch == null ? "" : watch.optString("videoId", "");
+            if (!id.isEmpty()) {
+                Video video = new Video();
+                video.id = id;
+                video.title = text(renderer.optJSONObject("shortMessage"));
+                video.published = text(renderer.optJSONObject("sentTimeText"));
+                out.add(video);
+            }
+            return;
+        }
+        java.util.Iterator<String> keys = object.keys();
+        while (keys.hasNext()) collectNotifications(object.opt(keys.next()), out);
+    }
+
     private static final long ACCOUNT_FEED_TTL = 2L * 60 * 1000;
     /** browseId -> {videos, time, limit asked}. */
     private static final java.util.Map<String, Object[]> ACCOUNT_FEEDS = new java.util.HashMap<String, Object[]>();
@@ -1564,7 +1735,8 @@ public class InnertubeEndpoint implements Endpoint {
     }
 
     private static final java.util.regex.Pattern LOCKUP_VIDEO_COUNT =
-            java.util.regex.Pattern.compile("\"text\":\"([\\d,.\\s]+)\\s*videos?\"");
+            // "12 videos", "12 filmów": the count badge of the thumbnail, in any language.
+            java.util.regex.Pattern.compile("\"text\":\"(\\d[\\d,.\\s\u00a0]*)\\s*[^\"\\d:]+\"");
     private static final java.util.regex.Pattern LOCKUP_THUMBNAIL =
             java.util.regex.Pattern.compile("\"url\":\"(https:[^\"]+)\"");
 
@@ -1692,7 +1864,10 @@ public class InnertubeEndpoint implements Endpoint {
         JSONObject requestContext = InnertubeEndpoint.context(config);
         JSONObject client = requestContext.getJSONObject("context").getJSONObject("client")
                 .put("clientScreen", "WATCH")
-                .put("originalUrl", "https://www.youtube.com/watch?v=" + videoId);
+                .put("originalUrl", "https://www.youtube.com/watch?v=" + videoId)
+                // English, so "3 days ago" can be turned into a date (toAtomDate); in other
+                // languages every comment ended up dated now.
+                .put("hl", "en");
         return requestContext;
     }
 
@@ -1810,7 +1985,7 @@ public class InnertubeEndpoint implements Endpoint {
                 futures.add(completion.submit(new MetadataTask(video, config, context)));
                 submitted++;
             }
-            boolean ryd = config.getBool("ryd_enabled", false);
+            boolean ryd = config.getBool("ryd_enabled", true);
             if (fetchFullMetadata || ryd) {
                 // With a Data API key the likes are YouTube's own; Return YouTube Dislike then
                 // only adds the dislikes.

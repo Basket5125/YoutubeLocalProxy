@@ -59,6 +59,19 @@ final class YoutubeiResponses {
      */
     private static final ThreadLocal<String> LANGUAGE = new ThreadLocal<String>();
 
+    /** The app version of this request's thread, for what only some versions understand. */
+    private static final ThreadLocal<Integer> CLIENT_VERSION = new ThreadLocal<Integer>();
+
+    static void setClientVersion(int major) {
+        CLIENT_VERSION.set(major);
+    }
+
+    /** The share intent endpoint (106983893) came with 11.x; 10.x leaves such an item dead. */
+    private static boolean shareIntentKnown() {
+        Integer major = CLIENT_VERSION.get();
+        return major == null || major >= 11;
+    }
+
     static void setLanguage(String hl) {
         LANGUAGE.set(hl == null ? "" : hl.toLowerCase(Locale.US));
     }
@@ -72,6 +85,14 @@ final class YoutubeiResponses {
     static String tr(String english) {
         if (!isPolish()) return english;
         if ("Sort by".equals(english)) return "Sortuj według";
+        if ("What to Watch".equals(english)) return "Polecane";
+        if ("History".equals(english)) return "Historia";
+        if ("Popular on YouTube".equals(english)) return "Popularne w YouTube";
+        if ("Recommended".equals(english)) return "Polecane";
+        if ("My videos".equals(english)) return "Moje filmy";
+        if ("Notifications".equals(english)) return "Powiadomienia";
+        if ("Recommended channel for you".equals(english)) return "Polecany kanał dla Ciebie";
+        if ("Best of YouTube".equals(english)) return "Najlepsze w YouTube";
         if ("Upload".equals(english)) return "Prześlij";
         if ("Save to playlist".equals(english)) return "Zapisz na playliście";
         if ("Play all".equals(english)) return "Odtwórz wszystko";
@@ -189,7 +210,9 @@ final class YoutubeiResponses {
             else if ("day".equals(unit)) pl = amount == 1 ? "dzień" : "dni";
             else if ("week".equals(unit)) pl = "tyg.";
             else if ("month".equals(unit)) pl = "mies.";
-            else pl = "lat";
+            else if (amount == 1) pl = "rok";
+            else pl = amount % 10 >= 2 && amount % 10 <= 4 && (amount % 100 < 12 || amount % 100 > 14)
+                    ? "lata" : "lat";
             return amount + " " + pl + " temu";
         }
         return amount + " " + unit + (amount == 1 ? "" : "s") + " ago";
@@ -282,6 +305,7 @@ final class YoutubeiResponses {
         long views = parseCount(video.views);
         VideoListProto.AuthorData author = browseAuthor(video.channel, video.channelId);
         return new VideoListProto.CompactVideoRenderer()
+                .setRawMenu(videoMenu(video.id, video.title))
                 .setVideoId(video.id)
                 .setThumblist(browseThumbnails(hqThumbnail(video.id), 480, 360))
                 .setTitleData(browseRuns(video.title))
@@ -557,9 +581,37 @@ final class YoutubeiResponses {
      * one tab; version 11 shows tabs (Home, Trending, Account) above the feed, and older ones
      * get Home and Music tabs under a "What to watch" header.
      */
+    /** What the 10.x tabs show besides the feed: the signed-in account's own things. */
+    static final class HomeExtras {
+        /** The subscriptions feed (Subscriptions tab, channel shelves of Home). */
+        List<InnertubeEndpoint.Video> subscriptionVideos = new java.util.ArrayList<InnertubeEndpoint.Video>();
+        /** {id, name, avatar} of the subscribed channels: the bar over Subscriptions. */
+        List<String[]> channels = new java.util.ArrayList<String[]>();
+        /** The account's playlists {id, title, count, thumbnail...}, as library() takes them. */
+        List<String[]> playlists = new java.util.ArrayList<String[]>();
+        /** The account's channel (My videos), or empty. */
+        String ownChannel = "";
+        /** Header of the Account tab: the account's name, picture and channel banner. */
+        String accountName = "";
+        String accountPhoto = "";
+        String accountBanner = "";
+        /** Second shelf of Home: the chart, under the #PopularOnYouTube channel. */
+        List<InnertubeEndpoint.Video> popular = new java.util.ArrayList<InnertubeEndpoint.Video>();
+        String popularAvatar = POPULAR_AVATAR;
+        /** Newest uploads of the channel that uploaded last: the first shelf of Home. */
+        List<InnertubeEndpoint.Video> firstChannelVideos = new java.util.ArrayList<InnertubeEndpoint.Video>();
+    }
+
+    /** YouTube's auto-generated "#PopularOnYouTube" channel. */
+    static final String POPULAR_CHANNEL = "UCF0pVplsI8R5kcAqgtoRqoA";
+    /** That channel's picture, still on YouTube's image servers though the channel is gone. */
+    private static final String POPULAR_AVATAR = "https://yt3.ggpht.com/"
+            + "1iSJqBRmL9FGwCqisL_l8xWGV82F5z4j9oqbcGD1qQmmWXTlNtsiWBlSuIaBx7w4pzAtvLZhzMBjf4m0ew=s176-nd";
+
     static byte[] home(int clientMajorVersion, List<InnertubeEndpoint.Video> home,
                        List<InnertubeEndpoint.Video> second, long now,
-                       java.util.Map<String, String> avatars) {
+                       java.util.Map<String, String> avatars, boolean signedIn, HomeExtras extras) {
+        List<InnertubeEndpoint.Video> channelVideos = extras.subscriptionVideos;
         boolean v11Tabs = clientMajorVersion >= 11;
         VideoListProto.Root root = browseRoot();
         VideoListProto.Root.ResponseBody.SingleColumnBrowseResultsRenderer tabs =
@@ -568,11 +620,25 @@ final class YoutubeiResponses {
             tabs.addTab(tab("FEwhat_to_watch", "Home", true, 0, videoSections(home, now, true, avatars)));
             return finishBrowse(root, tabs, null);
         }
-        tabs.addTab(tab("FEwhat_to_watch", "Home", true, v11Tabs ? 65 : 0, videoSections(home, now)));
         if (!v11Tabs) {
-            tabs.addTab(tab("FEmusic", "Music", false, 0, videoSections(second, now)));
-            return finishBrowse(root, tabs, textHeader("What to watch"));
+            // 10.x: icon tabs like the 2015 redesign - Home (shelves), Subscriptions (or
+            // Trending when signed out) and Account.
+            tabs.addTab(homeShelves(home, now, avatars, 65, signedIn, extras));
+            if (signedIn && !channelVideos.isEmpty()) {
+                VideoListProto.Root.ResponseBody.SingleColumnBrowseResultsRenderer.Tabs subscriptions =
+                        tab("FEsubscriptions", "Subscriptions", false, 66, videoSections(channelVideos, now));
+                if (!extras.channels.isEmpty()) {
+                    subscriptions.getTabRender(0).getContentsEntry(0).getContentArray(0)
+                            .setSubMenu(channelBar(extras.channels));
+                }
+                tabs.addTab(subscriptions);
+            } else {
+                tabs.addTab(tab("FEtrending", "Trending", false, 67, videoSections(home, now)));
+            }
+            tabs.addTab(accountTab(signedIn, extras));
+            return finishBrowse(root, tabs, textHeader("YouTube"));
         }
+        tabs.addTab(tab("FEwhat_to_watch", "Home", true, 65, videoSections(home, now)));
         tabs.addTab(tab("FEtrending", "Trending", false, 67, videoSections(second, now)));
         VideoListProto.Root.ResponseBody.SingleColumnBrowseResultsRenderer.Tabs.TabRenderer
                 .ContentEntry.ContentData.ContentActualData account = tabContent();
@@ -583,6 +649,235 @@ final class YoutubeiResponses {
                                 .addText(browseRuns("Account")))));
         tabs.addTab(tab("FEaccount", "Account", false, 69, account));
         return finishBrowse(root, tabs, textHeader("YouTube"));
+    }
+
+    /**
+     * The 10.x Account tab, as the 2015 one: History, My videos, Watch
+     * later and Liked videos, then the account's playlists A-Z with their thumbnails.
+     */
+    private static VideoListProto.Root.ResponseBody.SingleColumnBrowseResultsRenderer.Tabs accountTab(
+            boolean signedIn, HomeExtras extras) {
+        List<VideoListProto.Root.ResponseBody.SingleColumnBrowseResultsRenderer.Tabs.TabRenderer
+                .ContentEntry.ContentData.ContentActualData> parts =
+                new java.util.ArrayList<VideoListProto.Root.ResponseBody.SingleColumnBrowseResultsRenderer
+                        .Tabs.TabRenderer.ContentEntry.ContentData.ContentActualData>();
+        VideoListProto.ItemSectionRenderer links = new VideoListProto.ItemSectionRenderer();
+        links.addIcsContent(new VideoListProto.ItemSectionRenderer.IcsContents().addAccountLink(
+                browseLink(tr("History"), 2, "FEhistory")));
+        if (signedIn) {
+            if (!extras.ownChannel.isEmpty()) {
+                links.addIcsContent(new VideoListProto.ItemSectionRenderer.IcsContents().addAccountLink(
+                        browseLink(tr("My videos"), 10, extras.ownChannel)));
+            }
+            links.addIcsContent(new VideoListProto.ItemSectionRenderer.IcsContents().addAccountLink(
+                    new VideoListProto.AccountTabLink()
+                            .setImage(browseThumbnails(BELL_ICON_URL, 48, 48))
+                            .addText(browseRuns(tr("Notifications")))
+                            .setNavigation(browseNavigation("FEnotifications_inbox", null, null))));
+            links.addIcsContent(new VideoListProto.ItemSectionRenderer.IcsContents().addAccountLink(
+                    browseLink(tr("Watch later"), ICON_WATCH_LATER, "VLWL")));
+        }
+        parts.add(tabContent().addSection(links));
+        List<String[]> sorted = new java.util.ArrayList<String[]>();
+        for (String[] playlist : extras.playlists) {
+            if (!playlist[0].equals("WL") && !playlist[0].equals("LL")) sorted.add(playlist);
+        }
+        java.util.Collections.sort(sorted, new java.util.Comparator<String[]>() {
+            @Override
+            public int compare(String[] a, String[] b) {
+                return a[1].compareToIgnoreCase(b[1]);
+            }
+        });
+        if (signedIn && !sorted.isEmpty()) {
+            VideoListProto.ItemSectionRenderer playlists = new VideoListProto.ItemSectionRenderer();
+            playlists.setHeader(new com.viitube.proxy.proto.SortMenuProto.TitleHeader(
+                    tr("Playlists") + " (A-Z)"));
+            for (String[] playlist : sorted) {
+                // Rows of a square thumbnail and the title, the count after it in grey: the
+                // compact link of 10.x has one line only.
+                String thumb = playlist[3].isEmpty() ? DEFAULT_PLAYLIST_THUMB : playlist[3];
+                String count = playlist[2].isEmpty() ? "" : videoCount(playlist[2]);
+                com.viitube.proxy.proto.ProtoWriter title = new com.viitube.proxy.proto.ProtoWriter();
+                com.viitube.proxy.proto.ProtoWriter name = new com.viitube.proxy.proto.ProtoWriter();
+                name.writeString(1, playlist[1]);
+                title.writeBytes(1, name.toByteArray());
+                if (!count.isEmpty()) {
+                    com.viitube.proxy.proto.ProtoWriter grey = new com.viitube.proxy.proto.ProtoWriter();
+                    grey.writeString(1, "  \u00b7  " + count);
+                    grey.writeUInt32(8, 0xFF909090);
+                    title.writeBytes(1, grey.toByteArray());
+                }
+                playlists.addIcsContent(new VideoListProto.ItemSectionRenderer.IcsContents().addAccountLink(
+                        new VideoListProto.AccountTabLink()
+                                .setImage(browseThumbnails(thumb, 120, 90))
+                                .setRawTitle(title.toByteArray())
+                                .setNavigation(browseNavigation("VL" + playlist[0], null, null))));
+            }
+            parts.add(tabContent().addSection(playlists));
+        }
+        VideoListProto.Root.ResponseBody.SingleColumnBrowseResultsRenderer.Tabs account =
+                tab("FEaccount", "Account", false, 69, parts.get(0));
+        if (signedIn && !extras.accountName.isEmpty()) {
+            // Tab header 7 (kia) -> activeAccountHeaderRenderer ivd {name 1, photo 2, banner 3}:
+            // the banner with the picture and name over it, as in the drawer.
+            com.viitube.proxy.proto.ProtoWriter header = new com.viitube.proxy.proto.ProtoWriter();
+            header.writeBytes(1, browseRuns(extras.accountName).toByteArray());
+            header.writeBytes(2, browseThumbnails(avatarOrDefault(extras.accountPhoto), 240, 240).toByteArray());
+            String banner = extras.accountBanner.isEmpty() ? DEFAULT_BANNER_URL : extras.accountBanner;
+            header.writeBytes(3, browseThumbnails(banner, 1060, 175).toByteArray());
+            if (!extras.ownChannel.isEmpty()) {
+                header.writeBytes(4, browseNavigation(extras.ownChannel, null, null).toByteArray());
+            }
+            com.viitube.proxy.proto.ProtoWriter tabHeader = new com.viitube.proxy.proto.ProtoWriter();
+            tabHeader.writeBytes(7, rawField(ACCOUNT_HEADER, header.toByteArray()));
+            account.getTabRender(0).setRaw(tabHeader.toByteArray());
+        }
+        for (int i = 1; i < parts.size(); i++) {
+            account.getTabRender(0).getContentsEntry(0).getContentArray(0).addC(parts.get(i));
+        }
+        return account;
+    }
+
+    /** Videos a home shelf shows before its "more" arrow (the app's default too). */
+    private static final int SHELF_COLLAPSED = 3;
+    private static final int SHELF_MAX = 9;
+    private static final int SHELF_MIXED = 6;
+    private static final int SHELF_CHANNELS = 8;
+    /** shelfRenderer content: verticalListRenderer (kfs 51431404 -> job {items = 1}). */
+    private static final int VERTICAL_LIST = 51431404;
+    /** The video entry of a 10.x vertical list (jod 60373625 -> jmy); it takes no compactVideo. */
+    private static final int SHELF_VIDEO = 60373625;
+
+    /**
+     * jmy, as cme binds it: videoId 1, thumbnail 2, title 3, details 5 (views and age), length
+     * 7, navigation 8, author 10.
+     */
+    private static byte[] shelfVideo(InnertubeEndpoint.Video video, long now) {
+        long views = parseCount(video.views);
+        String details = shortCount(views, "views");
+        String age = relativeTime(video.published, now);
+        if (!age.isEmpty()) details = details.isEmpty() ? age : details + " \u00b7 " + age;
+        com.viitube.proxy.proto.ProtoWriter item = new com.viitube.proxy.proto.ProtoWriter();
+        item.writeString(1, video.id);
+        item.writeBytes(2, browseThumbnails(hqThumbnail(video.id), 480, 360).toByteArray());
+        item.writeBytes(3, browseRuns(video.title).toByteArray());
+        item.writeBytes(5, browseRuns(details).toByteArray());
+        String length = lengthText(video.duration);
+        if (!length.isEmpty()) item.writeBytes(7, browseRuns(length).toByteArray());
+        item.writeBytes(8, new VideoListProto.NavigationData().setNavProperties(
+                new VideoListProto.NavigationData.NavData().setNavId(video.id)).toByteArray());
+        item.writeBytes(10, browseRuns(video.channel).toByteArray());
+        byte[] menu = videoMenu(video.id, video.title);
+        if (menu != null) item.writeBytes(24, menu);                              // ⋮ (jtz)
+        return item.toByteArray();
+    }
+
+    /**
+     * The Home tab of 10.x and 11.x: shelves, as those apps showed it. A channel with more
+     * than one video in the feed gets a shelf of its own under its name and avatar; the
+     * other videos are gathered into shelves of their own between them. Every shelf is an
+     * entry of the list by itself, because the app reads one renderer per entry.
+     */
+    private static VideoListProto.Root.ResponseBody.SingleColumnBrowseResultsRenderer.Tabs homeShelves(
+            List<InnertubeEndpoint.Video> videos, long now, java.util.Map<String, String> avatars,
+            int icon, boolean signedIn, HomeExtras extras) {
+        List<InnertubeEndpoint.Video> channelVideos = extras.subscriptionVideos;
+        // Channel shelves: the subscribed channels, newest upload first as the feed lists them.
+        java.util.Map<String, List<InnertubeEndpoint.Video>> byChannel =
+                new java.util.LinkedHashMap<String, List<InnertubeEndpoint.Video>>();
+        for (InnertubeEndpoint.Video video : channelVideos.isEmpty() ? videos : channelVideos) {
+            if (video.channelId == null || video.channelId.isEmpty()) continue;
+            List<InnertubeEndpoint.Video> list = byChannel.get(video.channelId);
+            if (list == null) byChannel.put(video.channelId, list = new java.util.ArrayList<InnertubeEndpoint.Video>());
+            list.add(video);
+        }
+        List<VideoListProto.Root.ResponseBody.SingleColumnBrowseResultsRenderer.Tabs.TabRenderer
+                .ContentEntry.ContentData.ContentActualData> channelParts =
+                new java.util.ArrayList<VideoListProto.Root.ResponseBody.SingleColumnBrowseResultsRenderer
+                        .Tabs.TabRenderer.ContentEntry.ContentData.ContentActualData>();
+        java.util.Set<String> shown = new java.util.HashSet<String>();
+        boolean first = !channelVideos.isEmpty();
+        for (java.util.Map.Entry<String, List<InnertubeEndpoint.Video>> entry : byChannel.entrySet()) {
+            List<InnertubeEndpoint.Video> own = entry.getValue();
+            if (first && extras.firstChannelVideos.size() > own.size()) own = extras.firstChannelVideos;
+            // The channel that uploaded last always opens Home; the others need two videos.
+            if ((!first && own.size() < 2) || channelParts.size() >= SHELF_CHANNELS) continue;
+            first = false;
+            String avatar = avatars.get(entry.getKey());
+            if (avatar == null || avatar.isEmpty()) avatar = own.get(0).channelAvatar;
+            channelParts.add(shelfPart(own.get(0).channel, null, avatarOrDefault(avatar), entry.getKey(), own, now));
+            for (int i = 0; i < own.size() && i < SHELF_MAX; i++) shown.add(own.get(i).id);
+        }
+        // Second: the chart under the #PopularOnYouTube channel, as a recommended channel.
+        List<InnertubeEndpoint.Video> chart = new java.util.ArrayList<InnertubeEndpoint.Video>();
+        for (InnertubeEndpoint.Video video : extras.popular.isEmpty() ? videos : extras.popular) {
+            if (chart.size() == SHELF_MAX) break;
+            if (shown.add(video.id)) chart.add(video);
+        }
+        VideoListProto.Root.ResponseBody.SingleColumnBrowseResultsRenderer.Tabs.TabRenderer
+                .ContentEntry.ContentData.ContentActualData popularPart = chart.isEmpty() ? null
+                : shelfPart("#PopularOnYouTube", tr("Recommended channel for you"),
+                        avatarOrDefault(extras.popularAvatar), POPULAR_CHANNEL, chart, now);
+        // The rest of the feed, in shelves of its own between the channels.
+        String mixedTitle = tr(signedIn ? "Recommended" : "Popular on YouTube");
+        List<VideoListProto.Root.ResponseBody.SingleColumnBrowseResultsRenderer.Tabs.TabRenderer
+                .ContentEntry.ContentData.ContentActualData> mixedParts =
+                new java.util.ArrayList<VideoListProto.Root.ResponseBody.SingleColumnBrowseResultsRenderer
+                        .Tabs.TabRenderer.ContentEntry.ContentData.ContentActualData>();
+        List<InnertubeEndpoint.Video> mixed = new java.util.ArrayList<InnertubeEndpoint.Video>();
+        for (InnertubeEndpoint.Video video : videos) {
+            if (shown.contains(video.id)) continue;
+            mixed.add(video);
+            if (mixed.size() == SHELF_MIXED) {
+                mixedParts.add(shelfPart(mixedTitle, null, null, null, mixed, now));
+                mixed = new java.util.ArrayList<InnertubeEndpoint.Video>();
+            }
+        }
+        if (!mixed.isEmpty()) mixedParts.add(shelfPart(mixedTitle, null, null, null, mixed, now));
+        List<VideoListProto.Root.ResponseBody.SingleColumnBrowseResultsRenderer.Tabs.TabRenderer
+                .ContentEntry.ContentData.ContentActualData> parts =
+                new java.util.ArrayList<VideoListProto.Root.ResponseBody.SingleColumnBrowseResultsRenderer
+                        .Tabs.TabRenderer.ContentEntry.ContentData.ContentActualData>();
+        if (!channelParts.isEmpty() && !channelVideos.isEmpty()) parts.add(channelParts.remove(0));
+        if (popularPart != null) parts.add(popularPart);
+        for (int i = 0; i < Math.max(channelParts.size(), mixedParts.size()); i++) {
+            if (i < mixedParts.size()) parts.add(mixedParts.get(i));
+            if (i < channelParts.size()) parts.add(channelParts.get(i));
+        }
+        if (parts.isEmpty()) return tab("FEwhat_to_watch", "Home", true, icon, videoSections(videos, now));
+        VideoListProto.Root.ResponseBody.SingleColumnBrowseResultsRenderer.Tabs homeTab =
+                tab("FEwhat_to_watch", "Home", true, icon, parts.get(0));
+        for (int i = 1; i < parts.size(); i++) {
+            homeTab.getTabRender(0).getContentsEntry(0).getContentArray(0).addC(parts.get(i));
+        }
+        return homeTab;
+    }
+
+    /**
+     * One 10.x/11.x shelf (kfq): title 1, avatar 2 (Thumbnails), content 5 = a vertical list
+     * of compact videos that shows three of them until it is expanded, endpoint 17 (the channel).
+     */
+    private static VideoListProto.Root.ResponseBody.SingleColumnBrowseResultsRenderer.Tabs.TabRenderer
+            .ContentEntry.ContentData.ContentActualData shelfPart(String title, String subtitle,
+                                                                  String avatar,
+                                                                  String channelId,
+                                                                  List<InnertubeEndpoint.Video> videos,
+                                                                  long now) {
+        com.viitube.proxy.proto.ProtoWriter list = new com.viitube.proxy.proto.ProtoWriter();
+        for (int i = 0; i < videos.size() && i < SHELF_MAX; i++) {
+            list.writeBytes(1, rawField(SHELF_VIDEO, shelfVideo(videos.get(i), now)));
+        }
+        list.writeUInt32(6, SHELF_COLLAPSED);
+        com.viitube.proxy.proto.ProtoWriter raw = new com.viitube.proxy.proto.ProtoWriter();
+        if (avatar != null) raw.writeBytes(2, browseThumbnails(avatar, 88, 88).toByteArray());
+        if (subtitle != null) raw.writeBytes(12, browseRuns(subtitle).toByteArray());
+        raw.writeBytes(5, rawField(VERTICAL_LIST, list.toByteArray()));
+        if (channelId != null) raw.writeBytes(17, browseNavigation(channelId, null, null).toByteArray());
+        VideoListProto.ShelfRenderer shelf = new VideoListProto.ShelfRenderer()
+                .setHeader(new VideoListProto.ShelfRenderer.ShelfHeader().addContent(
+                        new VideoListProto.ShelfRenderer.ShelfHeader.Contents().setShelfName(title)))
+                .setRaw(raw.toByteArray());
+        return tabContent().addShelf(shelf);
     }
 
     private static VideoListProto.AccountTabLink browseLink(String text, int icon, String browseId) {
@@ -613,6 +908,14 @@ final class YoutubeiResponses {
     /** The blue "+" the proxy draws (IconEndpoint): the app's own "+" icons are white. */
     private static final String ADD_ICON_URL = "http://127.0.0.1:8080/proxy/icon/add.png";
     private static final int ICON_WATCH_LATER = 3;
+    /** The bell of the 2015 Account tab: 10.18 has only a speech bubble for notifications. */
+    private static final String BELL_ICON_URL =
+            "https://www.gstatic.com/images/icons/material/system/2x/notifications_grey600_24dp.png";
+    /** YouTube's default channel art, the grey triangles the drawer shows too. */
+    private static final String DEFAULT_BANNER_URL =
+            "https://s.ytimg.com/yts/img/channels/c4/default_banner-vfl7DRgTn.png";
+    /** activeAccountHeaderRenderer, the extension of the 10.x tab header (kia). */
+    private static final int ACCOUNT_HEADER = 77195710;
     private static final int ICON_LIKES_PLAYLIST = 16;
     /** NavigationEndpoint field of createPlaylistServiceEndpoint (acmx): opens the app's dialog. */
     private static final int CREATE_PLAYLIST_ENDPOINT = 85650004;
@@ -760,21 +1063,26 @@ final class YoutubeiResponses {
         com.viitube.proxy.proto.ChannelBarProto bar = null;
         com.viitube.proxy.proto.ProtoMessage header = null;
         if (channelBar != null && !channelBar.isEmpty()) {
-            List<com.viitube.proxy.proto.ChannelBarProto.Channel> channels =
-                    new java.util.ArrayList<com.viitube.proxy.proto.ChannelBarProto.Channel>();
-            for (String[] channel : channelBar) {
-                channels.add(new com.viitube.proxy.proto.ChannelBarProto.Channel(
-                        channel[0], channel[1], avatarOrDefault(channel[2])));
-            }
             // The Subscriptions feed of 12.x: the channels, "ALL" at the end of them (the list
             // of every subscription) and "Videos only" over the feed.
-            bar = new com.viitube.proxy.proto.ChannelBarProto(channels).withAll(ALL_CHANNELS);
+            bar = channelBar(channelBar);
             String label = tr("Videos only");
             header = new com.viitube.proxy.proto.SortMenuProto(label, new String[]{label},
                     new com.viitube.proxy.proto.ProtoMessage[]{browseNavigation("FEsubscriptions", null, null)},
                     0).withoutIcon().header(label);
         }
         return videoList(identifier, title, videos, now, feedCards, avatars, bar, header);
+    }
+
+    /** The bar of subscribed channels over a feed, "ALL" at its end (10.x and 12.x alike). */
+    private static com.viitube.proxy.proto.ChannelBarProto channelBar(List<String[]> channelBar) {
+        List<com.viitube.proxy.proto.ChannelBarProto.Channel> channels =
+                new java.util.ArrayList<com.viitube.proxy.proto.ChannelBarProto.Channel>();
+        for (String[] channel : channelBar) {
+            channels.add(new com.viitube.proxy.proto.ChannelBarProto.Channel(
+                    channel[0], channel[1], avatarOrDefault(channel[2])));
+        }
+        return new com.viitube.proxy.proto.ChannelBarProto(channels).withAll(ALL_CHANNELS);
     }
 
     /** The browse id of the list of every subscribed channel (the bar's "ALL"). */
@@ -1184,7 +1492,7 @@ final class YoutubeiResponses {
      * aeai {text = 1, icon = 2, endpoint = 3}}): Save to playlist (the app's own dialog, which
      * lists the account's playlists) when signed in, and Share.
      */
-    private static byte[] videoMenu(String videoId, String title) {
+    static byte[] videoMenu(String videoId, String title) {
         com.viitube.proxy.proto.ProtoWriter menu = new com.viitube.proxy.proto.ProtoWriter();    // aeaj
         if (YouTubeAuth.signedIn()) {
             com.viitube.proxy.proto.ProtoWriter save = new com.viitube.proxy.proto.ProtoWriter(); // aeai
@@ -1193,12 +1501,16 @@ final class YoutubeiResponses {
             save.writeBytes(3, rawField(ADD_TO_PLAYLIST_ENDPOINT, stringField(1, videoId)));
             menu.writeBytes(1, rawField(66441108, save.toByteArray()));
         }
-        com.viitube.proxy.proto.ProtoWriter share = new com.viitube.proxy.proto.ProtoWriter();   // aeai
-        share.writeBytes(1, formattedBytes(tr("Share")));
-        share.writeBytes(2, iconBytes(ICON_SHARE));
-        share.writeBytes(3, shareEndpoint(videoId, title).toByteArray());
-        menu.writeBytes(1, rawField(66441108, share.toByteArray()));
-        return rawField(66439850, menu.toByteArray());
+        if (shareIntentKnown()) {
+            com.viitube.proxy.proto.ProtoWriter share = new com.viitube.proxy.proto.ProtoWriter(); // aeai
+            share.writeBytes(1, formattedBytes(tr("Share")));
+            share.writeBytes(2, iconBytes(ICON_SHARE));
+            share.writeBytes(3, shareEndpoint(videoId, title).toByteArray());
+            menu.writeBytes(1, rawField(66441108, share.toByteArray()));
+        }
+        byte[] items = menu.toByteArray();
+        // No item, no ⋮: the app shows the button for any menu, even an empty one.
+        return items.length == 0 ? null : rawField(66439850, items);
     }
 
     /** The post's text as runs, the linked ones opening their address. */
@@ -1264,6 +1576,8 @@ final class YoutubeiResponses {
             play.writeBytes(2, rawField(WATCH_ENDPOINT, watch.toByteArray()));
             play.writeBytes(4, stringField(1, tr("Play all")));
             vl.addRawField(50, rawField(95228729, play.toByteArray()));
+            // 10.x: its round Play all button opens the header's field 2 (kau.b).
+            if (!shareIntentKnown()) vl.addRawField(2, rawField(WATCH_ENDPOINT, watch.toByteArray()));
         }
         if (YouTubeAuth.signedIn() && !playlistId.equals("WL") && !playlistId.equals("LL")) {
             com.viitube.proxy.proto.ProtoWriter toggle = new com.viitube.proxy.proto.ProtoWriter(); // afqg
@@ -1362,6 +1676,7 @@ final class YoutubeiResponses {
         long views = parseCount(video.views);
         AndroidSearchProto.AuthorData author = searchAuthor(video.channel, video.channelId);
         return new AndroidSearchProto.CompactVideoRenderer()
+                .setRawMenu(videoMenu(video.id, video.title))
                 .setVideoId(video.id)
                 .setThumblist(searchThumbnails(hqThumbnail(video.id), 480, 360))
                 .setTitleData(searchRuns(video.title))
@@ -1561,6 +1876,7 @@ final class YoutubeiResponses {
         if (!video.channelId.isEmpty()) content.setNavigation(nextChannelNavigation(video.channelId));
         AndroidFullNextProto.AuthorData author = new AndroidFullNextProto.AuthorData().setAc(content);
         return new AndroidFullNextProto.CompactVideoRenderer()
+                .setRawMenu(videoMenu(video.id, video.title))
                 .setVideoId(video.id)
                 .setThumblist(nextThumbnails(hqThumbnail(video.id), 480, 360))
                 .setTitleData(nextRuns(video.title))
@@ -1613,7 +1929,6 @@ final class YoutubeiResponses {
                 .PlaylistPanelRenderer panel = new AndroidFullNextProto.Root.Contents
                 .SingleColumnWatchNextResults.PlaylistPanel.PlaylistPanelRenderer()
                         .setTitle(queue.title)
-                        .setTitleText(nextRuns(queue.title))
                         .setPlaylistId(queue.playlistId)
                         .setCurrentIndex(queue.index)
                         .setTotalVideos(Math.max(queue.total, queue.videos.size()));
@@ -1621,6 +1936,10 @@ final class YoutubeiResponses {
         String byline = total + (total == 1 ? " video" : " videos")
                 + (queue.author.isEmpty() ? "" : " \u00b7 " + queue.author);
         panel.setShortByline(nextRuns(byline)).setLongByline(nextRuns(byline));
+        // The line under the title is "<18> \u00b7 <7>": the count, then the owner (7 held the
+        // title before, so the line repeated the playlist's name instead of saying who made it).
+        panel.setOwnerByline(nextRuns(total + (total == 1 ? " video" : " videos")));
+        if (!queue.author.isEmpty()) panel.setTitleText(nextRuns(queue.author));
         for (int i = 0; i < queue.videos.size(); i++) {
             InnertubeEndpoint.Video video = queue.videos.get(i);
             AndroidFullNextProto.Root.Contents.SingleColumnWatchNextResults.PlaylistPanel
@@ -1670,8 +1989,31 @@ final class YoutubeiResponses {
             set.setPreviousButtonVideo(watchNavigation(queue.videos.get(queue.index - 1).id,
                     queue.playlistId, queue.index - 1));
         }
-        return autoplay(set);
+        AndroidFullNextProto.Root.Contents.SingleColumnWatchNextResults.Autoplay autoplay = autoplay(set);
+        // The shuffle and repeat buttons of the playlist panel are shown for the modes the
+        // answer has a set for (jad mode 2 SHUFFLE, 3 LOOP), each with the video it moves to.
+        int size = queue.videos.size();
+        if (size > 1) {
+            int random = (queue.index + 1 + new java.util.Random().nextInt(size - 1)) % size;
+            AndroidFullNextProto.WatchNavigation shuffled =
+                    watchNavigation(queue.videos.get(random).id, queue.playlistId, random);
+            int after = (queue.index + 1) % size;
+            int before = (queue.index - 1 + size) % size;
+            AndroidFullNextProto.WatchNavigation looped =
+                    watchNavigation(queue.videos.get(after).id, queue.playlistId, after);
+            autoplay.getAutoplay(0)
+                    .addSet(newSet().setMode(SET_SHUFFLE).setAutoplayVideo(shuffled)
+                            .setNextButtonVideo(shuffled).setAutonavVideo(autonav(shuffled)))
+                    .addSet(newSet().setMode(SET_LOOP).setAutoplayVideo(looped)
+                            .setNextButtonVideo(looped).setAutonavVideo(autonav(looped))
+                            .setPreviousButtonVideo(watchNavigation(queue.videos.get(before).id,
+                                    queue.playlistId, before)));
+        }
+        return autoplay;
     }
+
+    private static final int SET_SHUFFLE = 2;
+    private static final int SET_LOOP = 3;
 
     private static AndroidFullNextProto.Root.Contents.SingleColumnWatchNextResults.Autoplay
             .AutoplayRenderer.AutoplaySet newSet() {
@@ -1790,7 +2132,8 @@ final class YoutubeiResponses {
      */
     static byte[] next(InnertubeEndpoint.WatchPage page, long now, int clientMajorVersion,
                        String relatedToken, String commentsToken,
-                       List<InnertubeEndpoint.Comment> comments, Queue queue) {
+                       List<InnertubeEndpoint.Comment> comments, boolean plusComments,
+                       Queue queue) {
         InnertubeEndpoint.Video video = page.video;
         String channelId = video.channelId;
         long views = parseCount(video.views);
@@ -1811,6 +2154,7 @@ final class YoutubeiResponses {
                                 .addCount1(new AndroidFullNextProto.SimpleText().setText(likes + " likes"))
                                 .setInt2(2)
                                 .setInt3((int) Math.min(likes, Integer.MAX_VALUE))
+                                .setInt7((int) Math.min(parseCount(video.dislikes), Integer.MAX_VALUE))
                                 .setInt13(1)
                                 .setInt23(0)));
 
@@ -1855,7 +2199,13 @@ final class YoutubeiResponses {
         // instead - so scrolling to the bottom of the watch page arrives at the comments and
         // goes on through them.
         boolean sortable = clientMajorVersion >= PIVOT_BAR_VERSION;
-        if (!comments.isEmpty() || (commentsToken != null && !commentsToken.isEmpty())) {
+        boolean commentsOn = plusComments || !comments.isEmpty()
+                || (commentsToken != null && !commentsToken.isEmpty());
+        if (plusComments) {
+            // 10.x reads the comments itself from the Google+ API (PlusCommentsEndpoint) and
+            // shows them where the list has a commentsEntryPoint; an empty one is enough.
+            results.addContent(listEntry().setRaw(rawField(COMMENTS_ENTRY_POINT, new byte[0])));
+        } else if (commentsOn) {
             AndroidFullNextProto.Root.Contents.SingleColumnWatchNextResults
                     .SingleColumnWatchNextResultsContents.Results.ResultsContents.ItemSectionRenderer
                     commentSection = nextSection().setSectionHeader(sortable
@@ -1871,8 +2221,8 @@ final class YoutubeiResponses {
         // One token for the whole list: the comments when they are switched on - whether the
         // first ones made it into this answer or not - and more related videos otherwise. From
         // 12 on the comments carry their own token (in their section, for the sort menu).
-        String listToken = commentsToken == null || commentsToken.isEmpty()
-                ? relatedToken : sortable ? "" : commentsToken;
+        String listToken = !commentsOn ? relatedToken
+                : sortable || plusComments ? "" : commentsToken;
         if (listToken != null && !listToken.isEmpty()) {
             results.addContinuation(nextContinuations(listToken));
         }
@@ -2195,6 +2545,10 @@ final class YoutubeiResponses {
      */
     /** Apps from this version on get "Up next" with the Autoplay switch over the related videos. */
     static final int AUTOPLAY_SWITCH_VERSION = 11;
+    /** The only major version that loads comments from the Google+ API. */
+    static final int PLUS_COMMENTS_VERSION = 10;
+    /** 10.x commentsEntryPointRenderer: the place of the comments in the watch list. */
+    private static final int COMMENTS_ENTRY_POINT = 51901115;
 
     /** Apps from this version on draw a Download button in the row under a video. */
     private static final int DOWNLOAD_BUTTON_VERSION = 14;
@@ -2472,7 +2826,7 @@ final class YoutubeiResponses {
 
     // ------------------------------------------------------------------ guide and resolve_url
 
-    private static AndroidGuideProto.BrowseNavigation guideNavigation(String browseId) {
+    static AndroidGuideProto.BrowseNavigation guideNavigation(String browseId) {
         return new AndroidGuideProto.BrowseNavigation().addData(
                 new AndroidGuideProto.BrowseNavigation.BrowseData().setBrowseId(browseId));
     }

@@ -1400,6 +1400,9 @@ public final class AndroidFullNextProto {
                 public int getInt13() { return mInt13; }
                 public boolean hasInt13() { return hasInt13; }
                 public PbVarious setInt23(int value) { mInt23 = value; hasInt23 = true; return this; }
+                // Hand-added: dislikeCount 7 of likeButtonRenderer.
+                private int mInt7; private boolean hasInt7;
+                public PbVarious setInt7(int value) { mInt7 = value; hasInt7 = true; return this; }
                 public int getInt23() { return mInt23; }
                 public boolean hasInt23() { return hasInt23; }
 
@@ -1410,6 +1413,7 @@ public final class AndroidFullNextProto {
                     if (hasInt3) writer.writeInt32(3, mInt3);
                     for (int i = 0; i < mCount1.size(); i++) writer.writeMessage(4, mCount1.get(i));
                     for (int i = 0; i < mCount2.size(); i++) writer.writeMessage(5, mCount2.get(i));
+                    if (hasInt7) writer.writeInt32(7, mInt7);
                     if (hasInt13) writer.writeInt32(13, mInt13);
                     if (hasInt23) writer.writeInt32(23, mInt23);
                 }
@@ -2729,6 +2733,10 @@ public final class AndroidFullNextProto {
         public AndroidFullNextProto.TextRuns getShortViewCounts() { return mShortViewCounts; }
         public boolean hasShortViewCounts() { return mShortViewCounts != null; }
 
+        // Hand-added: menu 25 (menuRenderer, the ⋮ of the row), written as it is.
+        private byte[] mRawMenu;
+        public CompactVideoRenderer setRawMenu(byte[] value) { mRawMenu = value; return this; }
+
         @Override
         public void writeTo(ProtoWriter writer) {
             if (mVideoId.length() > 0) writer.writeString(1, mVideoId);
@@ -2742,6 +2750,7 @@ public final class AndroidFullNextProto {
             if (mLongAuthorData != null) writer.writeMessage(10, mLongAuthorData);
             if (mAuthorAvatar != null) writer.writeMessage(14, mAuthorAvatar);
             if (mShortViewCounts != null) writer.writeMessage(23, mShortViewCounts);
+            if (mRawMenu != null) writer.writeBytes(25, mRawMenu);
         }
 
         @Override
@@ -3458,8 +3467,14 @@ public final class AndroidFullNextProto {
                             public int getShelfCount() { return mShelf.size(); }
                             public AndroidFullNextProto.ShelfRenderer getShelf(int index) { return mShelf.get(index); }
 
+                            // Hand-added: an entry given as raw bytes (its union field and message),
+                            // e.g. the 10.x comments entry point 51901115.
+                            private byte[] mRaw;
+                            public ResultsContents setRaw(byte[] value) { mRaw = value; return this; }
+
                             @Override
                             public void writeTo(ProtoWriter writer) {
+                                if (mRaw != null) writer.writeRawBytes(mRaw);
                                 for (int i = 0; i < mItemSectionRender.size(); i++) writer.writeMessage(50195462, mItemSectionRender.get(i));
                                 for (int i = 0; i < mShelf.size(); i++) writer.writeMessage(51845067, mShelf.get(i));
                             }
@@ -3753,6 +3768,10 @@ public final class AndroidFullNextProto {
                         public AndroidFullNextProto.TextRuns getLongByline() { return mLongByline; }
                         public boolean hasLongByline() { return mLongByline != null; }
 
+                        // Hand-added: 10.x reads the line under the title from field 18, not 16/17.
+                        private AndroidFullNextProto.TextRuns mOwnerByline;
+                        public PlaylistPanelRenderer setOwnerByline(AndroidFullNextProto.TextRuns value) { mOwnerByline = value; return this; }
+
                         @Override
                         public void writeTo(ProtoWriter writer) {
                             if (mTitle.length() > 0) writer.writeString(1, mTitle);
@@ -3764,6 +3783,7 @@ public final class AndroidFullNextProto {
                             if (hasIsInfinite) writer.writeInt32(8, mIsInfinite);
                             if (mShortByline != null) writer.writeMessage(16, mShortByline);
                             if (mLongByline != null) writer.writeMessage(17, mLongByline);
+                            if (mOwnerByline != null) writer.writeMessage(18, mOwnerByline);
                         }
 
                         @Override

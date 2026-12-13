@@ -43,8 +43,10 @@ public class YoutubeiEndpoint implements Endpoint {
         this.mode = mode;
     }
 
-    /** Apps from this version on can sign in themselves (see LoginActivity / the patched v12). */
+    /** Apps from this version on have the pivot bar (tabs) instead of the guide drawer for the account. */
     private static final int SIGN_IN_VERSION = 12;
+    /** Apps from this version on sign in themselves (10.x and 11.x through the guide drawer). */
+    private static final int OWN_SIGN_IN_VERSION = 10;
 
     @Override
     public NanoHTTPD.Response handle(NanoHTTPD.IHTTPSession session, String[] params,
@@ -56,7 +58,7 @@ public class YoutubeiEndpoint implements Endpoint {
         // An app that can sign in but sent no token is signed out: answer it without the account
         // (home, related videos, subscribe buttons...), as YouTube would. Older apps cannot sign
         // in at all, so they keep getting the proxy's account.
-        YouTubeAuth.setAnonymous(auth == null && guideVersion(body, session) >= SIGN_IN_VERSION);
+        YouTubeAuth.setAnonymous(auth == null && guideVersion(body, session) >= OWN_SIGN_IN_VERSION);
         try {
             return handle(session, body, auth, config, context);
         } finally {
@@ -99,6 +101,9 @@ public class YoutubeiEndpoint implements Endpoint {
                 System.arraycopy(guide, 0, joined, 0, guide.length);
                 System.arraycopy(extra, 0, joined, guide.length, extra.length);
                 guide = joined;
+            }
+            if (auth != null && version < SIGN_IN_VERSION && YouTubeAuth.signedIn()) {
+                guide = signedInDrawer(config);
             }
             return protobuf(guide);
         }
@@ -161,6 +166,12 @@ public class YoutubeiEndpoint implements Endpoint {
     private NanoHTTPD.Response accountsList(NanoHTTPD.IHTTPSession session, byte[] body,
                                             Config config) {
         if (!YouTubeAuth.signedIn()) return protobuf(new byte[0]);
+        byte[] sectionUnion = bytesField(ACCOUNT_SECTION_LIST_RENDERER, accountSection(config));  // ablq
+        return protobuf(bytesField(3, sectionUnion));                              // ablp contents
+    }
+
+    /** accountSectionListRenderer contents: the signed-in account as the one, selected item. */
+    private static byte[] accountSection(Config config) {
         String email = signedInEmail(config);
         String name = YouTubeAuth.accountName();
         if (name.isEmpty()) name = email;
@@ -198,9 +209,96 @@ public class YoutubeiEndpoint implements Endpoint {
         item.writeBytes(5, formattedString(name));
 
         byte[] itemUnion = bytesField(ACCOUNT_ITEM_RENDERER, item.toByteArray());  // abli
-        byte[] section = bytesField(1, itemUnion);                                 // ablf
-        byte[] sectionUnion = bytesField(ACCOUNT_SECTION_LIST_RENDERER, section);  // ablq
-        return protobuf(bytesField(3, sectionUnion));                              // ablp contents
+        return bytesField(1, itemUnion);                                           // ablf
+    }
+
+    // The guide drawer of the 10.x apps (field numbers from the decompiled 10.18.55, protobuf-nano):
+    //   GuideResponse jnm { items = 4 (jnn), accountSwitcher = 7 (jnb), activeAccountHeader = 8 (jna) }
+    //   jnb { accountSectionListRenderer = ext 77108254 } - the same section as account/accounts_list
+    //   jna { activeAccountHeaderRenderer = ext 77195710 -> ivd { accountName = 1, accountPhoto = 2,
+    //         channelBanner = 3 } }
+    //   jnn { guideSectionRenderer = ext 46887524 -> jno { items = 3 (jnp), title = 4 } }
+    //   jnp { guideEntryRenderer = ext 50982577 -> jng { navigationEndpoint = 1, title = 2,
+    //         thumbnail = 3, icon = 7 (joh { iconType = 1 }) } }
+    // Without fields 7 and 8 the drawer shows "Sign In" even though the app sends the account's token.
+    private static final int ACTIVE_ACCOUNT_HEADER_RENDERER = 77195710;
+    private static final int GUIDE_SECTION_RENDERER = 46887524;
+    private static final int GUIDE_ENTRY_RENDERER = 50982577;
+    // Drawer icons of 10.18 (gtn: iconType -> q_ic_drawer_*).
+    private static final int DRAWER_HISTORY = 2;
+    private static final int DRAWER_WATCH_LATER = 3;
+    private static final int DRAWER_WHAT_TO_WATCH = 5;
+    private static final int DRAWER_SUBSCRIPTIONS = 6;
+    private static final int DRAWER_PLAYLISTS = 7;
+    private static final int DRAWER_UPLOADS = 10;
+    private static final int DRAWER_LIKES = 16;
+
+    /** The signed-in guide drawer of 10.x/11.x: account header, library, playlists, subscriptions. */
+    private static byte[] signedInDrawer(Config config) {
+        ProtoWriter root = new ProtoWriter();
+        List<byte[]> library = new ArrayList<byte[]>();
+        library.add(drawerEntry(YoutubeiResponses.tr("What to Watch"), "FEwhat_to_watch", DRAWER_WHAT_TO_WATCH, null));
+        library.add(drawerEntry(YoutubeiResponses.tr("Subscriptions"), "FEsubscriptions", DRAWER_SUBSCRIPTIONS, null));
+        String own = ownChannel(config);
+        if (!own.isEmpty()) library.add(drawerEntry(YoutubeiResponses.tr("My channel"), own, DRAWER_UPLOADS, null));
+        library.add(drawerEntry(YoutubeiResponses.tr("History"), "FEhistory", DRAWER_HISTORY, null));
+        library.add(drawerEntry(YoutubeiResponses.tr("Watch later"), "VLWL", DRAWER_WATCH_LATER, null));
+        library.add(drawerEntry(YoutubeiResponses.tr("Liked videos"), "VLLL", DRAWER_LIKES, null));
+        root.writeBytes(4, drawerSection(null, library));
+
+        List<byte[]> playlists = new ArrayList<byte[]>();
+        for (String[] p : InnertubeEndpoint.accountPlaylists(config)) {
+            if ("WL".equals(p[0]) || "LL".equals(p[0])) continue;
+            playlists.add(drawerEntry(p[1], "VL" + p[0], DRAWER_PLAYLISTS, null));
+        }
+        if (!playlists.isEmpty()) root.writeBytes(4, drawerSection(YoutubeiResponses.tr("Playlists"), playlists));
+
+        List<byte[]> channels = new ArrayList<byte[]>();
+        for (String[] c : InnertubeEndpoint.subscribedChannels(config)) {
+            String avatar = c.length > 2 && c[2] != null && !c[2].isEmpty() ? YoutubeiResponses.largeAvatar(c[2]) : null;
+            channels.add(drawerEntry(c[1], c[0], 0, avatar));
+        }
+        if (!channels.isEmpty()) {
+            root.writeBytes(4, drawerSection(YoutubeiResponses.tr("Subscriptions"), channels));
+        }
+
+        List<byte[]> best = new ArrayList<byte[]>();
+        best.add(drawerEntry(YoutubeiResponses.tr("Popular on YouTube"), "FEtrending", 0, null));
+        best.add(drawerEntry(YoutubeiResponses.tr("Music"), "FEmusic", 0, null));
+        root.writeBytes(4, drawerSection(YoutubeiResponses.tr("Best of YouTube"), best));
+
+        root.writeBytes(7, bytesField(ACCOUNT_SECTION_LIST_RENDERER, accountSection(config)));
+        String name = YouTubeAuth.accountName();
+        if (name.isEmpty()) name = signedInEmail(config);
+        String picture = YouTubeAuth.accountPhoto();
+        ProtoWriter header = new ProtoWriter();               // ivd activeAccountHeaderRenderer
+        header.writeBytes(1, formattedString(name));
+        ProtoWriter photo = new ProtoWriter();
+        photo.writeBytes(1, thumbnail(picture.isEmpty() ? DEFAULT_AVATAR
+                : YoutubeiResponses.largeAvatar(picture), 240, 240));
+        header.writeBytes(2, photo.toByteArray());
+        root.writeBytes(8, bytesField(ACTIVE_ACCOUNT_HEADER_RENDERER, header.toByteArray()));
+        return root.toByteArray();
+    }
+
+    private static byte[] drawerSection(String title, List<byte[]> entries) {
+        ProtoWriter section = new ProtoWriter();             // jno guideSectionRenderer
+        for (byte[] entry : entries) section.writeBytes(3, entry);
+        if (title != null) section.writeString(4, title);
+        return bytesField(GUIDE_SECTION_RENDERER, section.toByteArray());
+    }
+
+    private static byte[] drawerEntry(String title, String browseId, int icon, String thumbnailUrl) {
+        ProtoWriter entry = new ProtoWriter();               // jng guideEntryRenderer
+        entry.writeBytes(1, YoutubeiResponses.guideNavigation(browseId).toByteArray());
+        entry.writeString(2, title);
+        if (thumbnailUrl != null) entry.writeBytes(3, bytesField(1, thumbnail(thumbnailUrl, 88, 88)));
+        if (icon > 0) {
+            ProtoWriter iconType = new ProtoWriter();
+            iconType.writeInt32(1, icon);
+            entry.writeBytes(7, iconType.toByteArray());
+        }
+        return bytesField(GUIDE_ENTRY_RENDERER, entry.toByteArray());
     }
 
     /** A message whose only field is the string at field 1 (the identity tokens). */
@@ -521,6 +619,20 @@ public class YoutubeiEndpoint implements Endpoint {
         return found;
     }
 
+    /** What a loader gave within {@link #EXTRAS_WAIT_MS}, or {@code fallback}. */
+    private static <T> T await(Future<T> pending, T fallback) {
+        if (pending == null) return fallback;
+        try {
+            T value = pending.get(EXTRAS_WAIT_MS, TimeUnit.MILLISECONDS);
+            return value == null ? fallback : value;
+        } catch (Exception e) {
+            android.util.Log.i(TAG, "Home part not ready: " + e.getClass().getSimpleName());
+            return fallback;
+        }
+    }
+
+    private static final long EXTRAS_WAIT_MS = 12000;
+
     /** How long a feed waits for the channel pictures it does not know yet. */
     private static final long AVATAR_BUDGET_MS = 2500;
 
@@ -549,23 +661,91 @@ public class YoutubeiEndpoint implements Endpoint {
 
         if (id.startsWith("FEwhat_to_watch") && YouTubeAuth.signedIn()) {
             // Signed in: the account's own recommendations, as youtube.com shows them.
-            String key = "home_account_" + Integer.toHexString(YouTubeAuth.accountName().hashCode()) + "_" + (version >= YoutubeiResponses.PIVOT_BAR_VERSION ? "v12" : version >= 11 ? "v11" : "v10");
+            String key = "home_account_" + Integer.toHexString(YouTubeAuth.accountName().hashCode()) + "_t7" + (version >= YoutubeiResponses.PIVOT_BAR_VERSION ? "v12" : version >= 11 ? "v11" : "v10");
             byte[] cached = cached(context, key, POPULAR_MAX_AGE_MS);
             if (cached != null) return protobuf(cached);
+            final Config cfg = config;
+            final String region = gl;
+            // 10.x shows tabs of its own: shelves (the subscribed channels with new videos get
+            // their own), Subscriptions with the bar of channels, and Account. What they need
+            // is asked at once, next to the home feed, so the page stays within the app's wait.
+            boolean v10 = version < 11;
+            Future<List<InnertubeEndpoint.Video>> subsF = null, popularF = null, musicF = null;
+            Future<List<String[]>> channelsF = null, playlistsF = null;
+            Future<String> ownF = null;
+            if (v10) {
+                subsF = LOADERS.submit(new Callable<List<InnertubeEndpoint.Video>>() {
+                    public List<InnertubeEndpoint.Video> call() {
+                        return InnertubeEndpoint.accountFeed("FEsubscriptions", 40, cfg);
+                    }
+                });
+                channelsF = LOADERS.submit(new Callable<List<String[]>>() {
+                    public List<String[]> call() { return InnertubeEndpoint.subscribedChannels(cfg); }
+                });
+                playlistsF = LOADERS.submit(new Callable<List<String[]>>() {
+                    public List<String[]> call() { return InnertubeEndpoint.accountPlaylists(cfg); }
+                });
+                ownF = LOADERS.submit(new Callable<String>() {
+                    public String call() { return ownChannel(cfg); }
+                });
+                popularF = LOADERS.submit(new Callable<List<InnertubeEndpoint.Video>>() {
+                    public List<InnertubeEndpoint.Video> call() throws Exception {
+                        return popular(region, "", 9, cfg);
+                    }
+                });
+                musicF = LOADERS.submit(new Callable<List<InnertubeEndpoint.Video>>() {
+                    public List<InnertubeEndpoint.Video> call() throws Exception {
+                        return popular(region, "Music", 20, cfg);
+                    }
+                });
+            }
             List<InnertubeEndpoint.Video> home = InnertubeEndpoint.accountFeed("FEwhat_to_watch", 30, config);
             if (!home.isEmpty()) {
                 boolean v11 = version >= 11;
-                List<InnertubeEndpoint.Video> second = v11 ? home : popular(gl, "Music", 20, config);
+                List<InnertubeEndpoint.Video> second = v11 ? home
+                        : await(musicF, new ArrayList<InnertubeEndpoint.Video>());
+                YoutubeiResponses.HomeExtras extras = new YoutubeiResponses.HomeExtras();
+                if (v10) {
+                    extras.subscriptionVideos = await(subsF, extras.subscriptionVideos);
+                    extras.channels = await(channelsF, extras.channels);
+                    extras.playlists = await(playlistsF, extras.playlists);
+                    extras.ownChannel = await(ownF, "");
+                    extras.popular = await(popularF, extras.popular);
+                    // The first shelf: the channel that uploaded last, with its newest videos;
+                    // and the Account header: the account's channel banner.
+                    Future<ChannelEndpoint.Uploads> firstF = null;
+                    if (!extras.subscriptionVideos.isEmpty()) {
+                        final String first = extras.subscriptionVideos.get(0).channelId;
+                        firstF = LOADERS.submit(new Callable<ChannelEndpoint.Uploads>() {
+                            public ChannelEndpoint.Uploads call() throws Exception {
+                                return ChannelEndpoint.loadUploads(first, 9, cfg);
+                            }
+                        });
+                    }
+                    Future<ChannelEndpoint.ChannelInfo> ownInfoF = extras.ownChannel.isEmpty() ? null
+                            : LOADERS.submit(new ChannelInfoTask(extras.ownChannel, cfg));
+                    ChannelEndpoint.Uploads firstUploads = await(firstF, null);
+                    if (firstUploads != null) extras.firstChannelVideos = firstUploads.videos;
+                    extras.accountName = YouTubeAuth.accountName();
+                    extras.accountPhoto = YouTubeAuth.accountPhoto();
+                    ChannelEndpoint.ChannelInfo own = await(ownInfoF, null);
+                    if (own != null) {
+                        extras.accountBanner = own.banner;
+                        if (extras.accountName.isEmpty()) extras.accountName = own.name;
+                        if (extras.accountPhoto.isEmpty()) extras.accountPhoto = own.avatar;
+                    }
+                }
+                List<InnertubeEndpoint.Video> all = new ArrayList<InnertubeEndpoint.Video>(home);
+                all.addAll(extras.subscriptionVideos);
                 byte[] answer = YoutubeiResponses.home(version, home, second, now,
-                        v11 && version >= YoutubeiResponses.PIVOT_BAR_VERSION
-                                ? feedAvatars(home, config) : NO_AVATARS);
+                        feedAvatars(all, config), true, extras);
                 store(context, key, answer);
                 return protobuf(answer);
             }
         }
         if (id.startsWith("FEwhat_to_watch")) {
             final boolean v11 = version >= 11;
-            String key = "home_" + gl + "_"
+            String key = "home_" + gl + "_t7"
                     + (version >= YoutubeiResponses.PIVOT_BAR_VERSION ? "v12" : v11 ? "v11" : "v10");
             TasteProfile taste = TasteProfile.get(context);
             // Once this phone has searched for a few things, the home feed is built out of them
@@ -578,9 +758,9 @@ public class YoutubeiEndpoint implements Endpoint {
                     ? profiledFeed(taste, gl, config, context) : popular(gl, "", 30, config);
             // Version 11 apps show the same chart as Trending; older apps have a Music tab.
             List<InnertubeEndpoint.Video> second = v11 ? home : popular(gl, "Music", 20, config);
+            YoutubeiResponses.HomeExtras signedOut = new YoutubeiResponses.HomeExtras();
             byte[] answer = YoutubeiResponses.home(version, home, second, now,
-                    v11 && version >= YoutubeiResponses.PIVOT_BAR_VERSION
-                            ? feedAvatars(home, config) : NO_AVATARS);
+                    feedAvatars(home, config), false, signedOut);
             if (!home.isEmpty()) store(context, key, answer);
             return protobuf(answer);
         }
@@ -622,6 +802,19 @@ public class YoutubeiEndpoint implements Endpoint {
             }
         }
         if (id.startsWith("FEsubscriptions")) return protobuf(YoutubeiResponses.subscriptions());
+        if (id.startsWith("FEhistory") && YouTubeAuth.signedIn()) {
+            // Watch history: the 10.x drawer links it (12.x reaches it from the Library tab's list).
+            List<InnertubeEndpoint.Video> videos = InnertubeEndpoint.accountFeed("FEhistory", 40, config);
+            boolean feedCards = version >= YoutubeiResponses.PIVOT_BAR_VERSION;
+            return protobuf(YoutubeiResponses.videoList("FEhistory", YoutubeiResponses.tr("History"), videos, now,
+                    feedCards, feedCards ? feedAvatars(videos, config) : NO_AVATARS));
+        }
+        if (id.startsWith("FEnotifications_inbox") && YouTubeAuth.signedIn()) {
+            // The bell of the 10.x Account tab: the account's notifications, as videos.
+            List<InnertubeEndpoint.Video> videos = InnertubeEndpoint.notifications(config);
+            return protobuf(YoutubeiResponses.videoList(id, YoutubeiResponses.tr("Notifications"), videos, now,
+                    false, NO_AVATARS));
+        }
         if (id.equals(YoutubeiResponses.ALL_CHANNELS) && YouTubeAuth.signedIn()) {
             // "ALL" of the Subscriptions bar: every subscribed channel.
             return protobuf(YoutubeiResponses.channelList(id, YoutubeiResponses.tr("Subscriptions"),
@@ -635,7 +828,7 @@ public class YoutubeiEndpoint implements Endpoint {
             String playlistId = id.substring(2);
             if (!playlistId.matches("[A-Za-z0-9_-]+")) return protobuf(new byte[0]);
             // Watch later, Liked videos and private playlists only exist for the account.
-            String key = "playlist_" + playlistId + (YouTubeAuth.signedIn() ? "_a" : "");
+            String key = "playlist3_" + playlistId + (YouTubeAuth.signedIn() ? "_a" : "") + (version < 11 ? "_v10" : "");
             byte[] cached = cached(context, key, 15L * 60 * 1000);
             if (cached != null) return protobuf(cached);
             PlaylistEndpoint.Playlist playlist = PlaylistEndpoint.fetchPlaylist(playlistId, 100, config);
@@ -1177,6 +1370,9 @@ public class YoutubeiEndpoint implements Endpoint {
         int version = clientMajorVersion(request, session);
         boolean slim = version >= YoutubeiResponses.PIVOT_BAR_VERSION;
         boolean withComments = slim && config.getBool("show_comments", true);
+        // 10.x loads the comments itself from the Google+ API; the list only marks their place.
+        boolean plusComments = version == YoutubeiResponses.PLUS_COMMENTS_VERSION
+                && config.getBool("show_comments", true);
         // The playlist a video is opened from, which the apps send along with it: field 4 of the
         // request is the playlist, field 7 the place in it.
         String playlistId = "";
@@ -1188,7 +1384,8 @@ public class YoutubeiEndpoint implements Endpoint {
         } catch (IOException e) {
             android.util.Log.i(TAG, "next request without playlist fields: " + e);
         }
-        String key = "next_" + videoId + (slim ? "_v12" : "") + (withComments ? "_c" : "")
+        String key = "next5_" + videoId + (slim ? "_v12" : version < 11 ? "_v10" : "") + (withComments ? "_c" : "")
+                + (plusComments ? "_plus" : "")
                 + (version >= 14 ? "_v14" : "")
                 + (playlistId.isEmpty() ? "" : "_" + playlistId + "_" + playlistIndex);
         // The subscribe button shows the account's real state, so the answer is per version of it.
@@ -1216,7 +1413,7 @@ public class YoutubeiEndpoint implements Endpoint {
         // With comments switched on the token of the list belongs to them from the start, even
         // when the first ones were too slow to arrive: a list that still carried the token of
         // the related videos went on loading those under the comments.
-        String relatedToken = withComments ? ""
+        String relatedToken = withComments || plusComments ? ""
                 : nextToken(RELATED_TOKEN, 0, page.related.size(), true, videoId);
         // From 12 on the comments continue in their own section, under a sort menu; the older
         // apps continue them as the end of the watch page's list.
@@ -1225,7 +1422,7 @@ public class YoutubeiEndpoint implements Endpoint {
                 : continuationToken(sortable ? SECTION_COMMENTS_TOKEN : COMMENTS_TOKEN, comments.size(), videoId);
         YoutubeiResponses.Queue queue = queue(videoId, playlistId, playlistIndex, config);
         byte[] answer = YoutubeiResponses.next(page, System.currentTimeMillis(), version,
-                relatedToken, moreComments, comments, queue);
+                relatedToken, moreComments, comments, plusComments, queue);
         preload(context, config, videoId, page, queue);
         if (!page.video.title.isEmpty()) store(context, key, answer);
         return protobuf(answer);
@@ -1740,7 +1937,9 @@ public class YoutubeiEndpoint implements Endpoint {
             if (header != null) version = header;
         }
         java.util.regex.Matcher major = MAJOR_VERSION.matcher(version.trim());
-        return major.find() ? Integer.parseInt(major.group(1)) : 6;
+        int number = major.find() ? Integer.parseInt(major.group(1)) : 6;
+        YoutubeiResponses.setClientVersion(number);
+        return number;
     }
 
     private static final java.util.regex.Pattern MAJOR_VERSION = java.util.regex.Pattern.compile("^(\\d+)");

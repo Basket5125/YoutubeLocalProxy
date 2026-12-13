@@ -478,6 +478,10 @@ public final class AndroidSearchProto {
         public AndroidSearchProto.TextRuns getShortViewCounts() { return mShortViewCounts; }
         public boolean hasShortViewCounts() { return mShortViewCounts != null; }
 
+        // Hand-added: menu 25 (menuRenderer, the ⋮ of the row), written as it is.
+        private byte[] mRawMenu;
+        public CompactVideoRenderer setRawMenu(byte[] value) { mRawMenu = value; return this; }
+
         @Override
         public void writeTo(ProtoWriter writer) {
             if (mVideoId.length() > 0) writer.writeString(1, mVideoId);
@@ -491,6 +495,7 @@ public final class AndroidSearchProto {
             if (mLongAuthorData != null) writer.writeMessage(10, mLongAuthorData);
             if (mAuthorAvatar != null) writer.writeMessage(14, mAuthorAvatar);
             if (mShortViewCounts != null) writer.writeMessage(23, mShortViewCounts);
+            if (mRawMenu != null) writer.writeBytes(25, mRawMenu);
         }
 
         @Override
