@@ -247,7 +247,7 @@ public class GpmEndpoint implements Endpoint {
      * turns it into a String - because the app gzips its JSON posts (the radio ones among them),
      * and a gzipped body only survives as bytes.
      */
-    private static String readBody(NanoHTTPD.IHTTPSession session) {
+    static String readBody(NanoHTTPD.IHTTPSession session) {
         try {
             String lengthHeader = session.getHeaders().get("content-length");
             int length = lengthHeader == null ? 0 : Integer.parseInt(lengthHeader.trim());

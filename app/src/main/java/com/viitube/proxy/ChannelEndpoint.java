@@ -83,11 +83,12 @@ public class ChannelEndpoint implements Endpoint {
         if ("channel".equals(mode)) {
             // Profiles are requested often (search results, video pages) and change slowly;
             // the browse response behind them is large, so the finished entry is cached.
-            java.io.File cache = HttpClient.cacheFile(context.getCacheDir(), "channel_entry_v2",
+            java.io.File cache = HttpClient.cacheFile(context.getCacheDir(), "channel_entry_v4",
                     channelId + "_" + host(session));
-            if (HttpClient.isFresh(cache, 60L * 60 * 1000)) return response(HttpClient.readFile(cache));
-            JSONObject browse = fetchBrowse(resolveChannelId(channelId, config), mode, config);
-            String entry = channelEntry(browse, channelId, baseUrl);
+            // Six hours: the 4.x/5.x guides ask for the profile of every subscription at start.
+            if (HttpClient.isFresh(cache, 6L * 60 * 60 * 1000)) return response(HttpClient.readFile(cache));
+            ChannelInfo info = fetchProfileInfo(resolveChannelId(channelId, config), config);
+            String entry = channelEntry(info, baseUrl, false);
             HttpClient.writeFile(cache, entry);
             return response(entry);
         }
@@ -122,6 +123,9 @@ public class ChannelEndpoint implements Endpoint {
         }
         synchronized (CHANNEL_INFO) {
             CHANNEL_INFO.clear();
+        }
+        synchronized (PROFILE_INFO) {
+            PROFILE_INFO.clear();
         }
     }
 
@@ -282,7 +286,7 @@ public class ChannelEndpoint implements Endpoint {
 
     private static NanoHTTPD.Response cachedActivity(String author, String baseUrl, Config config,
                                                      Context context) throws Exception {
-        java.io.File cache = HttpClient.cacheFile(context.getCacheDir(), "activity_v1",
+        java.io.File cache = HttpClient.cacheFile(context.getCacheDir(), "activity_v3",
                 author + "_" + baseUrl);
         if (HttpClient.isFresh(cache, UPLOADS_MAX_AGE_MS)) return response(HttpClient.readFile(cache));
         boolean[] complete = {false};
@@ -308,7 +312,7 @@ public class ChannelEndpoint implements Endpoint {
     }
 
     /** Legacy user event feed, modelled on yt2009's gdata_activityEntry ("video_uploaded"). */
-    private static String activityFeed(List<InnertubeEndpoint.Video> videos, String author,
+    static String activityFeed(List<InnertubeEndpoint.Video> videos, String author,
                                        String channelId, String baseUrl) {
         String safeBase = XmlUtil.escape(baseUrl);
         String safeAuthor = XmlUtil.escape(author);
@@ -341,8 +345,10 @@ public class ChannelEndpoint implements Endpoint {
                     .append("<category scheme='http://gdata.youtube.com/schemas/2007/userevents.cat' term='video_uploaded'/>")
                     .append("<title>").append(XmlUtil.escape(video.title)).append("</title>")
                     .append("<yt:videoid>").append(id).append("</yt:videoid>")
-                    .append("<yt:username>").append(XmlUtil.escape(name)).append("</yt:username>")
-                    .append("<yt:groupId>0</yt:groupId>")
+                    // No yt:username: the apps read it as the event's target, like yt:videoid,
+                    // and the later one won - tapping the video opened the channel's name.
+                    // The apps fold events of one group into a single row: one group each.
+                    .append("<yt:groupId>").append(id).append("</yt:groupId>")
                     .append("<author><name>").append(XmlUtil.escape(name)).append("</name><uri>")
                     .append(safeBase).append("/feeds/api/users/").append(XmlUtil.escape(userId))
                     .append("</uri><yt:userId>").append(XmlUtil.escape(userId)).append("</yt:userId></author>")
@@ -488,6 +494,49 @@ public class ChannelEndpoint implements Endpoint {
         return info;
     }
 
+    /**
+     * The details a GData profile shows: the header and the About panel, without the Home tab's
+     * shelves, whose reading is most of the work. The apps ask for many profiles at once (the
+     * 4.x guide one per subscription), so few are built at a time: a small heap holds two of
+     * the large channel pages, not twenty.
+     */
+    static ChannelInfo fetchProfileInfo(String channelId, Config config) throws Exception {
+        synchronized (CHANNEL_INFO) {
+            Object[] cached = CHANNEL_INFO.get(channelId);
+            if (cached != null && System.currentTimeMillis() - (Long) cached[1] < 60L * 60 * 1000) {
+                return (ChannelInfo) cached[0];
+            }
+        }
+        synchronized (PROFILE_INFO) {
+            Object[] cached = PROFILE_INFO.get(channelId);
+            if (cached != null && System.currentTimeMillis() - (Long) cached[1] < 60L * 60 * 1000) {
+                return (ChannelInfo) cached[0];
+            }
+        }
+        PROFILE_SLOTS.acquire();
+        try {
+            ChannelInfo info = readChannelInfo(fetchBrowse(channelId, "channel", config), channelId, false);
+            loadAbout(info, config);
+            synchronized (PROFILE_INFO) {
+                PROFILE_INFO.put(channelId, new Object[]{info, System.currentTimeMillis()});
+            }
+            return info;
+        } finally {
+            PROFILE_SLOTS.release();
+        }
+    }
+
+    private static final java.util.concurrent.Semaphore PROFILE_SLOTS =
+            new java.util.concurrent.Semaphore(MemoryBudget.SMALL_HEAP ? 2 : 4);
+
+    private static final java.util.Map<String, Object[]> PROFILE_INFO =
+            new java.util.LinkedHashMap<String, Object[]>(16, 0.75f, true) {
+                @Override
+                protected boolean removeEldestEntry(java.util.Map.Entry<String, Object[]> eldest) {
+                    return size() > MemoryBudget.entries(64);
+                }
+            };
+
     private static final java.util.Map<String, Object[]> CHANNEL_INFO =
             new java.util.LinkedHashMap<String, Object[]>(16, 0.75f, true) {
                 @Override
@@ -497,6 +546,11 @@ public class ChannelEndpoint implements Endpoint {
             };
 
     static ChannelInfo readChannelInfo(JSONObject root, String requestedId) {
+        return readChannelInfo(root, requestedId, true);
+    }
+
+    /** @param withHome whether the Home tab's shelves are read too (the channel page needs them) */
+    static ChannelInfo readChannelInfo(JSONObject root, String requestedId, boolean withHome) {
         JSONObject metadata = findObject(root, "channelMetadataRenderer");
         JSONObject header = findObject(root, "pageHeaderRenderer");
         if (header == null) header = findObject(root, "c4TabbedHeaderRenderer");
@@ -563,7 +617,7 @@ public class ChannelEndpoint implements Endpoint {
         if (headerViewModel != null) {
             info.aboutToken = findText(headerViewModel.optJSONObject("description"), "token");
         }
-        try {
+        if (withHome) try {
             readHome(root, info);
         } catch (RuntimeException e) {
             android.util.Log.w("ChannelEndpoint", "Home shelves unreadable for " + id + ": " + e);
@@ -624,25 +678,38 @@ public class ChannelEndpoint implements Endpoint {
         return last == null ? "" : last.optString("url", "");
     }
 
-    private static String channelEntry(JSONObject root, String requestedId, String baseUrl) {
-        ChannelInfo info = readChannelInfo(root, requestedId);
+    /**
+     * The GData profile entry of a channel. {@code own} is the signed-in account's own profile
+     * (users/default): it also links the feeds only the account itself has (watch later,
+     * history, new subscription videos). The view count comes from the channel's About panel.
+     */
+    static String channelEntry(ChannelInfo info, String baseUrl, boolean own) {
+        return channelEntry(info, baseUrl, own, true);
+    }
+
+    static String channelEntry(ChannelInfo info, String baseUrl, boolean own, boolean document) {
         String id = info.id;
-        String name = info.name;
-        String description = info.description;
-        String avatar = info.avatar;
-        String subscriberCount = info.subscribers;
-        String uploadsCount = info.uploads;
         String now = InnertubeEndpoint.utcNow();
         String safeId = XmlUtil.escape(id);
-        String safeName = XmlUtil.escape(name);
-        String safeDescription = XmlUtil.escape(description);
+        String safeName = XmlUtil.escape(info.name);
+        String safeDescription = XmlUtil.escape(info.description);
         String safeUrl = XmlUtil.escape(baseUrl);
+        String user = own ? "default" : safeId;
+        String subscribers = XmlUtil.escape(numericCount(info.subscribers));
+        // The About panel gives the full number ("1,234,567 views", "1 234 567 wyświetleń"):
+        // its digits are the count, whatever the separators of the language.
+        String views = info.views.replaceAll("[^0-9]", "");
+        if (views.isEmpty()) views = "0";
 
-        StringBuilder xml = new StringBuilder("<?xml version='1.0' encoding='UTF-8'?>")
-                .append("<entry xmlns='http://www.w3.org/2005/Atom'")
-                .append(" xmlns:media='http://search.yahoo.com/mrss/'")
-                .append(" xmlns:gd='http://schemas.google.com/g/2005'")
-                .append(" xmlns:yt='http://gdata.youtube.com/schemas/2007'>")
+        StringBuilder xml = new StringBuilder(document ? "<?xml version='1.0' encoding='UTF-8'?>" : "")
+                .append("<entry");
+        if (document) {
+            xml.append(" xmlns='http://www.w3.org/2005/Atom'")
+                    .append(" xmlns:media='http://search.yahoo.com/mrss/'")
+                    .append(" xmlns:gd='http://schemas.google.com/g/2005'")
+                    .append(" xmlns:yt='http://gdata.youtube.com/schemas/2007'");
+        }
+        xml.append(">")
                 .append("<id>").append(safeUrl).append("/feeds/api/users/").append(safeId).append("</id>")
                 .append("<published>2005-04-15T00:00:00.000Z</published>")
                 .append("<updated>").append(now).append("</updated>")
@@ -652,26 +719,35 @@ public class ChannelEndpoint implements Endpoint {
                 .append("<content type='text'>").append(safeDescription).append("</content>")
                 .append("<link rel='alternate' type='text/html' href='https://www.youtube.com/channel/").append(safeId).append("'/>")
                 .append("<link rel='self' type='application/atom+xml' href='").append(safeUrl)
-                .append("/feeds/api/users/").append(safeId).append("?v=2'/>")
+                .append("/feeds/api/users/").append(user).append("?v=2'/>")
                 .append("<author><name>").append(safeName).append("</name><uri>").append(safeUrl)
                 .append("/feeds/api/users/").append(safeId).append("</uri></author>");
-        appendFeedLink(xml, safeUrl, safeId, "contacts", "user.contacts", "0", true);
-        appendFeedLink(xml, safeUrl, safeId, "inbox", "user.inbox", "", false);
-        appendFeedLink(xml, safeUrl, safeId, "playlists", "user.playlists", "", false);
-        appendFeedLink(xml, safeUrl, safeId, "subscriptions", "user.subscriptions", "0", true);
-        appendFeedLink(xml, safeUrl, safeId, "uploads", "user.uploads", numericCount(uploadsCount), true);
-        appendFeedLink(xml, safeUrl, safeId, "newsubscriptionvideos", "user.newsubscriptionvideos", "", false);
+        appendFeedLink(xml, safeUrl, user, "contacts", "user.contacts", "0", true);
+        appendFeedLink(xml, safeUrl, user, "inbox", "user.inbox", "", false);
+        appendFeedLink(xml, safeUrl, user, "favorites", "user.favorites", "", false);
+        appendFeedLink(xml, safeUrl, user, "playlists", "user.playlists", "", false);
+        appendFeedLink(xml, safeUrl, user, "subscriptions", "user.subscriptions", "0", true);
+        appendFeedLink(xml, safeUrl, user, "uploads", "user.uploads", numericCount(info.uploads), true);
+        appendFeedLink(xml, safeUrl, user, "newsubscriptionvideos", "user.newsubscriptionvideos", "", false);
+        // The 5.x channel page opens its Activity tab from this link (and crashes without it).
+        xml.append("<gd:feedLink rel='http://gdata.youtube.com/schemas/2007#user.recentactivity' href='")
+                .append(safeUrl).append("/feeds/api/events?author=").append(safeId).append("'/>");
+        if (own) {
+            appendFeedLink(xml, safeUrl, user, "watch_history", "user.watchhistory", "", false);
+            appendFeedLink(xml, safeUrl, user, "watch_later", "user.watchlater", "", false);
+        }
         xml.append("<yt:maxUploadDuration seconds='0'/>")
                 .append("<yt:statistics lastWebAccess='").append(now)
-                .append("' subscriberCount='").append(XmlUtil.escape(numericCount(subscriberCount)))
-                .append("' videoWatchCount='0' viewCount='0' totalUploadViews='0'/>")
+                .append("' subscriberCount='").append(subscribers)
+                .append("' videoWatchCount='0' viewCount='").append(views)
+                .append("' totalUploadViews='").append(views).append("'/>")
                 // 5.x apps read the channel id from the profile (subscribe button, channel page:
                 // /feeds/api/channels/ID) and crash on an empty one; the channel parser reads
                 // the subscriber count from yt:channelStatistics.
                 .append("<yt:channelId>").append(safeId).append("</yt:channelId>")
-                .append("<yt:channelStatistics subscriberCount='")
-                .append(XmlUtil.escape(numericCount(subscriberCount))).append("' viewCount='0'/>");
-        if (!avatar.isEmpty()) xml.append("<media:thumbnail url='").append(XmlUtil.escape(avatar)).append("'/>");
+                .append("<yt:channelStatistics subscriberCount='").append(subscribers)
+                .append("' viewCount='").append(views).append("'/>");
+        if (!info.avatar.isEmpty()) xml.append("<media:thumbnail url='").append(XmlUtil.escape(info.avatar)).append("'/>");
         xml.append("<yt:username display='").append(safeName).append("'>").append(safeId)
                 .append("</yt:username></entry>");
         return xml.toString();

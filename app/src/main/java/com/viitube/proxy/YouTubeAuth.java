@@ -127,6 +127,7 @@ final class YouTubeAuth {
         cookieHeader = header.toString();
         sapisid = apisid;
         prefs.edit().putString("cookies", cookieHeader).putString("sapisid", sapisid).commit();
+        InnertubeEndpoint.forgetAccountLists();
         return true;
     }
 
@@ -147,6 +148,8 @@ final class YouTubeAuth {
         accountPhoto = "";
         ownChannel = "";
         if (prefs != null) prefs.edit().clear().commit();
+        // The lists read with the session (subscriptions, playlists, feeds) were its own.
+        InnertubeEndpoint.forgetAccountLists();
     }
 
     private static volatile String ownChannel;

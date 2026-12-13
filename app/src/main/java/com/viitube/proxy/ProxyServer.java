@@ -100,6 +100,17 @@ public class ProxyServer extends NanoHTTPD {
         register("/feeds/api/charts/live/events/live_now", new LiveEventsEndpoint());
         register("/feeds/api/videoCategories", new VideoCategoriesEndpoint());
         register("/feeds/api/videos/categories", new VideoCategoriesEndpoint());
+        // The account of the patched GData apps (they sign in with the proxy's account); before
+        // the generic users/* routes, which would take "default" for a channel name.
+        register("/feeds/api/users", new GDataAccountEndpoint("users"));
+        register("/feeds/api/users/default", new GDataAccountEndpoint("profile"));
+        register("/feeds/api/users/default/*", new GDataAccountEndpoint("feed"));
+        register("/feeds/api/users/default/*/*", new GDataAccountEndpoint("feed"));
+        register("/feeds/api/users/*/favorites", new GDataAccountEndpoint("favorites"));
+        register("/feeds/api/videos/*/ratings", new GDataAccountEndpoint("ratings"));
+        register("/feeds/api/playlists/*/*", new GDataAccountEndpoint("playlist"));
+        // YouTube 5.x's "What to watch": the Data API v3 in protobuf form.
+        register("/youtube/v3/*", new DataApiV3Endpoint());
         register("/feeds/api/channels", new ChannelSearchEndpoint());
         register("/feeds/api/channels/*", new ChannelEndpoint("channel"));
         register("/feeds/api/videos", new InnertubeEndpoint("search"));
@@ -122,6 +133,8 @@ public class ProxyServer extends NanoHTTPD {
 
         // --- odtwarzanie: metadata + redirect na strumień (bez transkodowania) ---
         register("/feeds/api/videos/*", new VideoInfoEndpoint());
+        // The signed-in 4.x/5.x apps ask the "player" projection of the same entry.
+        register("/feeds/player/videos/*", new VideoInfoEndpoint());
         register("/get_video", new VideoRedirectEndpoint());
         register("/channel_fh264_getvideo", new VideoRedirectEndpoint());
         register("/get_480", new VideoRedirectEndpoint());
@@ -166,6 +179,21 @@ public class ProxyServer extends NanoHTTPD {
         String uri = session.getUri();
         String[] segments = uri.replaceAll("^/", "").split("/");
 
+        // The GData apps sign in with the proxy's account and then send its token; a request
+        // without it is the app signed out, and nothing of the account may be read for it. The
+        // protobuf apps (/youtubei/) decide this themselves; the proxy's own pages and Play Music
+        // have nothing to do with it.
+        boolean gdata = !uri.startsWith("/youtubei/") && !uri.startsWith("/proxy/")
+                && !uri.startsWith("/sj/") && !uri.startsWith("/music/") && !uri.startsWith("/art/");
+        if (gdata) YouTubeAuth.setAnonymous(!GDataAccountEndpoint.authorized(session));
+        try {
+            return route(session, uri, segments);
+        } finally {
+            if (gdata) YouTubeAuth.setAnonymous(false);
+        }
+    }
+
+    private Response route(IHTTPSession session, String uri, String[] segments) {
         for (Route r : routes) {
             String[] captured = match(r.pattern, segments);
             if (captured != null) {

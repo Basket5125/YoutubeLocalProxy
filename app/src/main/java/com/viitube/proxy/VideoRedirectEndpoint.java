@@ -111,6 +111,15 @@ public class VideoRedirectEndpoint implements Endpoint {
         synchronized (PLANS) {
             plan = PLANS.get(planKey);
         }
+        if (plan != null && plan.linksExpired) {
+            // Its links stopped working mid-stream: new ones from the instances, same layout.
+            InvidiousLookup.mediaRefused(videoId);
+            InvidiousLookup.forget(videoId);
+            synchronized (PLANS) {
+                PLANS.remove(planKey);
+            }
+            plan = null;
+        }
         if (plan != null && System.currentTimeMillis() - plan.createdAt <= PLAN_MAX_AGE_MS) return plan;
         Object created = new Object();
         Object existing = PLAN_LOCKS.putIfAbsent(planKey, created);
@@ -223,6 +232,21 @@ public class VideoRedirectEndpoint implements Endpoint {
                 plan(videoId, config, maxHeight, newPlayer);
             } catch (Exception e) {
                 android.util.Log.i("Mp4Mux", "warm-up of " + videoId + " failed: " + e);
+                String reason = String.valueOf(e);
+                // Refused links: the player's own request then starts with another instance.
+                if (reason.contains("HTTP 401") || reason.contains("HTTP 403")) {
+                    InvidiousLookup.mediaRefused(videoId);
+                }
+            }
+        }
+    }
+
+    /** Forgets the muxed files kept for a video (their links stopped working). */
+    private static void forgetPlans(String videoId) {
+        synchronized (PLANS) {
+            java.util.Iterator<String> keys = PLANS.keySet().iterator();
+            while (keys.hasNext()) {
+                if (keys.next().startsWith(videoId + "|")) keys.remove();
             }
         }
     }
@@ -254,6 +278,13 @@ public class VideoRedirectEndpoint implements Endpoint {
     public NanoHTTPD.Response handle(NanoHTTPD.IHTTPSession session, String[] params,
                                       Config config, Context context) throws Exception {
         Map<String, String> qs = session.getParms();
+        if (qs.containsKey("preload")) {
+            // The 4.x/5.x apps' preloading of whole videos (subscriptions, Watch later) in the
+            // background: over the phone's link it starves the video being watched. Refused, so
+            // those transfers end instead of being retried.
+            return NanoHTTPD.newFixedLengthResponse(NanoHTTPD.Response.Status.NOT_FOUND,
+                    "text/plain", "preloading is off");
+        }
         DiskCache.init(context);
         String videoId = params.length > 0 ? params[0] : qs.get("v");
         if (videoId == null) {
@@ -288,18 +319,22 @@ public class VideoRedirectEndpoint implements Endpoint {
         // keep working past the first minute.
         if ((wanted > 360 || (wanted == 0 && !"360p".equals(mode)))
                 && InvidiousLookup.hasInstance(config)) {
-            try {
-                return muxed(session, videoId, config, wanted > 0 ? wanted : defaultHeight(mode));
-            } catch (Exception e) {
-                android.util.Log.w("VideoRedirect", "No " + (wanted > 0 ? wanted : defaultHeight(mode))
-                        + "p from the Invidious instance for " + videoId + ": " + e);
-                // Its links for this video failed: the next request asks the instances again.
-                InvidiousLookup.forget(videoId);
-                synchronized (PLANS) {
-                    java.util.Iterator<String> keys = PLANS.keySet().iterator();
-                    while (keys.hasNext()) {
-                        if (keys.next().startsWith(videoId + "|")) keys.remove();
+            int height = wanted > 0 ? wanted : defaultHeight(mode);
+            for (int attempt = 0; attempt < 2; attempt++) {
+                try {
+                    return muxed(session, videoId, config, height);
+                } catch (Exception e) {
+                    android.util.Log.w("VideoRedirect", "No " + height + "p from the Invidious instance for "
+                            + videoId + " (attempt " + (attempt + 1) + "): " + e);
+                    String reason = String.valueOf(e);
+                    boolean refused = reason.contains("HTTP 401") || reason.contains("HTTP 403");
+                    forgetPlans(videoId);
+                    if (!refused) {
+                        InvidiousLookup.forget(videoId);
+                        break;
                     }
+                    // That instance serves lookups but not files: once more with another.
+                    InvidiousLookup.mediaRefused(videoId);
                 }
             }
             // 360p with sound instead: YouTube's own file first, which needs no instance.

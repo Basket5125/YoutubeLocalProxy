@@ -73,7 +73,19 @@ final class InvidiousLookup {
             String n = normalize(url);
             if (!n.isEmpty()) set.add(n);
         }
-        return new ArrayList<String>(set);
+        // Instances whose video links were refused lately go last, not first.
+        List<String> ordered = new ArrayList<String>();
+        List<String> refused = new ArrayList<String>();
+        long now = System.currentTimeMillis();
+        for (String instance : set) {
+            Long at;
+            synchronized (REFUSED) {
+                at = REFUSED.get(instance);
+            }
+            if (at != null && now - at.longValue() < REFUSED_MS) refused.add(instance); else ordered.add(instance);
+        }
+        ordered.addAll(refused);
+        return ordered;
     }
 
     /** The instance list at the configured URL (key "invidious"), cached for an hour. */
@@ -122,6 +134,27 @@ final class InvidiousLookup {
         }
     }
 
+    /**
+     * The media links of a video were refused (401/403): its instance answers lookups but not
+     * the files, so it is asked last for a while, and the video's streams are looked up again.
+     */
+    static void mediaRefused(String videoId) {
+        Streams streams = null;
+        synchronized (STREAMS) {
+            Object[] cached = STREAMS.remove(videoId);
+            if (cached != null) streams = (Streams) cached[0];
+        }
+        if (streams == null || streams.instance.isEmpty()) return;
+        synchronized (REFUSED) {
+            REFUSED.put(streams.instance, Long.valueOf(System.currentTimeMillis()));
+        }
+        if (streams.instance.equals(lastGood)) lastGood = "";
+        android.util.Log.w(TAG, streams.instance + " refused the media of " + videoId + "; asked last for now");
+    }
+
+    private static final long REFUSED_MS = 10L * 60 * 1000;
+    private static final Map<String, Long> REFUSED = new java.util.HashMap<String, Long>();
+
     static String progressiveUrl(String videoId, Config config) {
         Streams streams = streams(videoId, config);
         return streams == null || streams.progressive.isEmpty() ? null : streams.progressive;
@@ -137,6 +170,8 @@ final class InvidiousLookup {
 
     /** What an instance can play for one video. */
     static final class Streams {
+        /** The instance that answered, for marking it when its media links are refused. */
+        String instance = "";
         /** One file with sound (itag 22 or 18), as the old apps like it. */
         String progressive = "";
         /** The original audio track, not a dub, for muxing and for background playback. */
@@ -255,7 +290,9 @@ final class InvidiousLookup {
                     continue;
                 }
                 Streams streams = (Streams) result[1];
-                lastGood = (String) result[0];
+                streams.instance = (String) result[0];
+                lastGood = streams.instance;
+                android.util.Log.i(TAG, "streams of " + videoId + " from " + streams.instance);
                 synchronized (STREAMS) {
                     STREAMS.put(videoId, new Object[]{streams, System.currentTimeMillis()});
                 }

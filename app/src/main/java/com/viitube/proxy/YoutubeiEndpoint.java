@@ -367,7 +367,7 @@ public class YoutubeiEndpoint implements Endpoint {
      * The account's own channel id: its handle from youtube.com's account list, resolved once to
      * the channel's id and kept.
      */
-    private static String ownChannel(Config config) {
+    static String ownChannel(Config config) {
         String channel = YouTubeAuth.ownChannel();
         if (!channel.isEmpty()) return channel;
         try {

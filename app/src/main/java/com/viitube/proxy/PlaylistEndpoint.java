@@ -31,6 +31,12 @@ public class PlaylistEndpoint implements Endpoint {
     @Override
     public NanoHTTPD.Response handle(NanoHTTPD.IHTTPSession session, String[] params,
                                      Config config, Context context) throws Exception {
+        String override = session.getHeaders().get("x-http-method-override");
+        if (session.getMethod() != NanoHTTPD.Method.GET || (override != null && !override.isEmpty())) {
+            // Adding a video to a playlist (POST) and renaming or deleting it are the account's.
+            return new GDataAccountEndpoint("playlist").handle(session,
+                    new String[]{params.length > 0 ? params[params.length - 1] : ""}, config, context);
+        }
         String playlistId = params.length > 0 ? params[params.length - 1] : "";
         String user = userPlaylist && params.length > 1 ? params[0] : "";
         if (playlistId.startsWith("VL")) playlistId = playlistId.substring(2);
@@ -40,13 +46,23 @@ public class PlaylistEndpoint implements Endpoint {
         }
         int startIndex = parsePositiveInt(session.getParms().get("start-index"), 1, 5000);
         int maxResults = parsePositiveInt(session.getParms().get("max-results"), 25, 50);
-        int endIndex = startIndex + maxResults - 1;
         String host = session.getHeaders().get("host");
         String baseUrl = "http://" + (host == null || host.isEmpty() ? "127.0.0.1" : host);
+        return atom(feed(playlistId, user, startIndex, maxResults, baseUrl, config, context));
+    }
 
-        java.io.File cache = HttpClient.cacheFile(context.getCacheDir(), "playlist_feed_v1",
+    /**
+     * The GData feed of a playlist page. Feeds read with the account's session (its own
+     * playlists, Watch later, Liked videos) are not kept on the disk: they change with every
+     * edit and belong to that session alone.
+     */
+    static String feed(String playlistId, String user, int startIndex, int maxResults, String baseUrl,
+                       Config config, Context context) throws Exception {
+        int endIndex = startIndex + maxResults - 1;
+        boolean account = YouTubeAuth.signedIn();
+        java.io.File cache = account ? null : HttpClient.cacheFile(context.getCacheDir(), "playlist_feed_v1",
                 playlistId + "_" + user + "_" + startIndex + "_" + maxResults + "_" + baseUrl);
-        if (HttpClient.isFresh(cache, 15L * 60 * 1000)) return atom(HttpClient.readFile(cache));
+        if (cache != null && HttpClient.isFresh(cache, 15L * 60 * 1000)) return HttpClient.readFile(cache);
 
         Playlist playlist = fetchPlaylist(playlistId, endIndex, config);
         // Positions are counted on the raw list so pages stay stable; only this page is enriched.
@@ -73,8 +89,16 @@ public class PlaylistEndpoint implements Endpoint {
         String header = playlistHeader(playlistId, playlist, firstVideoId, user, baseUrl, total);
         String xml = InnertubeEndpoint.buildFeed(videos, playlist.title, feedUrl, baseUrl,
                 startIndex, nextLink, header, total, true);
-        if (complete) HttpClient.writeFile(cache, xml);
-        return atom(xml);
+        if (complete && cache != null) HttpClient.writeFile(cache, xml);
+        return xml;
+    }
+
+    /** Forgets the pages of a playlist kept in memory, after the account changed it. */
+    static void forget(String playlistId) {
+        synchronized (LOADED) {
+            LOADED.remove(playlistId);
+            LOADED.remove(playlistId + "#account");
+        }
     }
 
     private static NanoHTTPD.Response atom(String xml) {
@@ -152,18 +176,21 @@ public class PlaylistEndpoint implements Endpoint {
      * that callers may modify.
      */
     static Playlist fetchPlaylist(String playlistId, int limit, Config config) throws Exception {
+        // Read with the account's session a playlist can hold what only the account sees
+        // (Watch later, its private playlists): those pages are kept apart.
+        String key = YouTubeAuth.signedIn() ? playlistId + "#account" : playlistId;
         Object lock;
         synchronized (LOADED) {
-            lock = LOCKS.get(playlistId);
+            lock = LOCKS.get(key);
             if (lock == null) {
                 lock = new Object();
-                LOCKS.put(playlistId, lock);
+                LOCKS.put(key, lock);
             }
         }
         synchronized (lock) {
             LoadedPlaylist loaded;
             synchronized (LOADED) {
-                loaded = LOADED.get(playlistId);
+                loaded = LOADED.get(key);
             }
             if (loaded == null || System.currentTimeMillis() - loaded.loadedAt > LOADED_MAX_AGE_MS) {
                 loaded = new LoadedPlaylist();
@@ -182,7 +209,7 @@ public class PlaylistEndpoint implements Endpoint {
                 if (loaded.videos.size() == previousSize) loaded.continuation = "";
             }
             synchronized (LOADED) {
-                LOADED.put(playlistId, loaded);
+                LOADED.put(key, loaded);
             }
 
             Playlist playlist = new Playlist();

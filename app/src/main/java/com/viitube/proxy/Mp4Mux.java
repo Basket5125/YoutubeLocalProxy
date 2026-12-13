@@ -28,8 +28,7 @@ import java.util.concurrent.ThreadFactory;
 final class Mp4Mux {
 
     private static final String USER_AGENT =
-            "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) "
-                    + "Chrome/131.0.0.0 Safari/537.36";
+            "YoutubeLocalProxy (https://github.com/Basket5125/YoutubeLocalProxy)";
     /** Source runs (about 5 s of video or 10 s of audio each) downloaded ahead of the player. */
     private static final int PREFETCH_RUNS = 6;
     /** Read-ahead in bytes, whatever the number of runs: several runs of 1080p are megabytes. */
@@ -73,6 +72,8 @@ final class Mp4Mux {
         double durationSeconds;
         boolean classic;
         long createdAt = System.currentTimeMillis();
+        /** Set when the server refused the links (they expired): the plan is built again. */
+        volatile boolean linksExpired;
     }
 
     private static final class Source {
@@ -1097,6 +1098,8 @@ final class Mp4Mux {
                 end = position + piece.size;
             } catch (Exception e) {
                 android.util.Log.w("Mp4Mux", "Download failed: " + e);
+                String reason = String.valueOf(e);
+                if (reason.contains("HTTP 401") || reason.contains("HTTP 403")) plan.linksExpired = true;
                 return false;
             }
             // Release runs that only earlier pieces used.

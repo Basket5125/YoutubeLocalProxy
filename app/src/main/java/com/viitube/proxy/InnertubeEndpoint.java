@@ -1104,39 +1104,6 @@ public class InnertubeEndpoint implements Endpoint {
         return endpoint == null ? "" : endpoint.optString("action", "");
     }
 
-    /** The comment threads YouTube answers with, newest first. */
-    private static List<JSONObject> loadCommentThreads(String videoId, int limit, Config config)
-            throws Exception {
-        final int wanted = limit <= 0 ? 20 : limit;
-        List<JSONObject> comments = new ArrayList<JSONObject>();
-        JSONObject requestContext = commentRequestContext(config, videoId);
-        String continuation = initialCommentsContinuation(videoId, false);
-        JSONObject response = post("next", new JSONObject()
-                .put("context", requestContext.getJSONObject("context"))
-                .put("continuation", continuation), config);
-
-        collectCommentEntities(response, comments, wanted);
-        if (comments.isEmpty()) collectObjects(response, "commentThreadRenderer", comments, wanted);
-        if (comments.isEmpty()) collectObjects(response, "commentViewModel", comments, wanted);
-        continuation = findCommentsContinuation(response);
-
-        int continuationRequests = 0;
-        while (!continuation.isEmpty() && comments.size() < wanted && continuationRequests < 2) {
-            response = post("next", new JSONObject()
-                    .put("context", requestContext.getJSONObject("context"))
-                    .put("continuation", continuation), config);
-            int previousCount = comments.size();
-            collectCommentEntities(response, comments, wanted);
-            if (comments.isEmpty()) collectObjects(response, "commentThreadRenderer", comments, wanted);
-            if (comments.isEmpty()) collectObjects(response, "commentViewModel", comments, wanted);
-            String nextContinuation = findCommentsContinuation(response);
-            if (comments.size() == previousCount || continuation.equals(nextContinuation)) break;
-            continuation = nextContinuation;
-            continuationRequests++;
-        }
-        return comments;
-    }
-
     /** The fields of one thread, whichever of the three shapes YouTube used for it. */
     private static Comment parseComment(JSONObject thread) {
         Comment comment = new Comment();
@@ -1323,13 +1290,31 @@ public class InnertubeEndpoint implements Endpoint {
     /** Comments YouTube answers with on one page. */
     private static final int COMMENT_PAGE = 20;
 
+    /**
+     * The GData comments feed, a page at a time (start-index, max-results) with a "next" link
+     * while YouTube has more: the apps load the next page when the list is scrolled to its end.
+     * The pages come from the same kept list as the protobuf apps' endless comments, so a page
+     * is one request to YouTube, not every page from the first one again.
+     */
     private String commentsFeed(String videoId, NanoHTTPD.IHTTPSession session,
                                 Config config, Context context) throws Exception {
-        List<JSONObject> comments = loadCommentThreads(videoId, 20, config);
+        int start = parseStartIndex(session.getParms().get("start-index"));
+        int max = 25;
+        try {
+            max = Math.max(1, Math.min(50, Integer.parseInt(session.getParms().get("max-results"))));
+        } catch (Exception ignored) {
+            // The default page.
+        }
+        List<Comment> all = comments(videoId, start - 1 + max, config, false);
+        int from = Math.min(start - 1, all.size());
+        List<Comment> comments = all.subList(from, Math.min(all.size(), from + max));
+        boolean more = hasMoreComments(videoId, from + comments.size(), false);
         String host = requestHost(session);
         String baseUrl = "http://" + host;
         String videoUrl = baseUrl + "/feeds/api/videos/" + videoId;
         String timestamp = utcNow();
+        String count = numericCount(commentsCount(videoId));
+        long total = Math.max(from + comments.size() + (more ? 1 : 0), parseLong(count));
         StringBuilder xml = new StringBuilder("<?xml version='1.0' encoding='UTF-8'?>")
                 .append("<feed xmlns='http://www.w3.org/2005/Atom'")
                 .append(" xmlns:yt='http://gdata.youtube.com/schemas/2007'")
@@ -1338,26 +1323,26 @@ public class InnertubeEndpoint implements Endpoint {
                 .append("<id>").append(XmlUtil.escape(videoUrl)).append("/comments</id>")
                 .append("<updated>").append(timestamp).append("</updated>")
                 .append("<title type='text'>Comments on Video</title>")
-                .append("<openSearch:totalResults>").append(comments.size()).append("</openSearch:totalResults>")
-                .append("<openSearch:startIndex>1</openSearch:startIndex>")
-                .append("<openSearch:itemsPerPage>25</openSearch:itemsPerPage>");
-        for (JSONObject thread : comments) {
-            Comment comment = parseComment(thread);
-            if (comment.text.isEmpty() && comment.author.isEmpty()) continue;
+                .append("<openSearch:totalResults>").append(total).append("</openSearch:totalResults>")
+                .append("<openSearch:startIndex>").append(start).append("</openSearch:startIndex>")
+                .append("<openSearch:itemsPerPage>").append(max).append("</openSearch:itemsPerPage>");
+        if (more && !comments.isEmpty()) {
+            xml.append("<link rel='next' type='application/atom+xml' href='")
+                    .append(XmlUtil.escape(videoUrl + "/comments?start-index=" + (from + comments.size() + 1)
+                            + "&max-results=" + max)).append("'/>");
+        }
+        for (Comment comment : comments) {
             String id = comment.id;
-            String body = comment.text;
-            String authorId = comment.authorId;
-            String publishedAt = comment.published;
             String shownAuthor = comment.author.startsWith("@") ? comment.author : "@" + comment.author;
             xml.append("<entry><id>tag:youtube.com,2008:comment:")
                     .append(XmlUtil.escape(videoId)).append(":").append(XmlUtil.escape(id)).append("</id>")
-                    .append("<published>").append(XmlUtil.escape(publishedAt)).append("</published>")
-                    .append("<updated>").append(XmlUtil.escape(publishedAt)).append("</updated>")
+                    .append("<published>").append(XmlUtil.escape(comment.published)).append("</published>")
+                    .append("<updated>").append(XmlUtil.escape(comment.published)).append("</updated>")
                     .append("<title type='text'>Comment by ").append(XmlUtil.escape(shownAuthor)).append("</title>")
-                    .append("<content type='text'>").append(XmlUtil.escape(body)).append("</content>")
+                    .append("<content type='text'>").append(XmlUtil.escape(comment.text)).append("</content>")
                     .append("<author><name>").append(XmlUtil.escape(shownAuthor)).append("</name>")
                     .append("<uri>").append(XmlUtil.escape(baseUrl)).append("/feeds/api/users/")
-                    .append(XmlUtil.escape(authorId)).append("</uri></author>")
+                    .append(XmlUtil.escape(comment.authorId)).append("</uri></author>")
                     .append("<yt:videoid>").append(XmlUtil.escape(videoId)).append("</yt:videoid></entry>");
         }
         return xml.append("</feed>").toString();
@@ -1492,13 +1477,36 @@ public class InnertubeEndpoint implements Endpoint {
      */
     static List<Video> accountFeed(String browseId, int limit, Config config) {
         if (!YouTubeAuth.signedIn()) return new ArrayList<Video>();
+        // Kept for two minutes: the next page of a feed, and the same feed asked by two screens
+        // (the 4.x guide and its "On channels" list), need no second request.
+        synchronized (ACCOUNT_FEEDS) {
+            Object[] kept = ACCOUNT_FEEDS.get(browseId);
+            if (kept != null && System.currentTimeMillis() - (Long) kept[1] < ACCOUNT_FEED_TTL
+                    && ((Integer) kept[2] >= limit || ((List<?>) kept[0]).size() < (Integer) kept[2])) {
+                return copies((List<Video>) kept[0], limit);
+            }
+        }
         try {
             JSONObject response = post("browse", context(config).put("browseId", browseId), config);
-            return collectVideos(response, limit);
+            List<Video> videos = collectVideos(response, Math.max(limit, 50));
+            synchronized (ACCOUNT_FEEDS) {
+                ACCOUNT_FEEDS.put(browseId, new Object[]{videos, System.currentTimeMillis(), Math.max(limit, 50)});
+            }
+            return copies(videos, limit);
         } catch (Exception e) {
             android.util.Log.w("YouTubeAuth", "feed " + browseId + " failed: " + e);
             return new ArrayList<Video>();
         }
+    }
+
+    private static final long ACCOUNT_FEED_TTL = 2L * 60 * 1000;
+    /** browseId -> {videos, time, limit asked}. */
+    private static final java.util.Map<String, Object[]> ACCOUNT_FEEDS = new java.util.HashMap<String, Object[]>();
+
+    private static List<Video> copies(List<Video> videos, int limit) {
+        List<Video> out = new ArrayList<Video>(Math.min(limit, videos.size()));
+        for (int i = 0; i < videos.size() && i < limit; i++) out.add(videos.get(i).copy());
+        return out;
     }
 
     /**
@@ -1514,7 +1522,17 @@ public class InnertubeEndpoint implements Endpoint {
         }
         try {
             JSONObject guide = post("guide", context(config), config);
-            collectGuideChannels(guide, channels, new java.util.HashSet<String>());
+            // Only the Subscriptions section: the guide also links the account's own channel
+            // ("Your channel") and YouTube's channels under Explore (Music, Live, Gaming...).
+            List<JSONObject> sections = new ArrayList<JSONObject>();
+            collectKey(guide, "guideSubscriptionsSectionRenderer", sections);
+            java.util.Set<String> seen = new java.util.HashSet<String>();
+            seen.add(YouTubeAuth.ownChannel());
+            if (sections.isEmpty()) {
+                collectGuideChannels(guide, channels, seen);
+            } else {
+                for (JSONObject section : sections) collectGuideChannels(section, channels, seen);
+            }
             AccountActions.setSubscriptions(channels);
             if (!channels.isEmpty()) {
                 subscribedCache = new ArrayList<String[]>(channels);
@@ -1540,6 +1558,9 @@ public class InnertubeEndpoint implements Endpoint {
     static void forgetAccountLists() {
         subscribedCache = null;
         playlistsCache = null;
+        synchronized (ACCOUNT_FEEDS) {
+            ACCOUNT_FEEDS.clear();
+        }
     }
 
     private static final java.util.regex.Pattern LOCKUP_VIDEO_COUNT =
@@ -1864,7 +1885,7 @@ public class InnertubeEndpoint implements Endpoint {
         }
     }
 
-    private static void applyPlayerMetadata(Video video, JSONObject player) {
+    static void applyPlayerMetadata(Video video, JSONObject player) {
         JSONObject details = player.optJSONObject("videoDetails");
         if (details == null) return;
 
@@ -2455,6 +2476,9 @@ public class InnertubeEndpoint implements Endpoint {
                 .append("<content type='text'>").append(safeDescription).append("</content>")
             .append("<link rel='http://gdata.youtube.com/schemas/2007#video.related' href='")
             .append(XmlUtil.escape(videoUrl)).append("/related'/>")
+            // Where a like or a dislike is posted; the 4.x/5.x apps enable their buttons by it.
+            .append("<link rel='http://gdata.youtube.com/schemas/2007#video.ratings' href='")
+            .append(XmlUtil.escape(videoUrl)).append("/ratings'/>")
             .append("<author><name>").append(safeChannel).append("</name><uri>")
             .append(XmlUtil.escape(baseUrl)).append("/feeds/api/users/").append(safeChannelId)
             .append("</uri><yt:userId>").append(safeChannelId).append("</yt:userId></author>")

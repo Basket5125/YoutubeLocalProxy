@@ -117,7 +117,7 @@ public class CaptionsEndpoint implements Endpoint {
         Track sameLanguage = null;
         for (Track track : tracks) {
             if (!track.languageCode.equalsIgnoreCase(language)) continue;
-            boolean nameMatches = name == null || name.isEmpty() || name.equals(track.name);
+            boolean nameMatches = name == null || name.isEmpty() || name.equals(listedName(track));
             boolean kindMatches = kind == null || kind.isEmpty() || kind.equals(track.kind);
             if (nameMatches && kindMatches) return track;
             if (sameLanguage == null) sameLanguage = track;
@@ -134,6 +134,15 @@ public class CaptionsEndpoint implements Endpoint {
         return null;
     }
 
+    /**
+     * The name a track is listed and asked for by. A track YouTube wrote itself has none, which
+     * left it indistinguishable from the channel's own track of the same language; it is named
+     * after its language ("English (auto-generated)") instead.
+     */
+    private static String listedName(Track track) {
+        return track.name.isEmpty() && !track.kind.isEmpty() ? track.languageName : track.name;
+    }
+
     /** The list of tracks, as the apps read it. */
     private static String trackList(String videoId, List<Track> tracks) {
         StringBuilder out = new StringBuilder(256);
@@ -142,7 +151,7 @@ public class CaptionsEndpoint implements Endpoint {
         for (int i = 0; i < tracks.size(); i++) {
             Track track = tracks.get(i);
             out.append("<track id=\"").append(i)
-                    .append("\" name=\"").append(XmlUtil.escape(track.name))
+                    .append("\" name=\"").append(XmlUtil.escape(listedName(track)))
                     .append("\" lang_code=\"").append(XmlUtil.escape(track.languageCode))
                     .append("\" lang_original=\"").append(XmlUtil.escape(track.languageName))
                     .append("\" lang_translated=\"").append(XmlUtil.escape(track.languageName))
