@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.61 - 2026-12-14
+
+- **Invidious instances from the list are tried in a random order** for every video, instead of the
+  one that last worked always going first. The load is spread over the whole list, so Google is
+  less likely to block an instance. A manually entered instance is still tried first.
+
 ## 0.6 - 2026-12-14
 
 - **YouTube 10.x:** 2015 home (newest subscription upload first, #PopularOnYouTube shelf, shelf

@@ -29,8 +29,8 @@ final class InvidiousLookup {
     private static final int CONNECT_TIMEOUT_MS = 3000;
     private static final int READ_TIMEOUT_MS = 7000;
 
-    /** The instance that last answered, tried first next time so the dead ones are not re-probed. */
-    private static volatile String lastGood = "";
+    /** Picks the order of the listed instances anew for every lookup. */
+    private static final java.util.Random RANDOM = new java.util.Random();
     /** {url, List<String> instances, timestamp} - the parsed instance list, cached. */
     private static Object[] listCache;
 
@@ -60,19 +60,24 @@ final class InvidiousLookup {
     }
 
     /**
-     * The instances to try, in order: the one that last worked, then the manually entered one,
-     * then the fetched list. Duplicates are dropped, the order kept.
+     * The instances to try, in order: the manually entered one, then the fetched list in a random
+     * order, new for every lookup. Spreading the requests over the whole list keeps any single
+     * instance from carrying all of this app's traffic, so Google is less likely to block it.
+     * Duplicates are dropped.
      */
     static List<String> instances(Config config) {
         java.util.LinkedHashSet<String> set = new java.util.LinkedHashSet<String>();
-        String good = lastGood;
-        if (!good.isEmpty()) set.add(good);
         String manual = normalize(config.getString("invidious_instance", ""));
         if (!manual.isEmpty()) set.add(manual);
+        List<String> listed = new ArrayList<String>();
         for (String url : fetchList(config)) {
             String n = normalize(url);
-            if (!n.isEmpty()) set.add(n);
+            if (!n.isEmpty() && !n.equals(manual) && !listed.contains(n)) listed.add(n);
         }
+        synchronized (RANDOM) {
+            java.util.Collections.shuffle(listed, RANDOM);
+        }
+        set.addAll(listed);
         // Instances whose video links were refused lately go last, not first.
         List<String> ordered = new ArrayList<String>();
         List<String> refused = new ArrayList<String>();
@@ -148,7 +153,6 @@ final class InvidiousLookup {
         synchronized (REFUSED) {
             REFUSED.put(streams.instance, Long.valueOf(System.currentTimeMillis()));
         }
-        if (streams.instance.equals(lastGood)) lastGood = "";
         android.util.Log.w(TAG, streams.instance + " refused the media of " + videoId + "; asked last for now");
     }
 
@@ -251,7 +255,7 @@ final class InvidiousLookup {
                 return null;
             }
         }
-        // The instances are raced: the one that worked last gets a head start, then the others
+        // The instances are raced: the first (manual, else a random listed one) gets a head start, then the others
         // are asked a few at a time, and the first usable answer wins. Asked one after another,
         // every dead instance on the list cost its whole timeout before the next was tried.
         List<String> list = instances(config);
@@ -291,7 +295,6 @@ final class InvidiousLookup {
                 }
                 Streams streams = (Streams) result[1];
                 streams.instance = (String) result[0];
-                lastGood = streams.instance;
                 android.util.Log.i(TAG, "streams of " + videoId + " from " + streams.instance);
                 synchronized (STREAMS) {
                     STREAMS.put(videoId, new Object[]{streams, System.currentTimeMillis()});
