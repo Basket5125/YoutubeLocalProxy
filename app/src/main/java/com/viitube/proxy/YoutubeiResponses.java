@@ -41,7 +41,7 @@ final class YoutubeiResponses {
     private static final int ICON_DISLIKE_SELECTED = 302;
     /** SHARE_ARROW: the curved arrow (ic_share); SHARE (48) is the three dots instead. */
     private static final int ICON_SHARE = 100;
-    private static final int ICON_MORE = 48;
+    private static final int ICON_MORE = 254;
     private static final int ICON_ADDTO = 46;
     /** The circled arrow of the Download button, which the apps from version 14 have a row for. */
     private static final int ICON_DOWNLOAD = 147;
