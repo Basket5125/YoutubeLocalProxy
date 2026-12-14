@@ -1959,12 +1959,12 @@ final class YoutubeiResponses {
                             .setByline(nextRuns(video.channel))
                             .setNavData(watchNavigation(video.id, queue.playlistId, i));
             if (!duration.isEmpty()) {
-                entry.setDuration(nextRuns(duration)).addOverlay(
-                        new AndroidFullNextProto.Root.Contents.SingleColumnWatchNextResults.PlaylistPanel
-                                .PlaylistPanelRenderer.Items.PlaylistPanelVideoRenderer.Overlays()
-                                .addTime(new AndroidFullNextProto.Root.Contents.SingleColumnWatchNextResults
-                                        .PlaylistPanel.PlaylistPanelRenderer.Items.PlaylistPanelVideoRenderer
-                                        .Overlays.TimeStatus().addText(nextRuns(duration))));
+                com.viitube.proxy.proto.ProtoWriter status = new com.viitube.proxy.proto.ProtoWriter();
+                status.writeInt32(2, 1);
+                status.writeMessage(4, nextRuns(duration));
+                com.viitube.proxy.proto.ProtoWriter overlay = new com.viitube.proxy.proto.ProtoWriter();
+                overlay.writeBytes(115279480, status.toByteArray());
+                entry.addOverlay(overlay.toByteArray());
             }
             if (i == queue.index) entry.setSelected(1);
             panel.addItem(new AndroidFullNextProto.Root.Contents.SingleColumnWatchNextResults

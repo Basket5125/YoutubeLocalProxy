@@ -386,19 +386,17 @@ message root {
                             optional thumbnails thumbnail = 3;
                             /** The lighter line under the title: the channel. */
                             optional textRuns byline = 4;
-                            /** The duration displayed over the thumbnail. */
-                            optional textRuns duration = 5;
                             /** The entry playing right now, which the app marks. */
                             optional int32 selected = 6;
                             optional watchNavigation navData = 7;
                             message overlays {
                                 message timeStatus {
-                                    repeated textRuns text = 1;
-                                    optional int32 live = 2;
+                                    optional int32 style = 2;
+                                    optional textRuns text = 4;
                                 }
                                 repeated timeStatus time = 115279480;
                             }
-                            repeated overlays overlay = 15;
+                            repeated overlays overlay = 12;
                             string videoId = 10;
                         }
                         repeated playlistPanelVideoRenderer video = 51779701;
