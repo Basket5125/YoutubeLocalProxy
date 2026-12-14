@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.6 - 2026-12-14
+
+- **YouTube 10.x:** 2015 home (newest subscription upload first, #PopularOnYouTube shelf, shelf
+  subtitles, faster signed-in home), account tab with avatar, banner, notifications and playlists
+  with counts, menus on every video, Play all, Return YouTube Dislike counts (on by default),
+  comments under videos.
+- **YouTube 4.x-5.x:** signed-in account feeds (uploads, favorites, ratings, playlists, edits),
+  5.x "What to watch" home, video pages for signed-in apps; channel, playlist, captions, video info
+  and redirect fixes; more reliable Invidious lookup.
+- Playlist counts read in any language; old cached pages dropped.
+
 ## 0.41 - 2026-11-02
 
 - **A list of Invidious instances** can be set in Settings -> Playback: a link to a JSON list (its
