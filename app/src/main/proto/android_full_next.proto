@@ -384,7 +384,7 @@ message root {
                         message playlistPanelVideoRenderer {
                             optional textRuns title = 1;
                             optional thumbnails thumbnail = 3;
-                            /** The lighter line under the title: the channel. */
+                            /** The lighter line under the title; used for the video duration. */
                             optional textRuns byline = 4;
                             /** The entry playing right now, which the app marks. */
                             optional int32 selected = 6;

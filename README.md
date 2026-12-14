@@ -432,9 +432,9 @@ both next to the results of the watch page:
   field 3, the playlist field 5 and how long it is field 6; the name also goes in field 7 as a
   formatted string and "N videos - channel" in fields 16 and 17, which is what the later apps
   draw under it. Each entry is a `playlistPanelVideoRenderer` (`51779701`)
-  with the title in field 1, the thumbnail in 3, the channel in 4, "this one is playing" in 6,
-  its watch endpoint in 7, the length in 9 and the video in 10. The app turns those entries into
-  its own queue (`ups`, `gwf`) and walks down it, so the next video of a playlist starts when one
+  with the title in field 1, the thumbnail in 3, the duration in the byline field 4,
+  "this one is playing" in 6, its watch endpoint in 7 and the video in 10. The app turns those
+  entries into its own queue (`ups`, `gwf`) and walks down it, so the next video of a playlist starts when one
   ends, and tapping an entry jumps to it. The watch endpoints carry the playlist and the place in
   it, which is what the apps send back in fields 4 and 7 of the next `/next` request, so the
   queue survives every move; the proxy reads the place from there and falls back to looking the
