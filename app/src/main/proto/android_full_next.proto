@@ -409,6 +409,10 @@ message root {
                      * for it. */
                     optional textRuns shortByline = 16;
                     optional textRuns longByline = 17;
+                    /** The playlist-level Share button (YouTube 14.38.53). */
+                    optional bytes shareButton = 25;
+                    /** The playlist-level overflow control; intentionally has no action. */
+                    optional bytes menu = 30;
                 }
                 repeated playlistPanelRenderer panel = 50631000;
             }

@@ -7,6 +7,7 @@ import com.viitube.proxy.proto.AndroidPlayerProto;
 import com.viitube.proxy.proto.AndroidResolveProto;
 import com.viitube.proxy.proto.AndroidSearchProto;
 import com.viitube.proxy.proto.VideoListProto;
+import com.viitube.proxy.proto.ProtoWriter;
 
 import java.text.SimpleDateFormat;
 import java.util.List;
@@ -40,6 +41,7 @@ final class YoutubeiResponses {
     private static final int ICON_DISLIKE_SELECTED = 302;
     /** SHARE_ARROW: the curved arrow (ic_share); SHARE (48) is the three dots instead. */
     private static final int ICON_SHARE = 100;
+    private static final int ICON_MORE = 48;
     private static final int ICON_ADDTO = 46;
     /** The circled arrow of the Download button, which the apps from version 14 have a row for. */
     private static final int ICON_DOWNLOAD = 147;
@@ -1938,6 +1940,8 @@ final class YoutubeiResponses {
                         .setPlaylistId(queue.playlistId)
                         .setCurrentIndex(queue.index)
                         .setTotalVideos(Math.max(queue.total, queue.videos.size()));
+        panel.setRawShareButton(playlistPanelShareButton(queue.playlistId))
+                .setRawMenu(playlistPanelOverflowMenu());
         int total = Math.max(queue.total, queue.videos.size());
         String byline = total + (total == 1 ? " video" : " videos")
                 + (queue.author.isEmpty() ? "" : " \u00b7 " + queue.author);
@@ -1964,6 +1968,32 @@ final class YoutubeiResponses {
         }
         return new AndroidFullNextProto.Root.Contents.SingleColumnWatchNextResults.PlaylistPanel()
                 .addPanel(panel);
+    }
+
+    /** Header button wrappers used by the playlist panel renderer in YouTube 14.38.53. */
+    private static byte[] playlistPanelShareButton(String playlistId) {
+        String url = "https://www.youtube.com/playlist?list=" + playlistId;
+        ProtoWriter shareEntity = new ProtoWriter();
+        shareEntity.writeString(1, url);
+        byte[] endpoint = rawField(90650344, shareEntity.toByteArray());
+
+        ProtoWriter button = new ProtoWriter();
+        button.writeBytes(5, formattedBytes(tr("Share")));
+        button.writeBytes(7, endpoint);
+        button.writeBytes(8, iconBytes(ICON_SHARE));
+        button.writeBytes(9, endpoint);
+        return rawField(1, button.toByteArray());
+    }
+
+    /** A visible three-dot control with no endpoint, so it remains a dummy button. */
+    private static byte[] playlistPanelOverflowMenu() {
+        ProtoWriter icon = new ProtoWriter();
+        icon.writeInt32(1, ICON_MORE);
+        ProtoWriter button = new ProtoWriter();
+        button.writeBool(4, true);
+        button.writeBytes(5, icon.toByteArray());
+        button.writeString(7, tr("More options"));
+        return rawField(1, button.toByteArray());
     }
 
     /**
