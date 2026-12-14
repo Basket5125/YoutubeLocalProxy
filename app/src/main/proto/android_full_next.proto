@@ -389,14 +389,7 @@ message root {
                             /** The entry playing right now, which the app marks. */
                             optional int32 selected = 6;
                             optional watchNavigation navData = 7;
-                            message overlays {
-                                message timeStatus {
-                                    optional int32 style = 2;
-                                    optional textRuns text = 4;
-                                }
-                                repeated timeStatus time = 115279480;
-                            }
-                            repeated overlays overlay = 12;
+                            optional textRuns length = 9;
                             string videoId = 10;
                         }
                         repeated playlistPanelVideoRenderer video = 51779701;

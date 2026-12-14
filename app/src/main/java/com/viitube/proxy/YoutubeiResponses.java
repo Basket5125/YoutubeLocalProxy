@@ -1948,7 +1948,6 @@ final class YoutubeiResponses {
         if (!queue.author.isEmpty()) panel.setTitleText(nextRuns(queue.author));
         for (int i = 0; i < queue.videos.size(); i++) {
             InnertubeEndpoint.Video video = queue.videos.get(i);
-            String duration = lengthText(video.duration);
             AndroidFullNextProto.Root.Contents.SingleColumnWatchNextResults.PlaylistPanel
                     .PlaylistPanelRenderer.Items.PlaylistPanelVideoRenderer entry =
                     new AndroidFullNextProto.Root.Contents.SingleColumnWatchNextResults.PlaylistPanel
@@ -1957,15 +1956,8 @@ final class YoutubeiResponses {
                             .setTitle(nextRuns(video.title))
                             .setThumbnail(nextThumbnails(hqThumbnail(video.id), 480, 360))
                             .setByline(nextRuns(video.channel))
+                            .setLength(nextRuns(lengthText(video.duration)))
                             .setNavData(watchNavigation(video.id, queue.playlistId, i));
-            if (!duration.isEmpty()) {
-                com.viitube.proxy.proto.ProtoWriter status = new com.viitube.proxy.proto.ProtoWriter();
-                status.writeInt32(2, 1);
-                status.writeMessage(4, nextRuns(duration));
-                com.viitube.proxy.proto.ProtoWriter overlay = new com.viitube.proxy.proto.ProtoWriter();
-                overlay.writeBytes(115279480, status.toByteArray());
-                entry.addOverlay(overlay.toByteArray());
-            }
             if (i == queue.index) entry.setSelected(1);
             panel.addItem(new AndroidFullNextProto.Root.Contents.SingleColumnWatchNextResults
                     .PlaylistPanel.PlaylistPanelRenderer.Items().addVideo(entry));
