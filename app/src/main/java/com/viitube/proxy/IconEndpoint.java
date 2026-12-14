@@ -7,11 +7,16 @@ import android.graphics.Paint;
 
 import fi.iki.elonen.NanoHTTPD;
 
+import java.io.ByteArrayOutputStream;
+import java.io.FileNotFoundException;
+import java.io.IOException;
+import java.io.InputStream;
+
 /**
  * Small images the proxy draws itself, for rows whose icon the apps have no drawable for:
  * GET /proxy/icon/add.png is the blue "+" of the Library's "New playlist" row (12.45.56 has only
- * a white "+" in its icon table, which is invisible on the white Library);
- * /proxy/icon/category_Music.png (Gaming, News, Movies) are the Trending categories.
+ * a white "+" in its icon table, which is invisible on the white Library). Trending category
+ * icons use matching PNGs from assets when present, with generated icons as a fallback.
  */
 public class IconEndpoint implements Endpoint {
 
@@ -29,7 +34,7 @@ public class IconEndpoint implements Endpoint {
             if (add == null) add = drawPlus();
             png = add;
         } else if (name.startsWith("category_") && name.endsWith(".png")) {
-            png = category(name.substring("category_".length(), name.length() - 4));
+            png = category(name.substring("category_".length(), name.length() - 4), context);
         } else {
             png = null;
         }
@@ -46,13 +51,32 @@ public class IconEndpoint implements Endpoint {
     private static final java.util.Map<String, byte[]> CATEGORIES =
             java.util.Collections.synchronizedMap(new java.util.HashMap<String, byte[]>());
 
+    private static byte[] category(String name, Context context) throws IOException {
+        byte[] known = CATEGORIES.get(name);
+        if (known != null) return known;
+        if (!name.equals("Music") && !name.equals("Gaming") && !name.equals("News")
+                && !name.equals("Movies")) return null;
+
+        try (InputStream input = context.getAssets().open(name + ".png")) {
+            ByteArrayOutputStream output = new ByteArrayOutputStream();
+            byte[] buffer = new byte[4096];
+            int count;
+            while ((count = input.read(buffer)) != -1) output.write(buffer, 0, count);
+            byte[] png = output.toByteArray();
+            CATEGORIES.put(name, png);
+            return png;
+        } catch (FileNotFoundException missingAsset) {
+            // Older installs without custom category assets retain the built-in icons.
+        }
+
+        return drawCategory(name);
+    }
+
     /**
      * The Trending tab's category pictures of the 2018 apps: a dark grey circle with a white
      * sign - a note for music, a game pad, a newspaper, a film strip. Drawn once each.
      */
-    private static byte[] category(String name) {
-        byte[] known = CATEGORIES.get(name);
-        if (known != null) return known;
+    private static byte[] drawCategory(String name) {
         int size = 176;
         Bitmap bitmap = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888);
         Canvas canvas = new Canvas(bitmap);

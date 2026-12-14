@@ -1838,6 +1838,12 @@ final class YoutubeiResponses {
         return runs;
     }
 
+    private static String descriptionWithPublishedDate(String description, String published) {
+        String body = description == null ? "" : description;
+        if (published == null || published.isEmpty()) return body;
+        return body.isEmpty() ? published : published + "\n\n" + body;
+    }
+
     /** The same for the browse answers (a channel's About description). */
     private static VideoListProto.TextRuns linkedBrowseRuns(String text) {
         VideoListProto.TextRuns runs = new VideoListProto.TextRuns();
@@ -2138,12 +2144,12 @@ final class YoutubeiResponses {
         String channelId = video.channelId;
         long views = parseCount(video.views);
         long likes = parseCount(video.likes);
+        String published = publishedOn(video.published, page.dateText);
 
         AndroidFullNextProto.VideoMetadataRenderer metadata = new AndroidFullNextProto.VideoMetadataRenderer()
                 .setTitle(nextRuns(video.title))
                 .setViewCount(nextRuns(fullCount(views, "view", "views")))
-                .setDescription(linkedRuns(video.description))
-                .setPublishDate(nextRuns(publishedOn(video.published, page.dateText)))
+                .setDescription(linkedRuns(descriptionWithPublishedDate(video.description, published)))
                 .setVideoId(video.id)
                 .setShortViewCount(nextRuns(shortCount(views, "views")))
                 .setAllowRatings(1)
@@ -2561,8 +2567,8 @@ final class YoutubeiResponses {
         long views = parseCount(video.views);
         long likes = parseCount(video.likes);
         String published = publishedOn(video.published, page.dateText);
+        String description = descriptionWithPublishedDate(video.description, published);
         String expanded = fullCount(views, "view", "views");
-        if (!published.isEmpty()) expanded = expanded + " \u00b7 " + published;
 
         AndroidFullNextProto.SlimVideoMetadataRenderer slim =
                 new AndroidFullNextProto.SlimVideoMetadataRenderer()
@@ -2570,7 +2576,7 @@ final class YoutubeiResponses {
                         .setCollapsedSubtitle(nextRuns(shortCount(views, "views")))
                         .setExpandedSubtitle(nextRuns(expanded))
                         .setVideoId(video.id);
-        if (!video.description.isEmpty()) slim.setDescription(linkedRuns(video.description));
+        if (!description.isEmpty()) slim.setDescription(linkedRuns(description));
         long dislikes = parseCount(video.dislikes);
         slim.addButtons(likeButton(video.id, true, likes, tr("Like"), "LIKE".equals(page.likeStatus)));
         slim.addButtons(likeButton(video.id, false, dislikes, tr("Dislike"), "DISLIKE".equals(page.likeStatus)));
