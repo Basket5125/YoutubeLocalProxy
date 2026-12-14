@@ -3602,13 +3602,70 @@ public final class AndroidFullNextProto {
 
                             /** proto: android_full_next.root.contents.singleColumnWatchNextResults.playlistPanel.playlistPanelRenderer.items.playlistPanelVideoRenderer */
                             public static final class PlaylistPanelVideoRenderer extends ProtoMessage {
+                                public static final class Overlays extends ProtoMessage {
+                                    public static final class TimeStatus extends ProtoMessage {
+                                        private final java.util.List<AndroidFullNextProto.TextRuns> mText =
+                                                new java.util.ArrayList<AndroidFullNextProto.TextRuns>();
+                                        public TimeStatus addText(AndroidFullNextProto.TextRuns value) {
+                                            if (value == null) throw new NullPointerException("text");
+                                            mText.add(value);
+                                            return this;
+                                        }
+                                        @Override
+                                        public void writeTo(ProtoWriter writer) {
+                                            for (AndroidFullNextProto.TextRuns text : mText) {
+                                                writer.writeMessage(1, text);
+                                            }
+                                        }
+                                        @Override
+                                        public void mergeFrom(ProtoReader reader) throws java.io.IOException {
+                                            while (reader.hasMore()) {
+                                                int tag = reader.readTag();
+                                                if ((tag >>> 3) == 1 && (tag & 7) == 2) {
+                                                    AndroidFullNextProto.TextRuns text =
+                                                            new AndroidFullNextProto.TextRuns();
+                                                    text.mergeFrom(reader.readMessage());
+                                                    mText.add(text);
+                                                } else {
+                                                    reader.skip(tag);
+                                                }
+                                            }
+                                        }
+                                    }
+                                    private final java.util.List<TimeStatus> mTime =
+                                            new java.util.ArrayList<TimeStatus>();
+                                    public Overlays addTime(TimeStatus value) {
+                                        if (value == null) throw new NullPointerException("time");
+                                        mTime.add(value);
+                                        return this;
+                                    }
+                                    @Override
+                                    public void writeTo(ProtoWriter writer) {
+                                        for (TimeStatus time : mTime) writer.writeMessage(115279480, time);
+                                    }
+                                    @Override
+                                    public void mergeFrom(ProtoReader reader) throws java.io.IOException {
+                                        while (reader.hasMore()) {
+                                            int tag = reader.readTag();
+                                            if ((tag >>> 3) == 115279480 && (tag & 7) == 2) {
+                                                TimeStatus time = new TimeStatus();
+                                                time.mergeFrom(reader.readMessage());
+                                                mTime.add(time);
+                                            } else {
+                                                reader.skip(tag);
+                                            }
+                                        }
+                                    }
+                                }
                                 private AndroidFullNextProto.TextRuns mTitle;
                                 private AndroidFullNextProto.Thumbnails mThumbnail;
                                 private AndroidFullNextProto.TextRuns mByline;
+                                private AndroidFullNextProto.TextRuns mDuration;
+                                private final java.util.List<Overlays> mOverlay =
+                                        new java.util.ArrayList<Overlays>();
                                 private int mSelected = 0;
                                 private boolean hasSelected;
                                 private AndroidFullNextProto.WatchNavigation mNavData;
-                                private AndroidFullNextProto.TextRuns mLength;
                                 private String mVideoId = "";
                                 public PlaylistPanelVideoRenderer setTitle(AndroidFullNextProto.TextRuns value) { mTitle = value; return this; }
                                 public AndroidFullNextProto.TextRuns getTitle() { return mTitle; }
@@ -3619,15 +3676,20 @@ public final class AndroidFullNextProto {
                                 public PlaylistPanelVideoRenderer setByline(AndroidFullNextProto.TextRuns value) { mByline = value; return this; }
                                 public AndroidFullNextProto.TextRuns getByline() { return mByline; }
                                 public boolean hasByline() { return mByline != null; }
+                                public PlaylistPanelVideoRenderer setDuration(AndroidFullNextProto.TextRuns value) { mDuration = value; return this; }
+                                public AndroidFullNextProto.TextRuns getDuration() { return mDuration; }
+                                public boolean hasDuration() { return mDuration != null; }
+                                public PlaylistPanelVideoRenderer addOverlay(Overlays value) {
+                                    if (value == null) throw new NullPointerException("overlay");
+                                    mOverlay.add(value);
+                                    return this;
+                                }
                                 public PlaylistPanelVideoRenderer setSelected(int value) { mSelected = value; hasSelected = true; return this; }
                                 public int getSelected() { return mSelected; }
                                 public boolean hasSelected() { return hasSelected; }
                                 public PlaylistPanelVideoRenderer setNavData(AndroidFullNextProto.WatchNavigation value) { mNavData = value; return this; }
                                 public AndroidFullNextProto.WatchNavigation getNavData() { return mNavData; }
                                 public boolean hasNavData() { return mNavData != null; }
-                                public PlaylistPanelVideoRenderer setLength(AndroidFullNextProto.TextRuns value) { mLength = value; return this; }
-                                public AndroidFullNextProto.TextRuns getLength() { return mLength; }
-                                public boolean hasLength() { return mLength != null; }
                                 public PlaylistPanelVideoRenderer setVideoId(String value) { mVideoId = value == null ? "" : value; return this; }
                                 public String getVideoId() { return mVideoId; }
 
@@ -3636,10 +3698,11 @@ public final class AndroidFullNextProto {
                                     if (mTitle != null) writer.writeMessage(1, mTitle);
                                     if (mThumbnail != null) writer.writeMessage(3, mThumbnail);
                                     if (mByline != null) writer.writeMessage(4, mByline);
+                                    if (mDuration != null) writer.writeMessage(5, mDuration);
                                     if (hasSelected) writer.writeInt32(6, mSelected);
                                     if (mNavData != null) writer.writeMessage(7, mNavData);
-                                    if (mLength != null) writer.writeMessage(9, mLength);
                                     if (mVideoId.length() > 0) writer.writeString(10, mVideoId);
+                                    for (Overlays overlay : mOverlay) writer.writeMessage(15, overlay);
                                 }
 
                                 @Override
@@ -3662,6 +3725,11 @@ public final class AndroidFullNextProto {
                                                 if (mByline == null) mByline = new AndroidFullNextProto.TextRuns();
                                                 mByline.mergeFrom(reader.readMessage());
                                                 break;
+                                            case 5:
+                                                if ((tag & 7) != 2) { reader.skip(tag); break; }
+                                                if (mDuration == null) mDuration = new AndroidFullNextProto.TextRuns();
+                                                mDuration.mergeFrom(reader.readMessage());
+                                                break;
                                             case 6:
                                                 if ((tag & 7) != 0) { reader.skip(tag); break; }
                                                 mSelected = reader.readInt32();
@@ -3672,14 +3740,15 @@ public final class AndroidFullNextProto {
                                                 if (mNavData == null) mNavData = new AndroidFullNextProto.WatchNavigation();
                                                 mNavData.mergeFrom(reader.readMessage());
                                                 break;
-                                            case 9:
-                                                if ((tag & 7) != 2) { reader.skip(tag); break; }
-                                                if (mLength == null) mLength = new AndroidFullNextProto.TextRuns();
-                                                mLength.mergeFrom(reader.readMessage());
-                                                break;
                                             case 10:
                                                 if ((tag & 7) != 2) { reader.skip(tag); break; }
                                                 mVideoId = reader.readString();
+                                                break;
+                                            case 15:
+                                                if ((tag & 7) != 2) { reader.skip(tag); break; }
+                                                Overlays overlay = new Overlays();
+                                                overlay.mergeFrom(reader.readMessage());
+                                                mOverlay.add(overlay);
                                                 break;
                                             default:
                                                 reader.skip(tag);
