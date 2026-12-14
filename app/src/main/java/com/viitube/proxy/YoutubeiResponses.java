@@ -1940,8 +1940,11 @@ final class YoutubeiResponses {
                         .setPlaylistId(queue.playlistId)
                         .setCurrentIndex(queue.index)
                         .setTotalVideos(Math.max(queue.total, queue.videos.size()));
-        panel.setRawShareButton(playlistPanelShareButton(queue.playlistId))
-                .setRawMenu(playlistPanelOverflowMenu());
+        Integer major = CLIENT_VERSION.get();
+        if (major != null && major >= 14) {
+            panel.setShareUrl("https://www.youtube.com/playlist?list=" + queue.playlistId)
+                    .setRawMenu(playlistPanelOverflowMenu());
+        }
         int total = Math.max(queue.total, queue.videos.size());
         String byline = total + (total == 1 ? " video" : " videos")
                 + (queue.author.isEmpty() ? "" : " \u00b7 " + queue.author);
@@ -1970,30 +1973,14 @@ final class YoutubeiResponses {
                 .addPanel(panel);
     }
 
-    /** Header button wrappers used by the playlist panel renderer in YouTube 14.38.53. */
-    private static byte[] playlistPanelShareButton(String playlistId) {
-        String url = "https://www.youtube.com/playlist?list=" + playlistId;
-        ProtoWriter shareEntity = new ProtoWriter();
-        shareEntity.writeString(1, url);
-        byte[] endpoint = rawField(90650344, shareEntity.toByteArray());
-
-        ProtoWriter button = new ProtoWriter();
-        button.writeBytes(5, formattedBytes(tr("Share")));
-        button.writeBytes(7, endpoint);
-        button.writeBytes(8, iconBytes(ICON_SHARE));
-        button.writeBytes(9, endpoint);
-        return rawField(1, button.toByteArray());
-    }
-
     /** A visible three-dot control with no endpoint, so it remains a dummy button. */
     private static byte[] playlistPanelOverflowMenu() {
         ProtoWriter icon = new ProtoWriter();
         icon.writeInt32(1, ICON_MORE);
         ProtoWriter button = new ProtoWriter();
-        button.writeBool(4, true);
         button.writeBytes(5, icon.toByteArray());
-        button.writeString(7, tr("More options"));
-        return rawField(1, button.toByteArray());
+        button.writeString(14, tr("More options"));
+        return rawField(79971800, button.toByteArray());
     }
 
     /**

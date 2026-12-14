@@ -405,14 +405,14 @@ message root {
                     /** The same title as a formatted string, which newer apps read instead. */
                     optional textRuns titleText = 7;
                     optional int32 isInfinite = 8;
+                    /** URL used by the playlist Share button in YouTube 14.38.53. */
+                    optional string shareUrl = 12;
                     /** Whose playlist it is; drawn under the title by the apps that have a line
                      * for it. */
                     optional textRuns shortByline = 16;
                     optional textRuns longByline = 17;
-                    /** The playlist-level Share button (YouTube 14.38.53). */
-                    optional bytes shareButton = 25;
                     /** The playlist-level overflow control; intentionally has no action. */
-                    optional bytes menu = 30;
+                    optional bytes menu = 31;
                 }
                 repeated playlistPanelRenderer panel = 50631000;
             }

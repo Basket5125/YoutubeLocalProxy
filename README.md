@@ -440,7 +440,7 @@ both next to the results of the watch page:
   it, which is what the apps send back in fields 4 and 7 of the next `/next` request, so the
   queue survives every move; the proxy reads the place from there and falls back to looking the
   video up in the playlist when a playlist changed in between. In YouTube 14.38.53, the panel
-  header also uses field 25 for playlist sharing and field 30 for its display-only overflow icon.
+  header also uses field 12 for playlist sharing and field 31 for its display-only overflow icon.
   Mixes (`RD...`) are left out:
   YouTube makes them up for one video and they cannot be read as a playlist.
 - The **autoplay set** (`autoplayRenderer`, `46659098`, field 3): the app reads the set whose

@@ -3746,7 +3746,7 @@ public final class AndroidFullNextProto {
                         private boolean hasIsInfinite;
                         private AndroidFullNextProto.TextRuns mShortByline;
                         private AndroidFullNextProto.TextRuns mLongByline;
-                        private byte[] mRawShareButton;
+                        private String mShareUrl = "";
                         private byte[] mRawMenu;
                         public PlaylistPanelRenderer setTitle(String value) { mTitle = value == null ? "" : value; return this; }
                         public String getTitle() { return mTitle; }
@@ -3776,7 +3776,7 @@ public final class AndroidFullNextProto {
                         public PlaylistPanelRenderer setLongByline(AndroidFullNextProto.TextRuns value) { mLongByline = value; return this; }
                         public AndroidFullNextProto.TextRuns getLongByline() { return mLongByline; }
                         public boolean hasLongByline() { return mLongByline != null; }
-                        public PlaylistPanelRenderer setRawShareButton(byte[] value) { mRawShareButton = value; return this; }
+                        public PlaylistPanelRenderer setShareUrl(String value) { mShareUrl = value == null ? "" : value; return this; }
                         public PlaylistPanelRenderer setRawMenu(byte[] value) { mRawMenu = value; return this; }
 
                         // Hand-added: 10.x reads the line under the title from field 18, not 16/17.
@@ -3795,8 +3795,8 @@ public final class AndroidFullNextProto {
                             if (mShortByline != null) writer.writeMessage(16, mShortByline);
                             if (mLongByline != null) writer.writeMessage(17, mLongByline);
                             if (mOwnerByline != null) writer.writeMessage(18, mOwnerByline);
-                            if (mRawShareButton != null) writer.writeBytes(25, mRawShareButton);
-                            if (mRawMenu != null) writer.writeBytes(30, mRawMenu);
+                            if (mShareUrl.length() > 0) writer.writeString(12, mShareUrl);
+                            if (mRawMenu != null) writer.writeBytes(31, mRawMenu);
                         }
 
                         @Override
@@ -3844,11 +3844,11 @@ public final class AndroidFullNextProto {
                                         if (mLongByline == null) mLongByline = new AndroidFullNextProto.TextRuns();
                                         mLongByline.mergeFrom(reader.readMessage());
                                         break;
-                                    case 25:
+                                    case 12:
                                         if ((tag & 7) != 2) { reader.skip(tag); break; }
-                                        mRawShareButton = reader.readBytes();
+                                        mShareUrl = reader.readString();
                                         break;
-                                    case 30:
+                                    case 31:
                                         if ((tag & 7) != 2) { reader.skip(tag); break; }
                                         mRawMenu = reader.readBytes();
                                         break;
