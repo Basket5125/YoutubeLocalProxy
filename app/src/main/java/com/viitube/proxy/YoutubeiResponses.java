@@ -1236,6 +1236,19 @@ final class YoutubeiResponses {
             tabs.addTab(videos);
         }
 
+        if (!playlists.isEmpty()) {
+            VideoListProto.ItemSectionRenderer section = new VideoListProto.ItemSectionRenderer();
+            for (ChannelEndpoint.PlaylistSummary playlist : playlists) {
+                section.addIcsContent(new VideoListProto.ItemSectionRenderer.IcsContents().addPlaylist(
+                        browsePlaylist(playlist.id, playlist.title, name, channelId, playlist.count,
+                                playlist.firstVideoId, playlist.thumbnail)));
+            }
+            VideoListProto.Root.ResponseBody.SingleColumnBrowseResultsRenderer.Tabs.TabRenderer
+                    .ContentEntry.ContentData.ContentActualData content = tabContent();
+            content.addSection(section);
+            tabs.addTab(tab("Playlists", "Playlists", false, 0, content, playlistsToken));
+        }
+
         if (clientMajorVersion >= COMMUNITY_TAB_VERSION && !posts.isEmpty()) {
             VideoListProto.ItemSectionRenderer section = new VideoListProto.ItemSectionRenderer();
             for (ChannelEndpoint.Post post : posts) {
@@ -1246,6 +1259,21 @@ final class YoutubeiResponses {
                     .ContentEntry.ContentData.ContentActualData content = tabContent();
             content.addSection(section);
             tabs.addTab(tab("Community", "Community", false, 0, content, communityToken));
+        }
+
+        // Channels: the channels the Home tab features (youtube.com dropped the tab itself).
+        if (!featuredChannels.isEmpty()) {
+            VideoListProto.ItemSectionRenderer section = new VideoListProto.ItemSectionRenderer();
+            java.util.Set<String> seen = new java.util.HashSet<String>();
+            for (String[] channel : featuredChannels) {
+                if (!seen.add(channel[0])) continue;
+                section.addIcsContent(new VideoListProto.ItemSectionRenderer.IcsContents()
+                        .addChannel(browseChannel(channel)));
+            }
+            VideoListProto.Root.ResponseBody.SingleColumnBrowseResultsRenderer.Tabs.TabRenderer
+                    .ContentEntry.ContentData.ContentActualData content = tabContent();
+            content.addSection(section);
+            tabs.addTab(tab("Channels", tr("Channels"), false, 0, content));
         }
 
         if (clientMajorVersion >= COMMUNITY_TAB_VERSION && (!info.description.isEmpty()
@@ -1275,34 +1303,6 @@ final class YoutubeiResponses {
                     .ContentEntry.ContentData.ContentActualData content = tabContent();
             content.addSection(section);
             tabs.addTab(tab("About", tr("About"), false, 0, content));
-        }
-
-        if (!playlists.isEmpty()) {
-            VideoListProto.ItemSectionRenderer section = new VideoListProto.ItemSectionRenderer();
-            for (ChannelEndpoint.PlaylistSummary playlist : playlists) {
-                section.addIcsContent(new VideoListProto.ItemSectionRenderer.IcsContents().addPlaylist(
-                        browsePlaylist(playlist.id, playlist.title, name, channelId, playlist.count,
-                                playlist.firstVideoId, playlist.thumbnail)));
-            }
-            VideoListProto.Root.ResponseBody.SingleColumnBrowseResultsRenderer.Tabs.TabRenderer
-                    .ContentEntry.ContentData.ContentActualData content = tabContent();
-            content.addSection(section);
-            tabs.addTab(tab("Playlists", "Playlists", false, 0, content, playlistsToken));
-        }
-
-        // Channels: the channels the Home tab features (youtube.com dropped the tab itself).
-        if (!featuredChannels.isEmpty()) {
-            VideoListProto.ItemSectionRenderer section = new VideoListProto.ItemSectionRenderer();
-            java.util.Set<String> seen = new java.util.HashSet<String>();
-            for (String[] channel : featuredChannels) {
-                if (!seen.add(channel[0])) continue;
-                section.addIcsContent(new VideoListProto.ItemSectionRenderer.IcsContents()
-                        .addChannel(browseChannel(channel)));
-            }
-            VideoListProto.Root.ResponseBody.SingleColumnBrowseResultsRenderer.Tabs.TabRenderer
-                    .ContentEntry.ContentData.ContentActualData content = tabContent();
-            content.addSection(section);
-            tabs.addTab(tab("Channels", tr("Channels"), false, 0, content));
         }
         return finishBrowse(root, tabs, header);
     }
@@ -1875,7 +1875,8 @@ final class YoutubeiResponses {
                         .setBrowseId(channelId).setCanonicalBaseUrl("/channel/" + channelId));
     }
 
-    static AndroidFullNextProto.CompactVideoRenderer nextVideo(InnertubeEndpoint.Video video, long now) {
+    /** Compact recommendation card on the watch page; publish time is omitted intentionally. */
+    static AndroidFullNextProto.CompactVideoRenderer nextVideo(InnertubeEndpoint.Video video) {
         long views = parseCount(video.views);
         AndroidFullNextProto.AuthorData.AuthorDataContent content =
                 new AndroidFullNextProto.AuthorData.AuthorDataContent().setAuthorDisplayName(video.channel);
@@ -1886,7 +1887,6 @@ final class YoutubeiResponses {
                 .setVideoId(video.id)
                 .setThumblist(nextThumbnails(hqThumbnail(video.id), 480, 360))
                 .setTitleData(nextRuns(video.title))
-                .setPublishedTimeText(nextRuns(relativeTime(video.published, now)))
                 .setViewCountText(nextRuns(fullCount(views, "view", "views")))
                 .setLengthText(nextRuns(lengthText(video.duration)))
                 .setShortViewCounts(nextRuns(shortCount(views, "views")))
@@ -2113,12 +2113,12 @@ final class YoutubeiResponses {
     }
 
     private static AndroidFullNextProto.ShelfRenderer relatedShelf(
-            List<InnertubeEndpoint.Video> related, long now) {
+            List<InnertubeEndpoint.Video> related) {
         AndroidFullNextProto.ShelfRenderer.Contents.ShelfContents items =
                 new AndroidFullNextProto.ShelfRenderer.Contents.ShelfContents();
         for (InnertubeEndpoint.Video video : related) {
             items.addItem(new AndroidFullNextProto.ShelfRenderer.Contents.ShelfContents.Items()
-                    .addVideo(nextVideo(video, now)));
+                    .addVideo(nextVideo(video)));
         }
         return new AndroidFullNextProto.ShelfRenderer()
                 .setTitle(nextRuns(tr("Up next")))
@@ -2196,9 +2196,9 @@ final class YoutubeiResponses {
         // what carries "Up next" and the app's own Autoplay switch above them; the older apps
         // get the plain section they have always had.
         if (clientMajorVersion >= AUTOPLAY_SWITCH_VERSION && !page.related.isEmpty()) {
-            results.addContent(listEntry().addShelf(relatedShelf(page.related, now)));
+            results.addContent(listEntry().addShelf(relatedShelf(page.related)));
         } else {
-            results.addContent(listEntry().addItemSectionRender(relatedSection(page.related, now)));
+            results.addContent(listEntry().addItemSectionRender(relatedSection(page.related)));
         }
         // The comments come after the related videos, under a header of their own. The list of
         // related videos then ends after one page - the token of the list goes to the comments
@@ -2313,12 +2313,12 @@ final class YoutubeiResponses {
 
     private static AndroidFullNextProto.Root.Contents.SingleColumnWatchNextResults
             .SingleColumnWatchNextResultsContents.Results.ResultsContents.ItemSectionRenderer
-            relatedSection(List<InnertubeEndpoint.Video> related, long now) {
+            relatedSection(List<InnertubeEndpoint.Video> related) {
         AndroidFullNextProto.Root.Contents.SingleColumnWatchNextResults
                 .SingleColumnWatchNextResultsContents.Results.ResultsContents.ItemSectionRenderer section =
                 nextSection();
         for (InnertubeEndpoint.Video item : related) {
-            section.addContent(nextSectionContents().addNextVideo(nextVideo(item, now)));
+            section.addContent(nextSectionContents().addNextVideo(nextVideo(item)));
         }
         return section;
     }
@@ -2442,7 +2442,7 @@ final class YoutubeiResponses {
                 .SingleColumnWatchNextResultsContents.Results results =
                 new AndroidFullNextProto.Root.Contents.SingleColumnWatchNextResults
                         .SingleColumnWatchNextResultsContents.Results()
-                        .addContent(listEntry().addItemSectionRender(relatedSection(related, now)));
+                        .addContent(listEntry().addItemSectionRender(relatedSection(related)));
         if (continuationToken != null && !continuationToken.isEmpty()) {
             results.addContinuation(nextContinuations(continuationToken));
         }
