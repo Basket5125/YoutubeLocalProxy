@@ -3610,6 +3610,7 @@ public final class AndroidFullNextProto {
                                 private AndroidFullNextProto.WatchNavigation mNavData;
                                 private AndroidFullNextProto.TextRuns mLength;
                                 private String mVideoId = "";
+                                private byte[] mRawMenu;
                                 public PlaylistPanelVideoRenderer setTitle(AndroidFullNextProto.TextRuns value) { mTitle = value; return this; }
                                 public AndroidFullNextProto.TextRuns getTitle() { return mTitle; }
                                 public boolean hasTitle() { return mTitle != null; }
@@ -3630,6 +3631,7 @@ public final class AndroidFullNextProto {
                                 public boolean hasLength() { return mLength != null; }
                                 public PlaylistPanelVideoRenderer setVideoId(String value) { mVideoId = value == null ? "" : value; return this; }
                                 public String getVideoId() { return mVideoId; }
+                                public PlaylistPanelVideoRenderer setRawMenu(byte[] value) { mRawMenu = value; return this; }
 
                                 @Override
                                 public void writeTo(ProtoWriter writer) {
@@ -3640,6 +3642,7 @@ public final class AndroidFullNextProto {
                                     if (mNavData != null) writer.writeMessage(7, mNavData);
                                     if (mLength != null) writer.writeMessage(9, mLength);
                                     if (mVideoId.length() > 0) writer.writeString(10, mVideoId);
+                                    if (mRawMenu != null) writer.writeBytes(19, mRawMenu);
                                 }
 
                                 @Override
@@ -3680,6 +3683,10 @@ public final class AndroidFullNextProto {
                                             case 10:
                                                 if ((tag & 7) != 2) { reader.skip(tag); break; }
                                                 mVideoId = reader.readString();
+                                                break;
+                                            case 19:
+                                                if ((tag & 7) != 2) { reader.skip(tag); break; }
+                                                mRawMenu = reader.readBytes();
                                                 break;
                                             default:
                                                 reader.skip(tag);

@@ -391,6 +391,8 @@ message root {
                             optional watchNavigation navData = 7;
                             optional textRuns length = 9;
                             string videoId = 10;
+                            /** menuRenderer wrapper for the video's overflow menu. */
+                            optional bytes menu = 19;
                         }
                         repeated playlistPanelVideoRenderer video = 51779701;
                     }

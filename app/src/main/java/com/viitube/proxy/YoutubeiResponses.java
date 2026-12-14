@@ -1956,6 +1956,7 @@ final class YoutubeiResponses {
                             .setTitle(nextRuns(video.title))
                             .setThumbnail(nextThumbnails(hqThumbnail(video.id), 480, 360))
                             .setByline(nextRuns(lengthText(video.duration)))
+                            .setRawMenu(videoMenu(video.id, video.title))
                             .setNavData(watchNavigation(video.id, queue.playlistId, i));
             if (i == queue.index) entry.setSelected(1);
             panel.addItem(new AndroidFullNextProto.Root.Contents.SingleColumnWatchNextResults
