@@ -2325,6 +2325,7 @@ public final class VideoListProto {
         private VideoListProto.NavigationData mNavData;
         private String mVideoId = "";
         private VideoListProto.VideoWithContextRenderer.ChannelAvatar mAvatar;
+        private byte[] mRawMenu;
         private VideoListProto.VideoWithContextRenderer.Style mCardStyle;
         private final java.util.List<VideoListProto.VideoWithContextRenderer.Overlays> mOverlay = new java.util.ArrayList<VideoListProto.VideoWithContextRenderer.Overlays>();
         public VideoWithContextRenderer setTitle(VideoListProto.TextRuns value) { mTitle = value; return this; }
@@ -2350,6 +2351,8 @@ public final class VideoListProto {
         public VideoWithContextRenderer setAvatar(VideoListProto.VideoWithContextRenderer.ChannelAvatar value) { mAvatar = value; return this; }
         public VideoListProto.VideoWithContextRenderer.ChannelAvatar getAvatar() { return mAvatar; }
         public boolean hasAvatar() { return mAvatar != null; }
+        public VideoWithContextRenderer setRawMenu(byte[] value) { mRawMenu = value; return this; }
+        public byte[] getRawMenu() { return mRawMenu; }
         public VideoWithContextRenderer setCardStyle(VideoListProto.VideoWithContextRenderer.Style value) { mCardStyle = value; return this; }
         public VideoListProto.VideoWithContextRenderer.Style getCardStyle() { return mCardStyle; }
         public boolean hasCardStyle() { return mCardStyle != null; }
@@ -2370,6 +2373,7 @@ public final class VideoListProto {
             if (mByline != null) writer.writeMessage(4, mByline);
             if (mDuration != null) writer.writeMessage(5, mDuration);
             if (mNavData != null) writer.writeMessage(7, mNavData);
+            if (mRawMenu != null) writer.writeBytes(9, mRawMenu);
             if (mVideoId.length() > 0) writer.writeString(14, mVideoId);
             if (mAvatar != null) writer.writeMessage(16, mAvatar);
             for (int i = 0; i < mOverlay.size(); i++) writer.writeMessage(15, mOverlay.get(i));
@@ -2410,6 +2414,10 @@ public final class VideoListProto {
                         if ((tag & 7) != 2) { reader.skip(tag); break; }
                         if (mNavData == null) mNavData = new VideoListProto.NavigationData();
                         mNavData.mergeFrom(reader.readMessage());
+                        break;
+                    case 9:
+                        if ((tag & 7) != 2) { reader.skip(tag); break; }
+                        mRawMenu = reader.readBytes();
                         break;
                     case 14:
                         if ((tag & 7) != 2) { reader.skip(tag); break; }

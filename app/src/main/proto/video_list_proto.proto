@@ -196,6 +196,11 @@ message videoWithContextRenderer {
     /** Goes to the duration over the thumbnail, not under the title. */
     optional textRuns duration = 5;
     optional navigationData navData = 7;
+    /** menuRenderer (66439850), containing the actions behind the three dots. */
+    message menu {
+        bytes renderer = 66439850;
+    }
+    optional menu cardMenu = 9;
     string videoId = 14;
     /** The channel picture left of the title. */
     message channelAvatar {

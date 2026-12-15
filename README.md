@@ -268,7 +268,8 @@ These apps ignore two of the messages the 2015-2016 apps used, so they are answe
   it (field 1) and one line of "Channel - views - age" (field 2), with the watch endpoint in
   field 7 and the video id in field 14. The 2015-2016 apps keep the compact renderer, whose card
   is a small thumbnail next to the title. YouTube 14.38.53 is sent its native full-bleed card
-  style for edge-to-edge thumbnails in portrait; other versions keep their existing layout.
+  style for edge-to-edge thumbnails in portrait and a three-dot menu with Share and, when signed
+  in, Save to playlist; other versions keep their existing layout.
 - **Subscriptions channel bar.** YouTube 14.38.53 uses larger channel pictures with names and
   an ALL button opening the subscriptions list. Older clients keep their existing channel bar.
 - **The watch page.** Version 12 parses `videoMetadataRenderer` but has no view for it, which is

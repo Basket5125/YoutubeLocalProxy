@@ -21,6 +21,12 @@ import com.viitube.proxy.proto.*;
 class FullBleedCardsCheck {
     static final ThreadLocal<Integer> CLIENT_VERSION = new ThreadLocal<Integer>();
     static final ThreadLocal<String> CLIENT_VERSION_FULL = new ThreadLocal<String>();
+    static final int ICON_SHARE = 100, ICON_ADDTO = 46, ADD_TO_PLAYLIST_ENDPOINT = 69487224;
+    static class YouTubeAuth {
+        static boolean signed;
+        static boolean signedIn() { return signed; }
+    }
+    static String tr(String s) { return s; }
     static class InnertubeEndpoint {
         static class Video {
             String id = "video", title = "title", channel = "channel", channelId = "UC1";
@@ -47,6 +53,13 @@ class FullBleedCardsCheck {
 """ + "\n".join(extract(s) for s in (
     "    static void setClientVersion(int major, String version) {",
     "    static boolean isClient143853() {",
+    "    private static boolean shareIntentKnown() {",
+    "    static byte[] videoMenu(",
+    "    private static byte[] rawField(",
+    "    private static byte[] formattedBytes(",
+    "    private static byte[] iconBytes(",
+    "    private static byte[] stringField(",
+    "    private static AndroidFullNextProto.ButtonEndpoint shareEndpoint(",
     "    static VideoListProto.VideoWithContextRenderer browseFeedVideo(",
 )) + """
     static void check(boolean value, String message) {
@@ -56,10 +69,34 @@ class FullBleedCardsCheck {
         return VideoListProto.VideoWithContextRenderer.parseFrom(
                 browseFeedVideo(new InnertubeEndpoint.Video(), "", 0).toByteArray());
     }
+    static ProtoReader field(ProtoReader r, int number) throws Exception {
+        while (r.hasMore()) {
+            int tag = r.readTag();
+            if ((tag >>> 3) == number) return r.readMessage();
+            r.skip(tag);
+        }
+        return null;
+    }
+    static void menu(VideoListProto.VideoWithContextRenderer card, boolean signed) throws Exception {
+        byte[] raw = card.getRawMenu();
+        check(raw != null, "card menu");
+        ProtoReader menu = field(new ProtoReader(raw, 0, raw.length), 66439850);
+        ProtoReader item = field(field(menu, 1), 66441108);
+        ProtoReader text = field(field(item, 1), 1);
+        check(text.readTag() == 10 && text.readString().equals(signed ? "Save to playlist" : "Share"),
+                "first menu action");
+        field(item, 2);
+        ProtoReader endpoint = field(item, 3);
+        check(field(endpoint, signed ? 69487224 : 106983893) != null, "action endpoint");
+        if (signed) check(field(menu, 1) != null, "share follows save");
+    }
     public static void main(String[] args) throws Exception {
         check(!card().hasCardStyle(), "unknown version");
         setClientVersion(14, "14.38.53");
         VideoListProto.VideoWithContextRenderer card = card();
+        menu(card, false);
+        YouTubeAuth.signed = true;
+        menu(card(), true);
         check(card.hasCardStyle() && card.getCardStyle().hasType()
                 && card.getCardStyle().getType() == 5, "full-bleed style");
         ProtoReader wire = new ProtoReader(card.toByteArray(), 0, card.toByteArray().length);

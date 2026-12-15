@@ -533,6 +533,7 @@ final class YoutubeiResponses {
         if (isClient143853()) {
             // 14.38.53 maps style 5 to video_with_context_full_bleed_isolated.
             card.setCardStyle(new VideoListProto.VideoWithContextRenderer.Style().setType(5));
+            card.setRawMenu(videoMenu(video.id, video.title));
         }
         VideoListProto.VideoWithContextRenderer.ChannelAvatar.Avatar avatar =
                 new VideoListProto.VideoWithContextRenderer.ChannelAvatar.Avatar()
