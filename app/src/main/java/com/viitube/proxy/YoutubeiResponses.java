@@ -2649,6 +2649,7 @@ final class YoutubeiResponses {
         String author = "";
         String description = "";
         long viewCount;
+        boolean isLiveContent = true;
         /** Set when there is nothing to play; the app shows it instead of starting the player. */
         String error = "";
         final java.util.List<StreamFormat> formats = new java.util.ArrayList<StreamFormat>();
@@ -2769,7 +2770,7 @@ final class YoutubeiResponses {
                 "video/mp4; codecs=\"avc1." + level + ", mp4a.40.2\"");
     }
 
-    static byte[] player(PlayerInfo info) {
+    static byte[] player(PlayerInfo info, int clientMajorVersion) {
         AndroidPlayerProto.Root root = new AndroidPlayerProto.Root();
         AndroidPlayerProto.Root.PlayabilityStatus playability = new AndroidPlayerProto.Root.PlayabilityStatus();
         if (info.error.isEmpty() && !info.formats.isEmpty()) {
@@ -2780,6 +2781,13 @@ final class YoutubeiResponses {
                     ? "This video is not available on this device" : info.error);
         }
         root.addPlayability(playability);
+
+        if (clientMajorVersion == 14 && info.error.isEmpty()
+                && !info.formats.isEmpty() && !info.isLiveContent) {
+            root.addPlayerconfigmsg(new AndroidPlayerProto.Root.PlayerConfig()
+                    .setPlaybackSpeed(new AndroidPlayerProto.Root.PlayerConfig.PlaybackSpeedConfig()
+                            .setEnabled(true)));
+        }
 
         if (!info.formats.isEmpty()) {
             AndroidPlayerProto.Root.PlayerFormats formats = new AndroidPlayerProto.Root.PlayerFormats()

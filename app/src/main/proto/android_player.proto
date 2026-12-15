@@ -180,6 +180,10 @@ message root {
 
 
     message playerConfig {
+        message playbackSpeedConfig {
+            optional bool enabled = 3;
+        }
+        playbackSpeedConfig playbackSpeed = 97972894;
         message mediaCommonConfig {
             message mediaustreamerrequestconfig {
                 bytes mediaustreamerrequestConfig = 4;

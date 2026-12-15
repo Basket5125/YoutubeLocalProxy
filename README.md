@@ -402,6 +402,10 @@ though it brings its video along. The audio is always the original track - an an
 stream per dubbed language and only the link says which is which (`xtags=acont=original` against
 `acont=dubbed:lang=pl`), so a Polish video is no longer played with its English AI dub.
 
+For version 14, non-live player responses experimentally enable the app's native playback speed
+selector. Its availability also depends on the client and device; it has not been verified on a
+device. Live videos and other client versions keep their existing behavior.
+
 **Show comments** in the app puts them under the video for apps from version 12, and is on by
 default. They are fetched next to the watch page and waited for at most four seconds, so a video
 with slow comments still opens at once.

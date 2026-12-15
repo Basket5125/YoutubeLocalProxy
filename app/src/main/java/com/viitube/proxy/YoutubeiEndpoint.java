@@ -1617,12 +1617,13 @@ public class YoutubeiEndpoint implements Endpoint {
     private NanoHTTPD.Response player(BareAndroidRequestProto.Root request, NanoHTTPD.IHTTPSession session,
                                       Config config) throws Exception {
         String videoId = request.getBrowseId();
+        int version = clientMajorVersion(request, session);
         YoutubeiResponses.PlayerInfo info = new YoutubeiResponses.PlayerInfo();
         if (!InnertubeEndpoint.isValidVideoId(videoId)) {
             // The app shows this instead of starting the player, which beats an HTTP error.
             android.util.Log.i(TAG, "player request without a video id");
             info.error = "This video cannot be played through the proxy";
-            return protobuf(YoutubeiResponses.player(info));
+            return protobuf(YoutubeiResponses.player(info, version));
         }
         info.videoId = videoId;
         JSONObject player;
@@ -1631,7 +1632,7 @@ public class YoutubeiEndpoint implements Endpoint {
         } catch (Exception e) {
             android.util.Log.w(TAG, "No player response for " + videoId + ": " + e);
             info.error = "YouTube did not answer; try again";
-            return protobuf(YoutubeiResponses.player(info));
+            return protobuf(YoutubeiResponses.player(info, version));
         }
         JSONObject details = player.optJSONObject("videoDetails");
         if (details == null) {
@@ -1648,6 +1649,7 @@ public class YoutubeiEndpoint implements Endpoint {
             info.author = details.optString("author", "");
             info.description = details.optString("shortDescription", "");
             info.viewCount = details.optLong("viewCount", 0);
+            info.isLiveContent = details.optBoolean("isLiveContent", false);
         }
         // The subtitle tracks of the video, pointed back at this proxy: the apps fetch the link
         // of a track as it is, and this proxy turns YouTube's answer into what they can read.
@@ -1759,7 +1761,7 @@ public class YoutubeiEndpoint implements Endpoint {
             info.formats.clear();
             android.util.Log.w(TAG, "No 360p stream for " + videoId + ": " + info.error);
         }
-        return protobuf(YoutubeiResponses.player(info));
+        return protobuf(YoutubeiResponses.player(info, version));
     }
 
     /**
