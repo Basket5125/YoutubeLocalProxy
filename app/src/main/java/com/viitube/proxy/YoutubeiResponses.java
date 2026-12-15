@@ -1280,6 +1280,7 @@ final class YoutubeiResponses {
                 || !info.joined.isEmpty() || !info.views.isEmpty() || !info.links.isEmpty())) {
             VideoListProto.AboutRenderer about = channelAbout(info);
             VideoListProto.ItemSectionRenderer section = new VideoListProto.ItemSectionRenderer();
+            section.setHeader(new com.viitube.proxy.proto.SortMenuProto.TitleHeader(tr("About")));
             section.addIcsContent(new VideoListProto.ItemSectionRenderer.IcsContents().addAbout(about));
             VideoListProto.Root.ResponseBody.SingleColumnBrowseResultsRenderer.Tabs.TabRenderer
                     .ContentEntry.ContentData.ContentActualData content = tabContent();
@@ -1309,7 +1310,7 @@ final class YoutubeiResponses {
             about.addTotalViews(views);
         }
         for (String[] link : info.links) {
-            String label = link[0].isEmpty() ? link[1] : link[0] + ": " + link[1];
+            String label = link[0].isEmpty() ? link[1] : link[0];
             String url = link[1].toLowerCase(Locale.US).startsWith("http") ? link[1] : "https://" + link[1];
             about.addSite(new VideoListProto.AboutRenderer.ExternalSite().addName(browseRuns(label))
                     .setEndpoint(new AndroidFullNextProto.NavigationData().setUrl(url)));

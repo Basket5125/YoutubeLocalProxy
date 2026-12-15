@@ -1284,7 +1284,7 @@ public class YoutubeiEndpoint implements Endpoint {
                                   int clientMajorVersion, int sort) throws Exception {
         boolean withCommunity = clientMajorVersion >= YoutubeiResponses.COMMUNITY_TAB_VERSION;
         AccountActions.refreshSubscriptions(config);
-        String key = "channel2_" + channelId + (withCommunity ? "_c" : "")
+        String key = "channel3_" + channelId + (withCommunity ? "_c" : "")
                 + (sort >= 0 ? "_sort" + sort : "")
                 + (YouTubeAuth.signedIn() ? "_s" + AccountActions.subscriptionsVersion() : "");
         byte[] cached = cached(context, key, 30L * 60 * 1000);
