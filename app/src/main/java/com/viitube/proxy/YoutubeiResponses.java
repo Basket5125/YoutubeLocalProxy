@@ -129,6 +129,10 @@ final class YoutubeiResponses {
         if ("Date added (newest)".equals(english)) return "Data dodania (najnowsze)";
         if ("views".equals(english)) return "wyświetleń";
         if ("view".equals(english)) return "wyświetlenie";
+        if ("All".equals(english)) return "Wszystkie";
+        if ("Related".equals(english)) return "Podobne";
+        if ("From".equals(english)) return "Od";
+        if ("Recently uploaded".equals(english)) return "Ostatnio przesłane";
         if ("Up next".equals(english)) return "Następny";
         if ("Comments".equals(english)) return "Komentarze";
         if ("Autoplay".equals(english)) return "Autoodtwarzanie";
@@ -2184,6 +2188,28 @@ final class YoutubeiResponses {
                                 .setToggledText(nextRuns(tr("Autoplay")))));
     }
 
+    /** Decorative watch filters for the client that supports chipCloudRenderer. */
+    private static void addWatchFilterChips(
+            AndroidFullNextProto.Root.Contents.SingleColumnWatchNextResults
+                    .SingleColumnWatchNextResultsContents.Results results, String channelName) {
+        if (!isClient143853()) return;
+        List<String> labels = new java.util.ArrayList<String>();
+        labels.add(tr("All"));
+        labels.add(tr("Related"));
+        if (channelName != null && !channelName.trim().isEmpty()) {
+            labels.add(tr("From") + " " + channelName);
+        }
+        labels.add(tr("Recently uploaded"));
+        com.viitube.proxy.proto.ProtoWriter cloud = new com.viitube.proxy.proto.ProtoWriter();
+        for (int i = 0; i < labels.size(); i++) {
+            com.viitube.proxy.proto.ProtoWriter chip = new com.viitube.proxy.proto.ProtoWriter();
+            chip.writeBytes(2, formattedBytes(labels.get(i)));
+            if (i == 0) chip.writeBool(9, true);
+            cloud.writeBytes(1, rawField(91394224, chip.toByteArray()));
+        }
+        results.addContent(listEntry().setRaw(rawField(90823135, cloud.toByteArray())));
+    }
+
     /**
      * The watch page: video metadata, channel with subscribe button, related videos. Apps from
      * version 12 get the metadata as slimVideoMetadataRenderer: they still parse
@@ -2250,6 +2276,7 @@ final class YoutubeiResponses {
         // what carries "Up next" and the app's own Autoplay switch above them; the older apps
         // get the plain section they have always had.
         if (clientMajorVersion >= AUTOPLAY_SWITCH_VERSION && !page.related.isEmpty()) {
+            addWatchFilterChips(results, video.channel);
             results.addContent(listEntry().addShelf(relatedShelf(page.related)));
         } else {
             results.addContent(listEntry().addItemSectionRender(relatedSection(page.related)));

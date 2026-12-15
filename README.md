@@ -278,7 +278,8 @@ These apps ignore two of the messages the 2015-2016 apps used, so they are answe
   views"), the expanded subtitle (full view count and publish date), the buttons under the video
   (like with its count, dislike, share, add to), the channel row (`slimOwnerRenderer`, `119170535`, with avatar, name, subscriber
   count and subscribe button) and the description, which the app shows once the panel is
-  expanded with the arrow next to the title.
+  expanded with the arrow next to the title. On YouTube 14.38.53, decorative All, Related,
+  From creator and Recently uploaded chips appear above Up next; they do not filter videos.
 
 Older apps keep the previous messages; the version comes from the request context, with the
 `x-youtube-client-version` header as a fallback.
