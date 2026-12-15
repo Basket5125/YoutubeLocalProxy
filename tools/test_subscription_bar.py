@@ -67,7 +67,7 @@ class SubscriptionBarCheck {
         check(style.readTag() == 8 && style.readInt32() == 3, "large labeled style");
         ProtoReader button = field(field(m, 6), 65153809);
         ProtoReader styled = field(field(menu(bar), 6), 65153809);
-        check(styled.readTag() == 8 && styled.readInt32() == 12, "blue button style");
+        check(styled.readTag() == 8 && styled.readInt32() == 13, "blue button style");
         ProtoReader label = field(field(button, 5), 1);
         check(label.readTag() == 10 && label.readString().equals("ALL"), "ALL label");
         navigation(field(button, 9), "FEchannels");

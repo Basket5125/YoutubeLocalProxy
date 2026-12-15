@@ -104,8 +104,8 @@ public final class ChannelBarProto extends ProtoMessage {
                 ProtoWriter text = new ProtoWriter();
                 text.writeBytes(1, run.toByteArray());
                 ProtoWriter button = new ProtoWriter();
-                // 14.38.53 button style 12 uses the theme's call-to-action blue.
-                button.writeInt32(1, 12);
+                // Style 13 selects the call-to-action color and transparent background in 14.38.53.
+                button.writeInt32(1, 13);
                 button.writeBytes(5, text.toByteArray());
                 button.writeMessage(9, navigation);
                 ProtoWriter buttonUnion = new ProtoWriter();

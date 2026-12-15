@@ -793,7 +793,7 @@ public class YoutubeiEndpoint implements Endpoint {
                     + (version >= YoutubeiResponses.PIVOT_BAR_VERSION ? "_v12" : "")
                     + feedCardCacheSuffix()
                     + (YoutubeiResponses.isClient143853()
-                            ? "_bar3_" + Integer.toHexString(YoutubeiResponses.tr("ALL").hashCode()) : "");
+                            ? "_bar4_" + Integer.toHexString(YoutubeiResponses.tr("ALL").hashCode()) : "");
             byte[] cached = cached(context, key, 5L * 60 * 1000);
             if (cached != null) return protobuf(cached);
             List<InnertubeEndpoint.Video> videos = InnertubeEndpoint.accountFeed("FEsubscriptions", 40, config);
