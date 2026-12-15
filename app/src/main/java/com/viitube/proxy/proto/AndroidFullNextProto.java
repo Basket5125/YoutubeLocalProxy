@@ -3795,7 +3795,7 @@ public final class AndroidFullNextProto {
                             if (mShortByline != null) writer.writeMessage(16, mShortByline);
                             if (mLongByline != null) writer.writeMessage(17, mLongByline);
                             if (mOwnerByline != null) writer.writeMessage(18, mOwnerByline);
-                            if (mShareUrl.length() > 0) writer.writeString(12, mShareUrl);
+                            if (mShareUrl.length() > 0) writer.writeString(13, mShareUrl);
                             if (mRawMenu != null) writer.writeBytes(31, mRawMenu);
                         }
 
@@ -3844,7 +3844,7 @@ public final class AndroidFullNextProto {
                                         if (mLongByline == null) mLongByline = new AndroidFullNextProto.TextRuns();
                                         mLongByline.mergeFrom(reader.readMessage());
                                         break;
-                                    case 12:
+                                    case 13:
                                         if ((tag & 7) != 2) { reader.skip(tag); break; }
                                         mShareUrl = reader.readString();
                                         break;

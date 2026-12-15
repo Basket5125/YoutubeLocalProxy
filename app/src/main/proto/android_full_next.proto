@@ -406,7 +406,7 @@ message root {
                     optional textRuns titleText = 7;
                     optional int32 isInfinite = 8;
                     /** URL used by the playlist Share button in YouTube 14.38.53. */
-                    optional string shareUrl = 12;
+                    optional string shareUrl = 13;
                     /** Whose playlist it is; drawn under the title by the apps that have a line
                      * for it. */
                     optional textRuns shortByline = 16;
