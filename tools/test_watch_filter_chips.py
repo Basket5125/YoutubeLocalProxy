@@ -58,7 +58,12 @@ class WatchFilterChipsCheck {
     static void chips(String channel, String[] labels) throws Exception {
         byte[] bytes = results(channel).toByteArray();
         ProtoReader results = new ProtoReader(bytes, 0, bytes.length);
-        ProtoReader cloud = field(field(results, 1), 90823135);
+        ProtoReader chipShelf = field(field(results, 1), 51845067);
+        check(field(field(chipShelf, 5), 51431404) != null, "horizontal shelf contents");
+        check(chipShelf.readTag() == (23 << 3) && chipShelf.readInt32() == 1,
+                "shelf header enabled");
+        ProtoReader cloud = field(field(field(chipShelf, 39), 188360221), 1);
+        cloud = field(cloud, 90823135);
         check(cloud != null, "chip cloud above shelf");
         for (int i = 0; i < labels.length; i++) {
             ProtoReader chip = field(field(cloud, 1), 91394224);

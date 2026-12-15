@@ -2188,7 +2188,7 @@ final class YoutubeiResponses {
                                 .setToggledText(nextRuns(tr("Autoplay")))));
     }
 
-    /** Decorative watch filters for the client that supports chipCloudRenderer. */
+    /** The watch page accepts related chips only as the header of a horizontal shelf. */
     private static void addWatchFilterChips(
             AndroidFullNextProto.Root.Contents.SingleColumnWatchNextResults
                     .SingleColumnWatchNextResultsContents.Results results, String channelName) {
@@ -2207,7 +2207,13 @@ final class YoutubeiResponses {
             if (i == 0) chip.writeBool(9, true);
             cloud.writeBytes(1, rawField(91394224, chip.toByteArray()));
         }
-        results.addContent(listEntry().setRaw(rawField(90823135, cloud.toByteArray())));
+        com.viitube.proxy.proto.ProtoWriter relatedCloud = new com.viitube.proxy.proto.ProtoWriter();
+        relatedCloud.writeBytes(1, rawField(90823135, cloud.toByteArray()));
+        com.viitube.proxy.proto.ProtoWriter shelf = new com.viitube.proxy.proto.ProtoWriter();
+        shelf.writeBytes(5, rawField(51431404, new byte[0]));
+        shelf.writeBool(23, true);
+        shelf.writeBytes(39, rawField(188360221, relatedCloud.toByteArray()));
+        results.addContent(listEntry().setRaw(rawField(51845067, shelf.toByteArray())));
     }
 
     /**
