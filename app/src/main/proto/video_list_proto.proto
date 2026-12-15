@@ -243,6 +243,9 @@ message communityPostThreadRenderer {
     }
     optional postWrapper post = 1;
 }
+message messageRenderer {
+    optional textRuns text = 1;
+}
 message itemSectionRenderer {
     message icsContents {
         repeated compactVideoRenderer video = 50630979;
@@ -250,12 +253,12 @@ message itemSectionRenderer {
         repeated playlistRenderer playlist = 50742631;
         repeated aboutRenderer about = 52191200;
         repeated channelRenderer channel = 50794305;
+        repeated messageRenderer message = 58508690;
         repeated accountTabLink accountLink = 79129962;
         repeated videoWithContextRenderer feedVideo = 89018663;
         // 53170873 - radio (mix) renderer
         // 55641975 - caption with a link next to it
         // 58485276 - link ad
-        // 58508690 - button with label in middle (comments load more?)
         // 62539050 - minimal user (1 - avatar thumbs, 2 - text, 3 - subtext)
         // 62887855 - grid video ad
         // 62971408 - another kind of author header? (shows up to 3 texts and avatar)

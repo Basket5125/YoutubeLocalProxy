@@ -1285,7 +1285,7 @@ public class YoutubeiEndpoint implements Endpoint {
                                   int clientMajorVersion, int sort) throws Exception {
         boolean withCommunity = clientMajorVersion >= YoutubeiResponses.COMMUNITY_TAB_VERSION;
         AccountActions.refreshSubscriptions(config);
-        String key = "channel3_" + channelId + (withCommunity ? "_c" : "")
+        String key = "channel4_" + channelId + (withCommunity ? "_c" : "")
                 + (sort >= 0 ? "_sort" + sort : "")
                 + (YouTubeAuth.signedIn() ? "_s" + AccountActions.subscriptionsVersion() : "");
         byte[] cached = cached(context, key, 30L * 60 * 1000);
@@ -1342,7 +1342,7 @@ public class YoutubeiEndpoint implements Endpoint {
                 : nextToken(PLAYLISTS_TOKEN, 0, playlists.size(), true, channelId);
         byte[] answer = YoutubeiResponses.channel(info, uploads.videos, playlists, now, uploadsToken,
                 posts, clientMajorVersion, communityToken, playlistsToken, sort);
-        if (!uploads.videos.isEmpty()) store(context, key, answer);
+        if (!uploads.videos.isEmpty() && info.homeLoaded) store(context, key, answer);
         return answer;
     }
 

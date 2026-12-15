@@ -132,6 +132,10 @@ final class YoutubeiResponses {
         if ("likes".equals(english)) return "polubień";
         if ("About".equals(english)) return "Informacje";
         if ("Channels".equals(english)) return "Kanały";
+        if ("This channel doesn't feature any other channels.".equals(english))
+            return "Ten kanał nie poleca żadnych innych kanałów.";
+        if ("Couldn't load featured channels.".equals(english))
+            return "Nie udało się załadować polecanych kanałów.";
         if ("dislikes".equals(english)) return "nie lubi\u0119";
         if ("comments".equals(english)) return "komentarzy";
         return english;
@@ -1269,20 +1273,7 @@ final class YoutubeiResponses {
             tabs.addTab(tab("Community", "Community", false, 0, content, communityToken));
         }
 
-        // Channels: the channels the Home tab features (youtube.com dropped the tab itself).
-        if (!featuredChannels.isEmpty()) {
-            VideoListProto.ItemSectionRenderer section = new VideoListProto.ItemSectionRenderer();
-            java.util.Set<String> seen = new java.util.HashSet<String>();
-            for (String[] channel : featuredChannels) {
-                if (!seen.add(channel[0])) continue;
-                section.addIcsContent(new VideoListProto.ItemSectionRenderer.IcsContents()
-                        .addChannel(browseChannel(channel)));
-            }
-            VideoListProto.Root.ResponseBody.SingleColumnBrowseResultsRenderer.Tabs.TabRenderer
-                    .ContentEntry.ContentData.ContentActualData content = tabContent();
-            content.addSection(section);
-            tabs.addTab(tab("Channels", tr("Channels"), false, 0, content));
-        }
+        tabs.addTab(featuredChannelsTab(featuredChannels, info.homeLoaded));
 
         if (clientMajorVersion >= COMMUNITY_TAB_VERSION && (!info.description.isEmpty()
                 || !info.joined.isEmpty() || !info.views.isEmpty() || !info.links.isEmpty())) {
@@ -1296,6 +1287,27 @@ final class YoutubeiResponses {
             tabs.addTab(tab("About", tr("About"), false, 0, content));
         }
         return finishBrowse(root, tabs, header);
+    }
+
+    private static VideoListProto.Root.ResponseBody.SingleColumnBrowseResultsRenderer.Tabs featuredChannelsTab(
+            List<String[]> channels, boolean homeLoaded) {
+        VideoListProto.ItemSectionRenderer section = new VideoListProto.ItemSectionRenderer();
+        java.util.Set<String> seen = new java.util.HashSet<String>();
+        for (String[] channel : channels) {
+            if (!seen.add(channel[0])) continue;
+            section.addIcsContent(new VideoListProto.ItemSectionRenderer.IcsContents()
+                    .addChannel(browseChannel(channel)));
+        }
+        if (seen.isEmpty()) {
+            String message = homeLoaded ? "This channel doesn't feature any other channels."
+                    : "Couldn't load featured channels.";
+            section.addIcsContent(new VideoListProto.ItemSectionRenderer.IcsContents()
+                    .addMessage(new VideoListProto.MessageRenderer().setText(browseRuns(tr(message)))));
+        }
+        VideoListProto.Root.ResponseBody.SingleColumnBrowseResultsRenderer.Tabs.TabRenderer
+                .ContentEntry.ContentData.ContentActualData content = tabContent();
+        content.addSection(section);
+        return tab("Channels", tr("Channels"), false, 0, content);
     }
 
     private static VideoListProto.AboutRenderer channelAbout(ChannelEndpoint.ChannelInfo info) {

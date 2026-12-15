@@ -381,6 +381,7 @@ public class ChannelEndpoint implements Endpoint {
         InnertubeEndpoint.Video spotlight;
         /** The Home tab's shelves, in their order. */
         final List<HomeShelf> shelves = new ArrayList<HomeShelf>();
+        boolean homeLoaded;
     }
 
     /** One shelf of a channel's Home tab: videos, playlists or channels under a title. */
@@ -411,9 +412,16 @@ public class ChannelEndpoint implements Endpoint {
                 break;
             }
         }
-        if (home == null) return;
+        if (home == null) {
+            android.util.Log.w("ChannelEndpoint", "Home tab unavailable for " + info.id);
+            return;
+        }
         JSONObject sectionList = home.optJSONObject("sectionListRenderer");
-        JSONArray sections = sectionList == null ? null : sectionList.optJSONArray("contents");
+        if (sectionList == null) {
+            android.util.Log.w("ChannelEndpoint", "Home sections unavailable for " + info.id);
+            return;
+        }
+        JSONArray sections = sectionList.optJSONArray("contents");
         for (int i = 0; sections != null && i < sections.length(); i++) {
             JSONObject itemSection = sections.optJSONObject(i) == null
                     ? null : sections.optJSONObject(i).optJSONObject("itemSectionRenderer");
@@ -433,6 +441,7 @@ public class ChannelEndpoint implements Endpoint {
                     video.channelId = info.id;
                     if (video.id.matches("[A-Za-z0-9_-]{11}")) info.spotlight = video;
                 }
+                info.homeLoaded = true;
                 JSONObject shelf = item.optJSONObject("shelfRenderer");
                 if (shelf != null) {
                     HomeShelf home1 = readShelf(shelf, info);
@@ -488,7 +497,7 @@ public class ChannelEndpoint implements Endpoint {
         }
         ChannelInfo info = readChannelInfo(fetchBrowse(channelId, "channel", config), channelId);
         loadAbout(info, config);
-        synchronized (CHANNEL_INFO) {
+        if (info.homeLoaded) synchronized (CHANNEL_INFO) {
             CHANNEL_INFO.put(channelId, new Object[]{info, System.currentTimeMillis()});
         }
         return info;

@@ -479,6 +479,10 @@ draw a comment with - `commentThreadRenderer` (`62285833`) around a `commentRend
 (`backstageImageRenderer`, `120744665`). Twenty posts, loaded next to the header, the uploads and
 the playlists; a channel without posts simply has no such tab.
 
+Every channel also has a **Channels tab**, listing featured channels from its Home shelves. If
+there are none, it shows an empty message; if the Home data cannot be loaded, it reports that
+instead and retries on the next visit.
+
 **Subtitles** are served to every app, and **Offer subtitles** in the settings turns them off.
 The player answer carries the tracks of the video
 (`playerCaptionsTracklistRenderer`, `51621377`, in field 10): the link is field 1, the name field
