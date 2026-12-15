@@ -214,6 +214,10 @@ message videoWithContextRenderer {
         repeated timeStatus time = 115279480;
     }
     repeated overlays overlay = 15;
+    message style {
+        optional int32 type = 1;
+    }
+    optional style cardStyle = 26;
 }
 /**
  * One entry of a channel's Community tab. The apps have no renderer of their own for a post:

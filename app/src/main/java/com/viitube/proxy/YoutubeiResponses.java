@@ -62,9 +62,15 @@ final class YoutubeiResponses {
 
     /** The app version of this request's thread, for what only some versions understand. */
     private static final ThreadLocal<Integer> CLIENT_VERSION = new ThreadLocal<Integer>();
+    private static final ThreadLocal<String> CLIENT_VERSION_FULL = new ThreadLocal<String>();
 
-    static void setClientVersion(int major) {
+    static void setClientVersion(int major, String version) {
         CLIENT_VERSION.set(major);
+        CLIENT_VERSION_FULL.set(version);
+    }
+
+    static boolean fullBleedFeedCards() {
+        return "14.38.53".equals(CLIENT_VERSION_FULL.get());
     }
 
     /** The share intent endpoint (106983893) came with 11.x; 10.x leaves such an item dead. */
@@ -523,6 +529,10 @@ final class YoutubeiResponses {
                                 .setUrl(hqThumbnail(video.id)).setWidth(480).setHeight(360)))
                 .setNavData(new VideoListProto.NavigationData().setNavProperties(
                         new VideoListProto.NavigationData.NavData().setNavId(video.id)));
+        if (fullBleedFeedCards()) {
+            // 14.38.53 maps style 5 to video_with_context_full_bleed_isolated.
+            card.setCardStyle(new VideoListProto.VideoWithContextRenderer.Style().setType(5));
+        }
         VideoListProto.VideoWithContextRenderer.ChannelAvatar.Avatar avatar =
                 new VideoListProto.VideoWithContextRenderer.ChannelAvatar.Avatar()
                         .setThumbnail(browseThumbnails(avatarOrDefault(

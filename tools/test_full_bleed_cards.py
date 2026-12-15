@@ -1,0 +1,102 @@
+#!/usr/bin/env python3
+"""Check the 14.38.53 feed-card style and preserved card fields without Gradle."""
+
+from pathlib import Path
+import subprocess
+import tempfile
+
+
+root = Path(__file__).resolve().parents[1]
+proto_dir = root / "app/src/main/java/com/viitube/proxy/proto"
+source = (root / "app/src/main/java/com/viitube/proxy/YoutubeiResponses.java").read_text()
+
+
+def extract(signature):
+    start = source.index(signature)
+    return source[start:source.index("\n    }", start) + len("\n    }")]
+
+
+java = """
+import com.viitube.proxy.proto.*;
+class FullBleedCardsCheck {
+    static final ThreadLocal<Integer> CLIENT_VERSION = new ThreadLocal<Integer>();
+    static final ThreadLocal<String> CLIENT_VERSION_FULL = new ThreadLocal<String>();
+    static class InnertubeEndpoint {
+        static class Video {
+            String id = "video", title = "title", channel = "channel", channelId = "UC1";
+            String views = "123", published = "date", channelAvatar = "", duration = "1:23";
+        }
+    }
+    static long parseCount(String s) { return Long.parseLong(s); }
+    static String shortCount(long n, String unit) { return n + " " + unit; }
+    static String relativeTime(String s, long now) { return s; }
+    static String maxresThumbnail(String id) { return "max/" + id; }
+    static String hqThumbnail(String id) { return "hq/" + id; }
+    static String avatarOrDefault(String avatar) { return avatar.isEmpty() ? "default" : avatar; }
+    static String lengthText(String duration) { return duration; }
+    static VideoListProto.TextRuns browseRuns(String text) {
+        return new VideoListProto.TextRuns().addRun(new VideoListProto.TextRuns.TextRun().setText(text));
+    }
+    static VideoListProto.Thumbnails browseThumbnails(String url, int width, int height) {
+        return new VideoListProto.Thumbnails().addThumb(
+                new VideoListProto.Thumbnails.Thumbnail().setUrl(url).setWidth(width).setHeight(height));
+    }
+    static VideoListProto.BrowseNavigation browseNavigation(String id, String params, String url) {
+        return new VideoListProto.BrowseNavigation();
+    }
+""" + "\n".join(extract(s) for s in (
+    "    static void setClientVersion(int major, String version) {",
+    "    static boolean fullBleedFeedCards() {",
+    "    static VideoListProto.VideoWithContextRenderer browseFeedVideo(",
+)) + """
+    static void check(boolean value, String message) {
+        if (!value) throw new AssertionError(message);
+    }
+    static VideoListProto.VideoWithContextRenderer card() throws Exception {
+        return VideoListProto.VideoWithContextRenderer.parseFrom(
+                browseFeedVideo(new InnertubeEndpoint.Video(), "", 0).toByteArray());
+    }
+    public static void main(String[] args) throws Exception {
+        check(!card().hasCardStyle(), "unknown version");
+        setClientVersion(14, "14.38.53");
+        VideoListProto.VideoWithContextRenderer card = card();
+        check(card.hasCardStyle() && card.getCardStyle().hasType()
+                && card.getCardStyle().getType() == 5, "full-bleed style");
+        ProtoReader wire = new ProtoReader(card.toByteArray(), 0, card.toByteArray().length);
+        boolean found = false;
+        while (wire.hasMore()) {
+            int tag = wire.readTag();
+            if ((tag >>> 3) == 26) {
+                check((tag & 7) == 2, "style message wire type");
+                ProtoReader style = wire.readMessage();
+                check(style.readTag() == 8 && style.readInt32() == 5 && !style.hasMore(),
+                        "style wire value");
+                found = true;
+            } else wire.skip(tag);
+        }
+        check(found, "style field");
+        check(card.getVideoId().equals("video") && card.hasNavData(), "watch navigation");
+        check(card.getTitle().getRun(0).getText().equals("title"), "title");
+        check(card.getByline().getRun(0).getText().contains("channel"), "byline");
+        check(card.getThumbnail().getThumbCount() == 2 && card.hasAvatar(), "images");
+        check(card.hasDuration() && card.getOverlayCount() == 1, "duration");
+        setClientVersion(14, "14.38.52");
+        check(!card().hasCardStyle(), "other 14.x version");
+        setClientVersion(12, "12.45.56");
+        check(!card().hasCardStyle(), "older feed renderer");
+        setClientVersion(15, "15.01.00");
+        check(!card().hasCardStyle(), "newer version");
+    }
+}
+"""
+
+with tempfile.TemporaryDirectory() as directory:
+    directory = Path(directory)
+    test = directory / "FullBleedCardsCheck.java"
+    test.write_text(java)
+    subprocess.run(
+        ["javac", "-d", str(directory), *(str(p) for p in proto_dir.glob("*.java")), str(test)],
+        check=True,
+    )
+    subprocess.run(["java", "-cp", str(directory), "FullBleedCardsCheck"], check=True)
+print("Full-bleed card checks passed")

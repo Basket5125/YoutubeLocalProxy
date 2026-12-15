@@ -2113,6 +2113,38 @@ public final class VideoListProto {
     /** proto: browse_proto.videoWithContextRenderer */
     public static final class VideoWithContextRenderer extends ProtoMessage {
 
+        public static final class Style extends ProtoMessage {
+            private int mType;
+            private boolean hasType;
+            public Style setType(int value) { mType = value; hasType = true; return this; }
+            public int getType() { return mType; }
+            public boolean hasType() { return hasType; }
+
+            @Override
+            public void writeTo(ProtoWriter writer) {
+                if (hasType) writer.writeInt32(1, mType);
+            }
+
+            @Override
+            public void mergeFrom(ProtoReader reader) throws java.io.IOException {
+                while (reader.hasMore()) {
+                    int tag = reader.readTag();
+                    if ((tag >>> 3) == 1 && (tag & 7) == 0) {
+                        mType = reader.readInt32();
+                        hasType = true;
+                    } else {
+                        reader.skip(tag);
+                    }
+                }
+            }
+
+            public static Style parseFrom(byte[] data) throws java.io.IOException {
+                Style message = new Style();
+                message.mergeFrom(new ProtoReader(data, 0, data.length));
+                return message;
+            }
+        }
+
         /** proto: browse_proto.videoWithContextRenderer.channelAvatar */
         public static final class ChannelAvatar extends ProtoMessage {
 
@@ -2293,6 +2325,7 @@ public final class VideoListProto {
         private VideoListProto.NavigationData mNavData;
         private String mVideoId = "";
         private VideoListProto.VideoWithContextRenderer.ChannelAvatar mAvatar;
+        private VideoListProto.VideoWithContextRenderer.Style mCardStyle;
         private final java.util.List<VideoListProto.VideoWithContextRenderer.Overlays> mOverlay = new java.util.ArrayList<VideoListProto.VideoWithContextRenderer.Overlays>();
         public VideoWithContextRenderer setTitle(VideoListProto.TextRuns value) { mTitle = value; return this; }
         public VideoListProto.TextRuns getTitle() { return mTitle; }
@@ -2317,6 +2350,9 @@ public final class VideoListProto {
         public VideoWithContextRenderer setAvatar(VideoListProto.VideoWithContextRenderer.ChannelAvatar value) { mAvatar = value; return this; }
         public VideoListProto.VideoWithContextRenderer.ChannelAvatar getAvatar() { return mAvatar; }
         public boolean hasAvatar() { return mAvatar != null; }
+        public VideoWithContextRenderer setCardStyle(VideoListProto.VideoWithContextRenderer.Style value) { mCardStyle = value; return this; }
+        public VideoListProto.VideoWithContextRenderer.Style getCardStyle() { return mCardStyle; }
+        public boolean hasCardStyle() { return mCardStyle != null; }
         public VideoWithContextRenderer addOverlay(VideoListProto.VideoWithContextRenderer.Overlays value) {
             if (value == null) throw new NullPointerException("overlay");
             mOverlay.add(value);
@@ -2337,6 +2373,7 @@ public final class VideoListProto {
             if (mVideoId.length() > 0) writer.writeString(14, mVideoId);
             if (mAvatar != null) writer.writeMessage(16, mAvatar);
             for (int i = 0; i < mOverlay.size(); i++) writer.writeMessage(15, mOverlay.get(i));
+            if (mCardStyle != null) writer.writeMessage(26, mCardStyle);
         }
 
         @Override
@@ -2386,6 +2423,11 @@ public final class VideoListProto {
                     case 15:
                         if ((tag & 7) != 2) { reader.skip(tag); break; }
                         { VideoListProto.VideoWithContextRenderer.Overlays item = new VideoListProto.VideoWithContextRenderer.Overlays(); item.mergeFrom(reader.readMessage()); mOverlay.add(item); }
+                        break;
+                    case 26:
+                        if ((tag & 7) != 2) { reader.skip(tag); break; }
+                        if (mCardStyle == null) mCardStyle = new VideoListProto.VideoWithContextRenderer.Style();
+                        mCardStyle.mergeFrom(reader.readMessage());
                         break;
                     default:
                         reader.skip(tag);

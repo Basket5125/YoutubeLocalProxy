@@ -661,7 +661,7 @@ public class YoutubeiEndpoint implements Endpoint {
 
         if (id.startsWith("FEwhat_to_watch") && YouTubeAuth.signedIn()) {
             // Signed in: the account's own recommendations, as youtube.com shows them.
-            String key = "home_account_" + Integer.toHexString(YouTubeAuth.accountName().hashCode()) + "_t7" + (version >= YoutubeiResponses.PIVOT_BAR_VERSION ? "v12" : version >= 11 ? "v11" : "v10");
+            String key = "home_account_" + Integer.toHexString(YouTubeAuth.accountName().hashCode()) + "_t7" + (version >= YoutubeiResponses.PIVOT_BAR_VERSION ? "v12" : version >= 11 ? "v11" : "v10") + feedCardCacheSuffix();
             byte[] cached = cached(context, key, POPULAR_MAX_AGE_MS);
             if (cached != null) return protobuf(cached);
             final Config cfg = config;
@@ -746,7 +746,8 @@ public class YoutubeiEndpoint implements Endpoint {
         if (id.startsWith("FEwhat_to_watch")) {
             final boolean v11 = version >= 11;
             String key = "home_" + gl + "_t7"
-                    + (version >= YoutubeiResponses.PIVOT_BAR_VERSION ? "v12" : v11 ? "v11" : "v10");
+                    + (version >= YoutubeiResponses.PIVOT_BAR_VERSION ? "v12" : v11 ? "v11" : "v10")
+                    + feedCardCacheSuffix();
             TasteProfile taste = TasteProfile.get(context);
             // Once this phone has searched for a few things, the home feed is built out of them
             // instead of the plain chart, the way the apps of today fill theirs from an account.
@@ -776,7 +777,7 @@ public class YoutubeiEndpoint implements Endpoint {
             boolean feedCards = version >= YoutubeiResponses.PIVOT_BAR_VERSION;
             String key = (music ? "music_" : "trending_") + gl
                     + (category.isEmpty() || music ? "" : "_" + category)
-                    + (feedCards ? "_v12" : "");
+                    + (feedCards ? "_v12" : "") + feedCardCacheSuffix();
             byte[] cached = cached(context, key, POPULAR_MAX_AGE_MS);
             if (cached != null) return protobuf(cached);
             List<InnertubeEndpoint.Video> videos = popular(gl, category, 30, config);
@@ -788,7 +789,7 @@ public class YoutubeiEndpoint implements Endpoint {
             return protobuf(answer);
         }
         if (id.startsWith("FEsubscriptions") && YouTubeAuth.signedIn()) {
-            String key = "subscriptions_account_" + Integer.toHexString(YouTubeAuth.accountName().hashCode()) + (version >= YoutubeiResponses.PIVOT_BAR_VERSION ? "_v12" : "");
+            String key = "subscriptions_account_" + Integer.toHexString(YouTubeAuth.accountName().hashCode()) + (version >= YoutubeiResponses.PIVOT_BAR_VERSION ? "_v12" : "") + feedCardCacheSuffix();
             byte[] cached = cached(context, key, 5L * 60 * 1000);
             if (cached != null) return protobuf(cached);
             List<InnertubeEndpoint.Video> videos = InnertubeEndpoint.accountFeed("FEsubscriptions", 40, config);
@@ -1287,7 +1288,8 @@ public class YoutubeiEndpoint implements Endpoint {
         AccountActions.refreshSubscriptions(config);
         String key = "channel4_" + channelId + (withCommunity ? "_c" : "")
                 + (sort >= 0 ? "_sort" + sort : "")
-                + (YouTubeAuth.signedIn() ? "_s" + AccountActions.subscriptionsVersion() : "");
+                + (YouTubeAuth.signedIn() ? "_s" + AccountActions.subscriptionsVersion() : "")
+                + feedCardCacheSuffix();
         byte[] cached = cached(context, key, 30L * 60 * 1000);
         if (cached != null) return cached;
         Future<ChannelEndpoint.ChannelInfo> infoTask = LOADERS.submit(new ChannelInfoTask(channelId, config));
@@ -1941,8 +1943,12 @@ public class YoutubeiEndpoint implements Endpoint {
         }
         java.util.regex.Matcher major = MAJOR_VERSION.matcher(version.trim());
         int number = major.find() ? Integer.parseInt(major.group(1)) : 6;
-        YoutubeiResponses.setClientVersion(number);
+        YoutubeiResponses.setClientVersion(number, version.trim());
         return number;
+    }
+
+    private static String feedCardCacheSuffix() {
+        return YoutubeiResponses.fullBleedFeedCards() ? "_fullbleed1" : "";
     }
 
     private static final java.util.regex.Pattern MAJOR_VERSION = java.util.regex.Pattern.compile("^(\\d+)");

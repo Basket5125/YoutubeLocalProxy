@@ -267,7 +267,8 @@ These apps ignore two of the messages the 2015-2016 apps used, so they are answe
   `hzx`, layout `video_feed_entry`): a wide thumbnail with the duration over it, the title under
   it (field 1) and one line of "Channel - views - age" (field 2), with the watch endpoint in
   field 7 and the video id in field 14. The 2015-2016 apps keep the compact renderer, whose card
-  is a small thumbnail next to the title.
+  is a small thumbnail next to the title. YouTube 14.38.53 is sent its native full-bleed card
+  style for edge-to-edge thumbnails in portrait; other versions keep their existing layout.
 - **The watch page.** Version 12 parses `videoMetadataRenderer` but has no view for it, which is
   why its watch page showed nothing but the related videos. It displays
   `slimVideoMetadataRenderer` (`119167901`) instead: title, the collapsed subtitle ("1.2M
