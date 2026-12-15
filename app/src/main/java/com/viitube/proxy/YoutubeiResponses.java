@@ -1277,26 +1277,8 @@ final class YoutubeiResponses {
         }
 
         if (clientMajorVersion >= COMMUNITY_TAB_VERSION && (!info.description.isEmpty()
-                || !info.views.isEmpty() || !info.links.isEmpty())) {
-            // The About view (hkn) reads field 1 (description), 6 (the line under it: country),
-            // 4 and 5 (the stats block: joined, views) and 2 (links, each opening its address).
-            VideoListProto.AboutRenderer about = new VideoListProto.AboutRenderer()
-                    .addChannelDescription(linkedBrowseRuns(info.description));
-            if (!info.country.isEmpty()) about.addJoinDate(browseRuns(info.country));
-            if (!info.joined.isEmpty()) about.setStatsLine(browseRuns(info.joined));
-            StringBuilder counts = new StringBuilder(info.views);
-            for (String part : new String[]{info.subscribers, info.uploads}) {
-                if (part.isEmpty()) continue;
-                if (counts.length() > 0) counts.append(" · ");
-                counts.append(part);
-            }
-            if (counts.length() > 0) about.addTotalViews(browseRuns(counts.toString()));
-            for (String[] link : info.links) {
-                String label = link[0].isEmpty() ? link[1] : link[0] + ": " + link[1];
-                String url = link[1].toLowerCase(Locale.US).startsWith("http") ? link[1] : "https://" + link[1];
-                about.addSite(new VideoListProto.AboutRenderer.ExternalSite().addName(browseRuns(label))
-                        .setEndpoint(new AndroidFullNextProto.NavigationData().setUrl(url)));
-            }
+                || !info.joined.isEmpty() || !info.views.isEmpty() || !info.links.isEmpty())) {
+            VideoListProto.AboutRenderer about = channelAbout(info);
             VideoListProto.ItemSectionRenderer section = new VideoListProto.ItemSectionRenderer();
             section.addIcsContent(new VideoListProto.ItemSectionRenderer.IcsContents().addAbout(about));
             VideoListProto.Root.ResponseBody.SingleColumnBrowseResultsRenderer.Tabs.TabRenderer
@@ -1305,6 +1287,34 @@ final class YoutubeiResponses {
             tabs.addTab(tab("About", tr("About"), false, 0, content));
         }
         return finishBrowse(root, tabs, header);
+    }
+
+    private static VideoListProto.AboutRenderer channelAbout(ChannelEndpoint.ChannelInfo info) {
+        VideoListProto.AboutRenderer about = new VideoListProto.AboutRenderer()
+                .addChannelDescription(linkedBrowseRuns(info.description));
+        if (!info.joined.isEmpty()) about.addJoinDate(browseRuns(info.joined));
+        if (!info.views.isEmpty()) {
+            java.util.regex.Matcher number = java.util.regex.Pattern
+                    .compile("\\p{Nd}+(?:[,.\\u00a0\\u202f ]\\p{Nd}+)*").matcher(info.views);
+            VideoListProto.TextRuns views = new VideoListProto.TextRuns();
+            if (number.find()) {
+                if (number.start() > 0) views.addRun(new VideoListProto.TextRuns.TextRun()
+                        .setText(info.views.substring(0, number.start())));
+                views.addRun(new VideoListProto.TextRuns.TextRun().setText(number.group()).setBold(1));
+                if (number.end() < info.views.length()) views.addRun(new VideoListProto.TextRuns.TextRun()
+                        .setText(info.views.substring(number.end())));
+            } else {
+                views.addRun(new VideoListProto.TextRuns.TextRun().setText(info.views));
+            }
+            about.addTotalViews(views);
+        }
+        for (String[] link : info.links) {
+            String label = link[0].isEmpty() ? link[1] : link[0] + ": " + link[1];
+            String url = link[1].toLowerCase(Locale.US).startsWith("http") ? link[1] : "https://" + link[1];
+            about.addSite(new VideoListProto.AboutRenderer.ExternalSite().addName(browseRuns(label))
+                    .setEndpoint(new AndroidFullNextProto.NavigationData().setUrl(url)));
+        }
+        return about;
     }
 
     /** A page listing channels ({id, name, avatar}), as cards opening them. */
