@@ -1674,6 +1674,40 @@ public final class AndroidPlayerProto {
         /** proto: android_player.root.playerConfig */
         public static final class PlayerConfig extends ProtoMessage {
 
+            /** proto: android_player.root.playerConfig.mediaPlayerConfig */
+            public static final class MediaPlayerConfig extends ProtoMessage {
+                private boolean mPlaybackSpeedSupported;
+                private boolean mHasPlaybackSpeedSupported;
+
+                public MediaPlayerConfig setPlaybackSpeedSupported(boolean value) {
+                    mPlaybackSpeedSupported = value;
+                    mHasPlaybackSpeedSupported = true;
+                    return this;
+                }
+                public boolean getPlaybackSpeedSupported() { return mPlaybackSpeedSupported; }
+                public boolean hasPlaybackSpeedSupported() { return mHasPlaybackSpeedSupported; }
+
+                @Override
+                public void writeTo(ProtoWriter writer) {
+                    if (mHasPlaybackSpeedSupported) writer.writeBool(53, mPlaybackSpeedSupported);
+                }
+
+                @Override
+                public void mergeFrom(ProtoReader reader) throws java.io.IOException {
+                    while (reader.hasMore()) {
+                        int tag = reader.readTag();
+                        switch (tag >>> 3) {
+                            case 53:
+                                if ((tag & 7) != 0) { reader.skip(tag); break; }
+                                setPlaybackSpeedSupported(reader.readBool());
+                                break;
+                            default:
+                                reader.skip(tag);
+                        }
+                    }
+                }
+            }
+
             /** proto: android_player.root.playerConfig.playbackSpeedConfig */
             public static final class PlaybackSpeedConfig extends ProtoMessage {
                 private boolean mEnabled;
@@ -1779,6 +1813,14 @@ public final class AndroidPlayerProto {
                     return message;
                 }
             }
+            private MediaPlayerConfig mMediaPlayer;
+            public PlayerConfig setMediaPlayer(MediaPlayerConfig value) {
+                if (value == null) throw new NullPointerException("mediaPlayer");
+                mMediaPlayer = value;
+                return this;
+            }
+            public MediaPlayerConfig getMediaPlayer() { return mMediaPlayer; }
+
             private PlaybackSpeedConfig mPlaybackSpeed;
             public PlayerConfig setPlaybackSpeed(PlaybackSpeedConfig value) {
                 if (value == null) throw new NullPointerException("playbackSpeed");
@@ -1799,6 +1841,7 @@ public final class AndroidPlayerProto {
 
             @Override
             public void writeTo(ProtoWriter writer) {
+                if (mMediaPlayer != null) writer.writeMessage(57825011, mMediaPlayer);
                 if (mPlaybackSpeed != null) writer.writeMessage(97972894, mPlaybackSpeed);
                 for (int i = 0; i < mMediacommonconfigmsg.size(); i++) writer.writeMessage(215771584, mMediacommonconfigmsg.get(i));
             }
@@ -1808,6 +1851,11 @@ public final class AndroidPlayerProto {
                 while (reader.hasMore()) {
                     int tag = reader.readTag();
                     switch (tag >>> 3) {
+                        case 57825011:
+                            if ((tag & 7) != 2) { reader.skip(tag); break; }
+                            if (mMediaPlayer == null) mMediaPlayer = new MediaPlayerConfig();
+                            mMediaPlayer.mergeFrom(reader.readMessage());
+                            break;
                         case 97972894:
                             if ((tag & 7) != 2) { reader.skip(tag); break; }
                             if (mPlaybackSpeed == null) mPlaybackSpeed = new PlaybackSpeedConfig();

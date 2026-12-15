@@ -2785,6 +2785,8 @@ final class YoutubeiResponses {
         if (clientMajorVersion == 14 && info.error.isEmpty()
                 && !info.formats.isEmpty() && !info.isLiveContent) {
             root.addPlayerconfigmsg(new AndroidPlayerProto.Root.PlayerConfig()
+                    .setMediaPlayer(new AndroidPlayerProto.Root.PlayerConfig.MediaPlayerConfig()
+                            .setPlaybackSpeedSupported(true))
                     .setPlaybackSpeed(new AndroidPlayerProto.Root.PlayerConfig.PlaybackSpeedConfig()
                             .setEnabled(true)));
         }

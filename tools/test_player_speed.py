@@ -32,20 +32,31 @@ class PlayerSpeedCheck {
 
     static boolean hasSpeed(byte[] bytes) throws Exception {
         ProtoReader root = new ProtoReader(bytes, 0, bytes.length);
+        boolean supported = false;
+        boolean enabled = false;
         while (root.hasMore()) {
             int tag = root.readTag();
             if ((tag >>> 3) != 15) { root.skip(tag); continue; }
             ProtoReader config = root.readMessage();
             while (config.hasMore()) {
                 int field = config.readTag();
-                if ((field >>> 3) != 97972894) { config.skip(field); continue; }
-                ProtoReader speed = config.readMessage();
-                check(speed.readTag() == 24 && speed.readBool() && !speed.hasMore(),
-                        "speed field 3 must be true");
-                return true;
+                if ((field >>> 3) == 57825011) {
+                    ProtoReader media = config.readMessage();
+                    check(media.readTag() == (53 << 3) && media.readBool() && !media.hasMore(),
+                            "media field 53 must be true");
+                    supported = true;
+                } else if ((field >>> 3) == 97972894) {
+                    ProtoReader speed = config.readMessage();
+                    check(speed.readTag() == 24 && speed.readBool() && !speed.hasMore(),
+                            "speed field 3 must be true");
+                    enabled = true;
+                } else {
+                    config.skip(field);
+                }
             }
         }
-        return false;
+        check(supported == enabled, "both speed gates must be present");
+        return supported;
     }
 
     public static void main(String[] args) throws Exception {
@@ -61,6 +72,9 @@ class PlayerSpeedCheck {
         AndroidPlayerProto.Root parsed = AndroidPlayerProto.Root.parseFrom(response);
         check(parsed.getPlayerconfigmsg(0).getPlaybackSpeed().hasEnabled()
                 && parsed.getPlayerconfigmsg(0).getPlaybackSpeed().getEnabled(), "parse speed");
+        check(parsed.getPlayerconfigmsg(0).getMediaPlayer().hasPlaybackSpeedSupported()
+                && parsed.getPlayerconfigmsg(0).getMediaPlayer().getPlaybackSpeedSupported(),
+                "parse speed capability");
         check(parsed.getFormatsCount() == 1 && parsed.getFormats(0).getNondashFormatCount() == 1,
                 "preserve stream");
         check(parsed.getVideoMetadata(0).getTitle().equals("title"), "preserve metadata");

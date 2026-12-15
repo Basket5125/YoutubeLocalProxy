@@ -180,6 +180,10 @@ message root {
 
 
     message playerConfig {
+        message mediaPlayerConfig {
+            optional bool playbackSpeedSupported = 53;
+        }
+        mediaPlayerConfig mediaPlayer = 57825011;
         message playbackSpeedConfig {
             optional bool enabled = 3;
         }
