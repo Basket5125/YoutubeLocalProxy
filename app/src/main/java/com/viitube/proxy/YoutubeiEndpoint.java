@@ -809,8 +809,9 @@ public class YoutubeiEndpoint implements Endpoint {
             return protobuf(YoutubeiResponses.videoList("FEhistory", YoutubeiResponses.tr("History"), videos, now,
                     feedCards, feedCards ? feedAvatars(videos, config) : NO_AVATARS));
         }
-        if (id.startsWith("FEnotifications_inbox") && YouTubeAuth.signedIn()) {
-            // The bell of the 10.x Account tab: the account's notifications, as videos.
+        if (id.startsWith("FEnotifications_inbox")) {
+            if (!YouTubeAuth.signedIn()) return protobuf(YoutubeiResponses.notificationsSignIn());
+            // The account's video notifications, also reached from the 10.x Account tab.
             List<InnertubeEndpoint.Video> videos = InnertubeEndpoint.notifications(config);
             return protobuf(YoutubeiResponses.videoList(id, YoutubeiResponses.tr("Notifications"), videos, now,
                     false, NO_AVATARS));

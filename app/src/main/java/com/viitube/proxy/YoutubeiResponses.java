@@ -48,6 +48,7 @@ final class YoutubeiResponses {
     private static final int ICON_PIVOT_HOME = 406;
     private static final int ICON_PIVOT_TRENDING = 407;
     private static final int ICON_PIVOT_LIBRARY = 410;
+    private static final int ICON_NOTIFICATIONS = 264;
 
     private YoutubeiResponses() { }
 
@@ -91,6 +92,7 @@ final class YoutubeiResponses {
         if ("Recommended".equals(english)) return "Polecane";
         if ("My videos".equals(english)) return "Moje filmy";
         if ("Notifications".equals(english)) return "Powiadomienia";
+        if ("Sign in to see notifications".equals(english)) return "Zaloguj się, aby zobaczyć powiadomienia";
         if ("Recommended channel for you".equals(english)) return "Polecany kanał dla Ciebie";
         if ("Best of YouTube".equals(english)) return "Najlepsze w YouTube";
         if ("Upload".equals(english)) return "Prześlij";
@@ -1027,6 +1029,12 @@ final class YoutubeiResponses {
         links.add(browseLink("Popular on YouTube", ICON_TAB_TRENDING, "FEtrending"));
         links.add(browseLink("Music", ICON_MIX, "FEmusic"));
         return linkPage("FEsubscriptions", "Subscriptions", links);
+    }
+
+    static byte[] notificationsSignIn() {
+        List<VideoListProto.AccountTabLink> links = new java.util.ArrayList<VideoListProto.AccountTabLink>();
+        links.add(browseLink(tr("Sign in to see notifications"), ICON_TAB_ACCOUNT, null));
+        return linkPage("FEnotifications_inbox", tr("Notifications"), links);
     }
 
     /** FEaccount. Signing in is not supported. */
@@ -2871,16 +2879,18 @@ final class YoutubeiResponses {
     }
 
     /**
-     * The classic bottom bar of the 2017 apps, as an item of the guide answer: Home, Trending,
-     * Library and Account. The app reads the pivot bar out of the guide response it keeps on
-     * disk, so it appears on the next start of the app.
+     * The classic bottom bar of the 2017 apps. The 14.x client can also show the notification
+     * bell; older clients keep their existing four items and icons.
      */
-    private static AndroidGuideProto.Root.Items.PivotBarRenderer pivotBar() {
-        return new AndroidGuideProto.Root.Items.PivotBarRenderer()
+    private static AndroidGuideProto.Root.Items.PivotBarRenderer pivotBar(int clientMajorVersion) {
+        AndroidGuideProto.Root.Items.PivotBarRenderer bar = new AndroidGuideProto.Root.Items.PivotBarRenderer()
                 .addItems(pivotItem("FEwhat_to_watch", "Home", ICON_PIVOT_HOME))
                 .addItems(pivotItem("FEtrending", "Trending", ICON_PIVOT_TRENDING))
-                .addItems(pivotItem("FEsubscriptions", "Subscriptions", ICON_PIVOT_SUBSCRIPTIONS))
-                .addItems(pivotItem("FElibrary", "Library", ICON_PIVOT_LIBRARY));
+                .addItems(pivotItem("FEsubscriptions", "Subscriptions", ICON_PIVOT_SUBSCRIPTIONS));
+        if (clientMajorVersion >= 14) {
+            bar.addItems(pivotItem("FEnotifications_inbox", tr("Notifications"), ICON_NOTIFICATIONS));
+        }
+        return bar.addItems(pivotItem("FElibrary", "Library", ICON_PIVOT_LIBRARY));
     }
 
     static byte[] guide(int clientMajorVersion) {
@@ -2903,7 +2913,7 @@ final class YoutubeiResponses {
         }
         root.addItem(new AndroidGuideProto.Root.Items().addGuideSection(best));
         if (clientMajorVersion >= PIVOT_BAR_VERSION) {
-            root.addItem(new AndroidGuideProto.Root.Items().addPivotBar(pivotBar()));
+            root.addItem(new AndroidGuideProto.Root.Items().addPivotBar(pivotBar(clientMajorVersion)));
         }
         return root.toByteArray();
     }
