@@ -3796,7 +3796,7 @@ public final class AndroidFullNextProto {
                             if (mLongByline != null) writer.writeMessage(17, mLongByline);
                             if (mOwnerByline != null) writer.writeMessage(18, mOwnerByline);
                             if (mShareUrl.length() > 0) writer.writeString(13, mShareUrl);
-                            if (mRawMenu != null) writer.writeBytes(31, mRawMenu);
+                            if (mRawMenu != null) writer.writeBytes(26, mRawMenu);
                         }
 
                         @Override
@@ -3848,7 +3848,7 @@ public final class AndroidFullNextProto {
                                         if ((tag & 7) != 2) { reader.skip(tag); break; }
                                         mShareUrl = reader.readString();
                                         break;
-                                    case 31:
+                                    case 26:
                                         if ((tag & 7) != 2) { reader.skip(tag); break; }
                                         mRawMenu = reader.readBytes();
                                         break;

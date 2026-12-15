@@ -411,8 +411,8 @@ message root {
                      * for it. */
                     optional textRuns shortByline = 16;
                     optional textRuns longByline = 17;
-                    /** The playlist-level overflow control; intentionally has no action. */
-                    optional bytes menu = 31;
+                    /** The playlist-level contextual menu, shown after the Share button. */
+                    optional bytes menu = 26;
                 }
                 repeated playlistPanelRenderer panel = 50631000;
             }

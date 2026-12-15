@@ -7,7 +7,6 @@ import com.viitube.proxy.proto.AndroidPlayerProto;
 import com.viitube.proxy.proto.AndroidResolveProto;
 import com.viitube.proxy.proto.AndroidSearchProto;
 import com.viitube.proxy.proto.VideoListProto;
-import com.viitube.proxy.proto.ProtoWriter;
 
 import java.text.SimpleDateFormat;
 import java.util.List;
@@ -41,7 +40,6 @@ final class YoutubeiResponses {
     private static final int ICON_DISLIKE_SELECTED = 302;
     /** SHARE_ARROW: the curved arrow (ic_share); SHARE (48) is the three dots instead. */
     private static final int ICON_SHARE = 100;
-    private static final int ICON_MORE = 254;
     private static final int ICON_ADDTO = 46;
     /** The circled arrow of the Download button, which the apps from version 14 have a row for. */
     private static final int ICON_DOWNLOAD = 147;
@@ -1471,7 +1469,10 @@ final class YoutubeiResponses {
      * hands the post's address to Android's share sheet.
      */
     private static byte[] postMenu(ChannelEndpoint.Post post) {
-        String address = "https://www.youtube.com/post/" + post.id;
+        return shareMenu("https://www.youtube.com/post/" + post.id);
+    }
+
+    private static byte[] shareMenu(String address) {
         com.viitube.proxy.proto.ProtoWriter share = new com.viitube.proxy.proto.ProtoWriter();   // aeai
         share.writeBytes(1, formattedBytes(tr("Share")));
         share.writeBytes(2, iconBytes(ICON_SHARE));
@@ -1942,8 +1943,8 @@ final class YoutubeiResponses {
                         .setTotalVideos(Math.max(queue.total, queue.videos.size()));
         Integer major = CLIENT_VERSION.get();
         if (major != null && major >= 14) {
-            panel.setShareUrl("https://www.youtube.com/playlist?list=" + queue.playlistId)
-                    .setRawMenu(playlistPanelOverflowMenu());
+            String shareUrl = "https://www.youtube.com/playlist?list=" + queue.playlistId;
+            panel.setShareUrl(shareUrl).setRawMenu(shareMenu(shareUrl));
         }
         int total = Math.max(queue.total, queue.videos.size());
         String byline = total + (total == 1 ? " video" : " videos")
@@ -1971,16 +1972,6 @@ final class YoutubeiResponses {
         }
         return new AndroidFullNextProto.Root.Contents.SingleColumnWatchNextResults.PlaylistPanel()
                 .addPanel(panel);
-    }
-
-    /** A visible three-dot control with no endpoint, so it remains a dummy button. */
-    private static byte[] playlistPanelOverflowMenu() {
-        ProtoWriter icon = new ProtoWriter();
-        icon.writeInt32(1, ICON_MORE);
-        ProtoWriter button = new ProtoWriter();
-        button.writeBytes(5, icon.toByteArray());
-        button.writeString(14, tr("More options"));
-        return rawField(79971800, button.toByteArray());
     }
 
     /**
