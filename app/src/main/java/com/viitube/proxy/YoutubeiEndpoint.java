@@ -789,7 +789,11 @@ public class YoutubeiEndpoint implements Endpoint {
             return protobuf(answer);
         }
         if (id.startsWith("FEsubscriptions") && YouTubeAuth.signedIn()) {
-            String key = "subscriptions_account_" + Integer.toHexString(YouTubeAuth.accountName().hashCode()) + (version >= YoutubeiResponses.PIVOT_BAR_VERSION ? "_v12" : "") + feedCardCacheSuffix();
+            String key = "subscriptions_account_" + Integer.toHexString(YouTubeAuth.accountName().hashCode())
+                    + (version >= YoutubeiResponses.PIVOT_BAR_VERSION ? "_v12" : "")
+                    + feedCardCacheSuffix()
+                    + (YoutubeiResponses.isClient143853()
+                            ? "_bar2_" + Integer.toHexString(YoutubeiResponses.tr("ALL").hashCode()) : "");
             byte[] cached = cached(context, key, 5L * 60 * 1000);
             if (cached != null) return protobuf(cached);
             List<InnertubeEndpoint.Video> videos = InnertubeEndpoint.accountFeed("FEsubscriptions", 40, config);
@@ -1948,7 +1952,7 @@ public class YoutubeiEndpoint implements Endpoint {
     }
 
     private static String feedCardCacheSuffix() {
-        return YoutubeiResponses.fullBleedFeedCards() ? "_fullbleed1" : "";
+        return YoutubeiResponses.isClient143853() ? "_fullbleed1" : "";
     }
 
     private static final java.util.regex.Pattern MAJOR_VERSION = java.util.regex.Pattern.compile("^(\\d+)");

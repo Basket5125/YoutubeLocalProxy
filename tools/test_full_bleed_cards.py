@@ -46,7 +46,7 @@ class FullBleedCardsCheck {
     }
 """ + "\n".join(extract(s) for s in (
     "    static void setClientVersion(int major, String version) {",
-    "    static boolean fullBleedFeedCards() {",
+    "    static boolean isClient143853() {",
     "    static VideoListProto.VideoWithContextRenderer browseFeedVideo(",
 )) + """
     static void check(boolean value, String message) {

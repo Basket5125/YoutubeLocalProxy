@@ -69,7 +69,7 @@ final class YoutubeiResponses {
         CLIENT_VERSION_FULL.set(version);
     }
 
-    static boolean fullBleedFeedCards() {
+    static boolean isClient143853() {
         return "14.38.53".equals(CLIENT_VERSION_FULL.get());
     }
 
@@ -107,6 +107,7 @@ final class YoutubeiResponses {
         if ("Videos only".equals(english)) return "Tylko filmy";
         if ("Music".equals(english)) return "Muzyka";
         if ("Subscriptions".equals(english)) return "Subskrypcje";
+        if ("ALL".equals(english)) return "WSZYSTKIE";
         if ("Gaming".equals(english)) return "Gry";
         if ("News".equals(english)) return "Wiadomości";
         if ("Movies".equals(english)) return "Filmy";
@@ -529,7 +530,7 @@ final class YoutubeiResponses {
                                 .setUrl(hqThumbnail(video.id)).setWidth(480).setHeight(360)))
                 .setNavData(new VideoListProto.NavigationData().setNavProperties(
                         new VideoListProto.NavigationData.NavData().setNavId(video.id)));
-        if (fullBleedFeedCards()) {
+        if (isClient143853()) {
             // 14.38.53 maps style 5 to video_with_context_full_bleed_isolated.
             card.setCardStyle(new VideoListProto.VideoWithContextRenderer.Style().setType(5));
         }
@@ -1104,7 +1105,10 @@ final class YoutubeiResponses {
             channels.add(new com.viitube.proxy.proto.ChannelBarProto.Channel(
                     channel[0], channel[1], avatarOrDefault(channel[2])));
         }
-        return new com.viitube.proxy.proto.ChannelBarProto(channels).withAll(ALL_CHANNELS);
+        com.viitube.proxy.proto.ChannelBarProto bar =
+                new com.viitube.proxy.proto.ChannelBarProto(channels);
+        if (isClient143853()) return bar.withTitles().withAllButton(ALL_CHANNELS, tr("ALL"));
+        return bar.withAll(ALL_CHANNELS);
     }
 
     /** The browse id of the list of every subscribed channel (the bar's "ALL"). */
