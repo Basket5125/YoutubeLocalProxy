@@ -107,6 +107,11 @@ final class YoutubeiResponses {
         if ("Videos only".equals(english)) return "Tylko filmy";
         if ("Music".equals(english)) return "Muzyka";
         if ("Subscriptions".equals(english)) return "Subskrypcje";
+        if ("Don't miss new videos".equals(english)) return "Nie przegap nowych filmów";
+        if ("Sign in to see updates from your favourite YouTube channels".equals(english))
+            return "Zaloguj się, aby zobaczyć nowości z ulubionych kanałów YouTube";
+        if ("SIGN IN".equals(english)) return "ZALOGUJ SIĘ";
+        if ("No subscription videos available.".equals(english)) return "Brak dostępnych filmów z subskrypcji.";
         if ("ALL".equals(english)) return "WSZYSTKIE";
         if ("Gaming".equals(english)) return "Gry";
         if ("News".equals(english)) return "Wiadomości";
@@ -1041,10 +1046,40 @@ final class YoutubeiResponses {
         return linkPage("FElibrary", "Library", links);
     }
 
-    /** FEsubscriptions, the third item of the bottom bar. Subscriptions need an account. */
-    static byte[] subscriptions() {
+    /** Signed-out subscriptions use the 14.38.53 app's native zero-state promo. */
+    private static byte[] subscriptionsPromo() {
+        com.viitube.proxy.proto.ProtoWriter colors = new com.viitube.proxy.proto.ProtoWriter();
+        colors.writeUInt32(1, 0xff065fd4);
+        colors.writeUInt32(2, 0xffffffff);
+        com.viitube.proxy.proto.ProtoWriter button = new com.viitube.proxy.proto.ProtoWriter();
+        button.writeBytes(17, rawField(118483990, colors.toByteArray()));
+        button.writeBytes(5, formattedBytes(tr("SIGN IN")));
+        button.writeBytes(9, rawField(49706687, new byte[0]));
+        com.viitube.proxy.proto.ProtoWriter promo = new com.viitube.proxy.proto.ProtoWriter();
+        promo.writeBytes(1, formattedBytes(tr("Don't miss new videos")));
+        promo.writeBytes(2, formattedBytes(tr("Sign in to see updates from your favourite YouTube channels")));
+        // The app defines SUBS_ZERO_STATE but its icon resolver has no drawable for it.
+        promo.writeMessage(7, browseThumbnails("http://127.0.0.1:8080/proxy/icon/subscriptions.png", 200, 200));
+        promo.writeBytes(8, rawField(65153809, button.toByteArray()));
+        return promo.toByteArray();
+    }
+
+    static byte[] subscriptions(boolean signedIn) {
+        if (!signedIn && isClient143853()) {
+            VideoListProto.ItemSectionRenderer section = new VideoListProto.ItemSectionRenderer()
+                    .addIcsContent(new VideoListProto.ItemSectionRenderer.IcsContents()
+                            .setBackgroundPromo(subscriptionsPromo()));
+            VideoListProto.Root.ResponseBody.SingleColumnBrowseResultsRenderer.Tabs.TabRenderer
+                    .ContentEntry.ContentData.ContentActualData content = tabContent();
+            content.addSection(section);
+            VideoListProto.Root.ResponseBody.SingleColumnBrowseResultsRenderer tabs =
+                    new VideoListProto.Root.ResponseBody.SingleColumnBrowseResultsRenderer()
+                            .addTab(tab("FEsubscriptions", tr("Subscriptions"), true, 0, content));
+            return finishBrowse(browseRoot(), tabs, textHeader(tr("Subscriptions")));
+        }
         List<VideoListProto.AccountTabLink> links = new java.util.ArrayList<VideoListProto.AccountTabLink>();
-        links.add(browseLink("Subscriptions need an account, which the proxy cannot sign in to",
+        links.add(browseLink(tr(signedIn ? "No subscription videos available."
+                        : "Sign in to see updates from your favourite YouTube channels"),
                 ICON_PIVOT_SUBSCRIPTIONS, null));
         links.add(browseLink("Popular on YouTube", ICON_TAB_TRENDING, "FEtrending"));
         links.add(browseLink("Music", ICON_MIX, "FEmusic"));

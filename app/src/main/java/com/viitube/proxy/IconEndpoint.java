@@ -23,6 +23,7 @@ public class IconEndpoint implements Endpoint {
     /** The blue of YouTube's links in the 2017 apps. */
     static final int BLUE = 0xFF167AC6;
     private static volatile byte[] add;
+    private static volatile byte[] subscriptions;
 
     @Override
     public NanoHTTPD.Response handle(NanoHTTPD.IHTTPSession session, String[] params,
@@ -33,6 +34,9 @@ public class IconEndpoint implements Endpoint {
         if (name.equals("add.png")) {
             if (add == null) add = drawPlus();
             png = add;
+        } else if (name.equals("subscriptions.png")) {
+            if (subscriptions == null) subscriptions = drawSubscriptions();
+            png = subscriptions;
         } else if (name.startsWith("category_") && name.endsWith(".png")) {
             png = category(name.substring("category_".length(), name.length() - 4), context);
         } else {
@@ -150,6 +154,27 @@ public class IconEndpoint implements Endpoint {
         canvas.drawRect(middle - stroke / 2, from, middle + stroke / 2, to, paint);
         canvas.drawRect(from, middle - stroke / 2, to, middle + stroke / 2, paint);
         java.io.ByteArrayOutputStream out = new java.io.ByteArrayOutputStream();
+        bitmap.compress(Bitmap.CompressFormat.PNG, 100, out);
+        bitmap.recycle();
+        return out.toByteArray();
+    }
+
+    private static byte[] drawSubscriptions() {
+        Bitmap bitmap = Bitmap.createBitmap(200, 200, Bitmap.Config.ARGB_8888);
+        Canvas canvas = new Canvas(bitmap);
+        Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        paint.setColor(0xFF757575);
+        canvas.drawRect(75, 58, 125, 67, paint);
+        canvas.drawRect(67, 74, 133, 83, paint);
+        canvas.drawRect(59, 90, 141, 140, paint);
+        paint.setColor(0xFFFFFFFF);
+        android.graphics.Path play = new android.graphics.Path();
+        play.moveTo(92, 103);
+        play.lineTo(92, 127);
+        play.lineTo(111, 115);
+        play.close();
+        canvas.drawPath(play, paint);
+        ByteArrayOutputStream out = new ByteArrayOutputStream();
         bitmap.compress(Bitmap.CompressFormat.PNG, 100, out);
         bitmap.recycle();
         return out.toByteArray();

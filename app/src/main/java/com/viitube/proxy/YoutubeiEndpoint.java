@@ -806,7 +806,7 @@ public class YoutubeiEndpoint implements Endpoint {
                 return protobuf(answer);
             }
         }
-        if (id.startsWith("FEsubscriptions")) return protobuf(YoutubeiResponses.subscriptions());
+        if (id.startsWith("FEsubscriptions")) return protobuf(YoutubeiResponses.subscriptions(YouTubeAuth.signedIn()));
         if (id.startsWith("FEhistory") && YouTubeAuth.signedIn()) {
             // Watch history: the 10.x drawer links it (12.x reaches it from the Library tab's list).
             List<InnertubeEndpoint.Video> videos = InnertubeEndpoint.accountFeed("FEhistory", 40, config);
