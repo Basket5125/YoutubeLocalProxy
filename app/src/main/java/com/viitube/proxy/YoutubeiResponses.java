@@ -99,6 +99,7 @@ final class YoutubeiResponses {
         if ("Sort by".equals(english)) return "Sortuj według";
         if ("What to Watch".equals(english)) return "Polecane";
         if ("History".equals(english)) return "Historia";
+        if ("Recent".equals(english)) return "Ostatnio oglądane";
         if ("Downloads".equals(english)) return "Pobrane";
         if ("20 recommendations".equals(english)) return "20 polecanych";
         if ("Purchases".equals(english)) return "Zakupy";
@@ -898,11 +899,19 @@ final class YoutubeiResponses {
                                                                   String channelId,
                                                                   List<InnertubeEndpoint.Video> videos,
                                                                   long now) {
+        return shelfPart(title, subtitle, avatar, channelId, videos, now, true);
+    }
+
+    private static VideoListProto.Root.ResponseBody.SingleColumnBrowseResultsRenderer.Tabs.TabRenderer
+            .ContentEntry.ContentData.ContentActualData shelfPart(String title, String subtitle,
+                                                                  String avatar, String channelId,
+                                                                  List<InnertubeEndpoint.Video> videos,
+                                                                  long now, boolean collapsed) {
         com.viitube.proxy.proto.ProtoWriter list = new com.viitube.proxy.proto.ProtoWriter();
         for (int i = 0; i < videos.size() && i < SHELF_MAX; i++) {
             list.writeBytes(1, rawField(SHELF_VIDEO, shelfVideo(videos.get(i), now)));
         }
-        list.writeUInt32(6, SHELF_COLLAPSED);
+        if (collapsed) list.writeUInt32(6, SHELF_COLLAPSED);
         com.viitube.proxy.proto.ProtoWriter raw = new com.viitube.proxy.proto.ProtoWriter();
         if (avatar != null) raw.writeBytes(2, browseThumbnails(avatar, 88, 88).toByteArray());
         if (subtitle != null) raw.writeBytes(12, browseRuns(subtitle).toByteArray());
@@ -1029,8 +1038,10 @@ final class YoutubeiResponses {
     }
 
     /** Library shortcuts and playlists; older clients keep Watch later among their playlists. */
-    static byte[] library(List<String[]> playlists, boolean signedIn, String ownChannel) {
+    static byte[] library(List<String[]> playlists, boolean signedIn, String ownChannel,
+                          List<InnertubeEndpoint.Video> history, long now) {
         boolean shortcuts = signedIn && useModernFeedLayout();
+        boolean recent = shortcuts && !history.isEmpty();
         if (playlists.isEmpty() && !shortcuts) return library();
         String[] watchLater = null;
         String[] liked = null;
@@ -1069,7 +1080,11 @@ final class YoutubeiResponses {
         }
         if (!shortcuts) content.addSection(section);
         VideoListProto.Root.ResponseBody.SingleColumnBrowseResultsRenderer.Tabs libraryTab =
-                tab("FElibrary", tr("Library"), true, 0, content);
+                tab("FElibrary", tr("Library"), true, 0, recent
+                        ? shelfPart(tr("Recent"), null, null, null, history, now, false) : content);
+        if (recent) {
+            libraryTab.getTabRender(0).getContentsEntry(0).getContentArray(0).addC(content);
+        }
         if (shortcuts) {
             libraryTab.getTabRender(0).getContentsEntry(0).getContentArray(0)
                     .addC(tabContent().addSection(section));

@@ -22,13 +22,27 @@ class LibraryRowsCheck {
     static final ThreadLocal<Integer> CLIENT_VERSION = new ThreadLocal<Integer>();
     static final ThreadLocal<String> CLIENT_VERSION_FULL = new ThreadLocal<String>();
     static final int ICON_WATCH_LATER = 3, ICON_LIKES_PLAYLIST = 16, ICON_DOWNLOAD = 147;
+    static final int ICON_SHARE = 100, ICON_ADDTO = 46, ADD_TO_PLAYLIST_ENDPOINT = 69487224;
+    static final int SHELF_COLLAPSED = 3, SHELF_MAX = 9, VERTICAL_LIST = 51431404, SHELF_VIDEO = 60373625;
     static final int CREATE_PLAYLIST_ENDPOINT = 85650004;
     static final String DEFAULT_PLAYLIST_THUMB = "https://i.ytimg.com/img/no_thumbnail.jpg";
     static final String ADD_ICON_URL = "http://127.0.0.1:8080/proxy/icon/add.png";
     static class IconEndpoint { static final int BLUE = 0xff167ac6; }
+    static class YouTubeAuth { static boolean signedIn() { return true; } }
+    static class InnertubeEndpoint {
+        static class Video {
+            String id, title, channel = "Channel", views = "123", published = "", duration = "1:23";
+            Video(String id, String title) { this.id = id; this.title = title; }
+        }
+    }
     static String tr(String s) { return s; }
     static boolean isPolish() { return false; }
     static byte[] library() { return new byte[0]; }
+    static long parseCount(String s) { return Long.parseLong(s); }
+    static String shortCount(long n, String unit) { return n + " " + unit; }
+    static String relativeTime(String s, long now) { return s; }
+    static String lengthText(String s) { return s; }
+    static String hqThumbnail(String id) { return "https://i.ytimg.com/vi/" + id + "/hqdefault.jpg"; }
 """ + "\n".join(extract(s) for s in (
     "    static void setClientVersion(int major, String version) {",
     "    static boolean useModernFeedLayout() {",
@@ -47,7 +61,14 @@ class LibraryRowsCheck {
     "    private static VideoListProto.ItemSectionRenderer.IcsContents libraryCompactRow(",
     "    private static VideoListProto.ItemSectionRenderer.IcsContents libraryShortcut(",
     "    static String videoCount(",
-    "    static byte[] library(List<String[]> playlists, boolean signedIn, String ownChannel) {",
+    "    static byte[] library(List<String[]> playlists, boolean signedIn, String ownChannel,",
+    "    private static byte[] shelfVideo(",
+    "    private static VideoListProto.Root.ResponseBody.SingleColumnBrowseResultsRenderer.Tabs.TabRenderer\n            .ContentEntry.ContentData.ContentActualData shelfPart(String title, String subtitle,\n                                                                  String avatar, String channelId,",
+    "    private static boolean shareIntentKnown() {",
+    "    static byte[] videoMenu(",
+    "    private static byte[] formattedBytes(",
+    "    private static byte[] stringField(",
+    "    private static AndroidFullNextProto.ButtonEndpoint shareEndpoint(",
     "    private static byte[] rawField(",
     "    private static byte[] iconBytes(",
 )) + """
@@ -67,6 +88,12 @@ class LibraryRowsCheck {
     }
     static ProtoReader reader(byte[] bytes) {
         return new ProtoReader(bytes, 0, bytes.length);
+    }
+    static ProtoReader recentList(byte[] response) throws Exception {
+        ProtoReader r = reader(response);
+        for (int n : new int[]{9, 58173949, 1, 58174010, 4, 49399797, 1, 51845067, 5, 51431404})
+            r = field(r, n);
+        return r;
     }
     static ProtoReader item(VideoListProto.Root root, int section, int index) {
         return reader(root.getContents(0).getBrowseData(0).getTab(0).getTabRender(0)
@@ -92,6 +119,9 @@ class LibraryRowsCheck {
         if (destination == null)
             check(field(row, 4) == null, title + " is decorative");
         else navigation(row, destination);
+    }
+    static byte[] library(List<String[]> playlists, boolean signedIn, String channel) {
+        return library(playlists, signedIn, channel, Collections.<InnertubeEndpoint.Video>emptyList(), 0);
     }
     public static void main(String[] args) throws Exception {
         List<String[]> playlists = new ArrayList<String[]>();
@@ -154,6 +184,56 @@ class LibraryRowsCheck {
         shortcut(noPlaylists, 4, "Watch later", 3, "VLWL", null);
         check(library(Collections.<String[]>emptyList(), false, "").length == 0,
               "signed-out library keeps existing fallback");
+        List<InnertubeEndpoint.Video> history = Arrays.asList(
+                new InnertubeEndpoint.Video("first", "First video"),
+                new InnertubeEndpoint.Video("second", "Second video"));
+        byte[] response = library(playlists, true, "UCowner", history, 0);
+        VideoListProto.Root recent = VideoListProto.Root.parseFrom(response);
+        VideoListProto.Root.ResponseBody.SingleColumnBrowseResultsRenderer.Tabs.TabRenderer
+                .ContentEntry.ContentData groups = recent.getContents(0).getBrowseData(0).getTab(0)
+                    .getTabRender(0).getContentsEntry(0).getContentArray(0);
+        check(groups.getCCount() == 3 && groups.getC(0).getShelfCount() == 1
+                && groups.getC(1).getSectionCount() == 1 && groups.getC(2).getSectionCount() == 1,
+                "recent, shortcuts and playlists are separate ordered sections");
+        check(groups.getC(0).getShelf(0).getHeader().getContent(0).getShelfName().equals("Recent"),
+                "recent heading");
+        ProtoReader list = recentList(response);
+        for (String id : new String[]{"first", "second"}) {
+            ProtoReader video = field(field(list, 1), 60373625);
+            text(video, 3, id.equals("first") ? "First video" : "Second video");
+            ProtoReader endpoint = recentList(response);
+            if (id.equals("second")) field(endpoint, 1);
+            ProtoReader fields = field(field(endpoint, 1), 60373625);
+            ProtoReader thumb = field(field(fields, 2), 1);
+            check(thumb.readTag() == 10 && thumb.readString().contains("/" + id + "/"),
+                    "thumbnail " + id);
+            text(fields, 7, "1:23");
+            ProtoReader watch = field(field(fields, 8), 48687757);
+            check(watch.readTag() == 10 && watch.readString().equals(id), "watch endpoint " + id);
+            ProtoReader menuList = field(field(fields, 24), 66439850);
+            ProtoReader action = field(field(menuList, 1), 66441108);
+            text(action, 1, "Save to playlist");
+            check(field(field(action, 3), 69487224) != null, "save endpoint");
+            check(field(menuList, 1) != null, "share action");
+            check(field(fields, 28) == null, "no fabricated progress overlay");
+        }
+        check(field(list, 1) == null, "history item count");
+        List<InnertubeEndpoint.Video> many = new ArrayList<InnertubeEndpoint.Video>(history);
+        for (int i = 0; i < 10; i++) many.add(new InnertubeEndpoint.Video("v" + i, "Video"));
+        ProtoReader limited = recentList(library(playlists, true, "UCowner", many, 0));
+        for (int i = 0; i < 9; i++) check(field(limited, 1) != null, "shelf item " + i);
+        check(field(limited, 1) == null, "shelf limit");
+        setClientVersion(12, "12.45.56");
+        VideoListProto.Root oldWithHistory = VideoListProto.Root.parseFrom(library(playlists, true, "UCowner", history, 0));
+        check(oldWithHistory.getContents(0).getBrowseData(0).getTab(0).getTabRender(0)
+                .getContentsEntry(0).getContentArray(0).getCCount() == 1, "no shelf on older clients");
+        setClientVersion(14, "14.38.53");
+        check(library(Collections.<String[]>emptyList(), false, "", history, 0).length == 0,
+                "signed-out history is not shown");
+        VideoListProto.Root signedOut = VideoListProto.Root.parseFrom(library(playlists, false, "", history, 0));
+        check(signedOut.getContents(0).getBrowseData(0).getTab(0).getTabRender(0)
+                .getContentsEntry(0).getContentArray(0).getC(0).getShelfCount() == 0,
+                "signed-out playlists do not show account history");
     }
 }
 """
