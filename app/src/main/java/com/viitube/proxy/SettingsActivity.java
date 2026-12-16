@@ -100,6 +100,29 @@ public class SettingsActivity extends Activity {
             this.watcher = watcher;
         }
 
+        private static final class CreateMenuWatcher
+                implements android.widget.CompoundButton.OnCheckedChangeListener {
+            private final SettingsActivity activity;
+
+            CreateMenuWatcher(SettingsActivity activity) {
+                this.activity = activity;
+            }
+
+            @Override
+            public void onCheckedChanged(android.widget.CompoundButton button, boolean checked) {
+                activity.config.setBool("second_create_menu", checked);
+                try {
+                    activity.config.save();
+                } catch (java.io.IOException e) {
+                    activity.config.setBool("second_create_menu", !checked);
+                    button.setOnCheckedChangeListener(null);
+                    button.setChecked(!checked);
+                    button.setOnCheckedChangeListener(this);
+                    Toast.makeText(activity, "Could not save the settings", Toast.LENGTH_LONG).show();
+                }
+            }
+        }
+
         @Override
         public void onCheckedChanged(android.widget.CompoundButton button, boolean checked) {
             watcher.update();
@@ -270,6 +293,11 @@ public class SettingsActivity extends Activity {
                 "Where the feeds and the video details come from.");
         row(screen, STORAGE, "Storage", android.R.drawable.ic_menu_delete,
                 "What the proxy keeps on this phone.");
+        CheckBox createMenu = new CheckBox(this);
+        createMenu.setText("Use the second version of create menu");
+        createMenu.setChecked(config.getBool("second_create_menu", false));
+        createMenu.setOnCheckedChangeListener(new CreateMenuWatcher(this));
+        screen.addView(createMenu);
     }
 
     /** One category of the first screen: its icon, its name and what is inside it. */

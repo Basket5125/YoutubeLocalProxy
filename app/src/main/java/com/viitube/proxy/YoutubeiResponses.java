@@ -154,6 +154,11 @@ final class YoutubeiResponses {
         if ("Turn on Incognito".equals(english)) return "Włącz tryb incognito";
         if ("Terms & privacy policy".equals(english)) return "Warunki i polityka prywatności";
         if ("Help & feedback".equals(english)) return "Pomoc i opinie";
+        if ("Create".equals(english)) return "Utwórz";
+        if ("Video".equals(english)) return "Film";
+        if ("Live".equals(english)) return "Na żywo";
+        if ("Story".equals(english)) return "Relacja";
+        if ("Post".equals(english)) return "Post";
         if ("Switch account".equals(english)) return "Przełącz konto";
         if ("Settings".equals(english)) return "Ustawienia";
         if ("Sign out".equals(english)) return "Wyloguj się";
@@ -1142,8 +1147,11 @@ final class YoutubeiResponses {
         com.viitube.proxy.proto.ProtoWriter promo = new com.viitube.proxy.proto.ProtoWriter();
         promo.writeBytes(1, formattedBytes(tr("Don't miss new videos")));
         promo.writeBytes(2, formattedBytes(tr("Sign in to see updates from your favourite YouTube channels")));
-        // The app defines SUBS_ZERO_STATE but its icon resolver has no drawable for it.
-        promo.writeMessage(7, browseThumbnails("http://127.0.0.1:8080/proxy/icon/subscriptions-2019.png", 200, 200));
+        if (isClient143853()) {
+            promo.writeBytes(3, iconBytes(143)); // BACKGROUND_SUBSCRIBE
+        } else {
+            promo.writeMessage(7, browseThumbnails("http://127.0.0.1:8080/proxy/icon/subscriptions-2019.png", 200, 200));
+        }
         promo.writeBytes(8, rawField(65153809, button.toByteArray()));
         return promo.toByteArray();
     }

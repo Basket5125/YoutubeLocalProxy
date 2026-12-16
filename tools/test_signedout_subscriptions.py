@@ -35,6 +35,7 @@ class SignedOutSubscriptionsCheck {
     }
 """ + "\n".join(extract(s) for s in (
     "    static void setClientVersion(int major, String version) {",
+    "    static boolean isClient143853() {",
     "    static boolean useModernFeedLayout() {",
     "    private static VideoListProto.TextRuns browseRuns(String text) {",
     "    private static VideoListProto.Thumbnails browseThumbnails(",
@@ -84,12 +85,17 @@ class SignedOutSubscriptionsCheck {
         ProtoReader run = field(r, 1);
         check(run.readTag() == 10 && run.readString().equals(expected), expected);
     }
-    static void promo(byte[] bytes) throws Exception {
+    static void promo(byte[] bytes, boolean nativeArt) throws Exception {
         text(field(bytes, 1), "Don't miss new videos");
         text(field(bytes, 2), "Sign in to see updates from your favourite YouTube channels");
-        ProtoReader icon = field(field(bytes, 7), 1);
-        check(icon.readTag() == 10 && icon.readString().equals(
-            "http://127.0.0.1:8080/proxy/icon/subscriptions-2019.png"), "subscription artwork");
+        if (nativeArt) {
+            ProtoReader icon = field(bytes, 3);
+            check(icon.readTag() == 8 && icon.readInt32() == 143, "native subscription artwork");
+        } else {
+            ProtoReader icon = field(field(bytes, 7), 1);
+            check(icon.readTag() == 10 && icon.readString().equals(
+                "http://127.0.0.1:8080/proxy/icon/subscriptions-2019.png"), "subscription artwork");
+        }
         ProtoReader button = field(field(field(bytes, 8), 65153809), 17);
         ProtoReader colors = field(button, 118483990);
         check(colors.readTag() == 8 && colors.readInt32() == 0xff065fd4, "blue background");
@@ -103,7 +109,7 @@ class SignedOutSubscriptionsCheck {
         VideoListProto.Root root = VideoListProto.Root.parseFrom(response);
         byte[] item = root.getContents(0).getBrowseData(0).getTab(0).getTabRender(0)
                 .getContentsEntry(0).getContentArray(0).getC(0).getSection(0).getIcsContent(0).toByteArray();
-        promo(bytesField(item, 94317419));
+        promo(bytesField(item, 94317419), true);
         check(java.util.Arrays.equals(item, VideoListProto.ItemSectionRenderer.IcsContents.parseFrom(item).toByteArray()),
               "promo survives round trip");
         check(subscriptions(true).length == 0 && fallback.equals("No subscription videos available."),
@@ -113,7 +119,7 @@ class SignedOutSubscriptionsCheck {
             VideoListProto.Root modern = VideoListProto.Root.parseFrom(subscriptions(false));
             byte[] content = modern.getContents(0).getBrowseData(0).getTab(0).getTabRender(0)
                     .getContentsEntry(0).getContentArray(0).getC(0).getSection(0).getIcsContent(0).toByteArray();
-            promo(bytesField(content, 94317419));
+            promo(bytesField(content, 94317419), false);
             check(subscriptions(true).length == 0 && fallback.equals("No subscription videos available."),
                   version + " signed-in fallback");
         }
