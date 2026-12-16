@@ -1,0 +1,120 @@
+#!/usr/bin/env python3
+"""Check the 2019 client's cold miniplayer configuration without Gradle."""
+
+from pathlib import Path
+import subprocess
+import tempfile
+
+root = Path(__file__).resolve().parents[1]
+proto_dir = root / "app/src/main/java/com/viitube/proxy/proto"
+source = (root / "app/src/main/java/com/viitube/proxy/YoutubeiEndpoint.java").read_text()
+
+
+def extract(signature):
+    start = source.index(signature)
+    return source[start:source.index("\n    }", start) + len("\n    }")]
+
+
+java = """
+import com.viitube.proxy.proto.*;
+import java.io.IOException;
+import java.util.*;
+class MiniplayerConfigCheck {
+    static final String TAG = "test";
+    static final java.util.regex.Pattern MAJOR_VERSION = java.util.regex.Pattern.compile("^(\\\\d+)");
+    static JSONObject lastObject;
+    static class YoutubeiResponses {
+        static void setClientVersion(int version, String full) { }
+    }
+    static class JSONObject {
+        Map<String, Object> values = new HashMap<String, Object>();
+        JSONObject put(String name, Object value) { values.put(name, value); lastObject = this; return this; }
+        JSONObject getObject(String name) { return (JSONObject) values.get(name); }
+        String getString(String name) { return (String) values.get(name); }
+        public String toString() { return "response"; }
+    }
+    static class android { static class util {
+      static class Log { static void i(String tag, String message) { } }
+      static class Base64 {
+        static final int URL_SAFE = 8, NO_WRAP = 2;
+        static String encodeToString(byte[] data, int flags) {
+            return java.util.Base64.getUrlEncoder().encodeToString(data);
+        }
+    } } }
+    static class NanoHTTPD {
+        interface IHTTPSession {
+            Map<String, String> getHeaders();
+            String getRemoteIpAddress();
+        }
+        static class Response {
+            enum Status { OK }
+        }
+        static Response newFixedLengthResponse(Response.Status s, String mime, String text) {
+            check(mime.equals("application/json"), "config content type");
+            return new Response();
+        }
+    }
+    static class Session implements NanoHTTPD.IHTTPSession {
+        Map<String, String> headers = new HashMap<String, String>();
+        public Map<String, String> getHeaders() { return headers; }
+        public String getRemoteIpAddress() { return "127.0.0.1"; }
+    }
+""" + "\n".join(extract(s) for s in (
+    "    private static byte[] miniPlayerColdConfig(int version) {",
+    "    private static NanoHTTPD.Response config(",
+    "    private static int clientMajorVersion(",
+)) + """
+    static void check(boolean value, String message) {
+        if (!value) throw new AssertionError(message);
+    }
+    static void checkConfig(String bodyVersion, String header, String agent, boolean enabled) throws Exception {
+        Session session = new Session();
+        if (agent != null) session.headers.put("user-agent", agent);
+        if (header != null) session.headers.put("x-youtube-client-version", header);
+        session.headers.put("x-goog-visitor-id", "visitor");
+        ProtoWriter client = new ProtoWriter();
+        if (bodyVersion != null) client.writeString(17, bodyVersion);
+        ProtoWriter contextData = new ProtoWriter();
+        contextData.writeBytes(1, client.toByteArray());
+        ProtoWriter request = new ProtoWriter();
+        request.writeBytes(1, contextData.toByteArray());
+        config(session, request.toByteArray());
+        JSONObject context = lastObject.getObject("responseContext");
+        check(context.getString("visitorData").equals("visitor"), "visitor preserved");
+        JSONObject group = context.getObject("globalConfigGroup");
+        check(group.getString("hotConfigData").isEmpty(), "hot config unchanged");
+        byte[] cold = java.util.Base64.getUrlDecoder().decode(group.getString("coldConfigData"));
+        if (!enabled) {
+            check(cold.length == 0, "other client config unchanged");
+            check(group.getString("coldHashData").equals("b25iYm1pbmRlY2hhbm5lbA=="), "original cold hash");
+            return;
+        }
+        ProtoReader outer = new ProtoReader(cold, 0, cold.length);
+        int outerTag = outer.readTag();
+        check((outerTag >>> 3) == 131749530 && (outerTag & 7) == 2, "watch configuration");
+        ProtoReader watch = outer.readMessage();
+        check(watch.readTag() == (43 << 3) && watch.readBool(), "floaty bar enabled");
+        check(!watch.hasMore() && !outer.hasMore(), "no unrelated flags");
+        check(group.getString("coldHashData").equals("bWluaXBsYXllcjE0"), "new cold hash");
+    }
+    public static void main(String[] args) throws Exception {
+        checkConfig("14.38.53", null, null, true);
+        checkConfig(null, "14.38.53", null, true);
+        checkConfig(null, null, "com.google.android.youtube/14.38.53 (Linux; Android)", true);
+        checkConfig("12.01", null, null, false);
+        checkConfig("6.0", null, "com.google.android.youtube/14.38.53", false);
+        checkConfig(null, "15.0", "com.google.android.youtube/14.38.53", false);
+        checkConfig(null, null, null, false);
+    }
+}
+"""
+
+assert 'if ("config".equals(mode)) return config(session, body);' in source
+with tempfile.TemporaryDirectory() as directory:
+    directory = Path(directory)
+    test = directory / "MiniplayerConfigCheck.java"
+    test.write_text(java)
+    subprocess.run(["javac", "-d", str(directory), *(str(p) for p in proto_dir.glob("*.java")), str(test)],
+                   check=True)
+    subprocess.run(["java", "-cp", str(directory), "MiniplayerConfigCheck"], check=True)
+print("Miniplayer config checks passed")

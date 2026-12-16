@@ -73,7 +73,7 @@ public class YoutubeiEndpoint implements Endpoint {
         android.util.Log.i(TAG, "req " + mode + " " + session.getUri()
                 + (auth == null ? " (no auth)" : auth.toLowerCase(java.util.Locale.US).startsWith("bearer")
                         ? " (Bearer len " + auth.length() + ")" : " (" + auth.split(" ")[0] + ")"));
-        if ("config".equals(mode)) return config(session);
+        if ("config".equals(mode)) return config(session, body);
         if ("device_204".equals(mode)) {
             return NanoHTTPD.newFixedLengthResponse(NanoHTTPD.Response.Status.NO_CONTENT, "text/plain", "");
         }
@@ -1938,15 +1938,43 @@ public class YoutubeiEndpoint implements Endpoint {
         return "";
     }
 
-    /** JSON, as the reference server answered; the apps only need a visitor id from it. */
-    private static NanoHTTPD.Response config(NanoHTTPD.IHTTPSession session) throws Exception {
+    private static byte[] miniPlayerColdConfig(int version) {
+        if (version != 14) return new byte[0];
+        // The 14.38 client's watch config selects the native floaty bar over the floating box.
+        ProtoWriter watchSettings = new ProtoWriter();
+        watchSettings.writeBool(43, true);
+        ProtoWriter coldConfig = new ProtoWriter();
+        coldConfig.writeBytes(131749530, watchSettings.toByteArray());
+        return coldConfig.toByteArray();
+    }
+
+    /** JSON configuration and visitor id, as expected by the app. */
+    private static NanoHTTPD.Response config(NanoHTTPD.IHTTPSession session, byte[] body) throws Exception {
         String visitor = session.getHeaders().get("x-goog-visitor-id");
         if (visitor == null || visitor.isEmpty()) visitor = session.getRemoteIpAddress();
+        BareAndroidRequestProto.Root request = new BareAndroidRequestProto.Root();
+        try {
+            request = BareAndroidRequestProto.Root.parseFrom(body);
+        } catch (IOException e) {
+            android.util.Log.i(TAG, "Config request without a readable context: " + e);
+        }
+        int version = clientMajorVersion(request, session);
+        boolean hasBodyVersion = request.getContextCount() > 0
+                && request.getContext(0).getClientCount() > 0
+                && !request.getContext(0).getClient(0).getClientVersion().isEmpty();
+        String headerVersion = session.getHeaders().get("x-youtube-client-version");
+        if (!hasBodyVersion && (headerVersion == null || headerVersion.isEmpty())) {
+            String agent = session.getHeaders().get("user-agent");
+            if (agent != null && java.util.regex.Pattern.compile(
+                    "(?i)com\\.google\\.android\\.youtube/14\\.").matcher(agent).find()) version = 14;
+        }
+        byte[] coldConfig = miniPlayerColdConfig(version);
         JSONObject answer = new JSONObject().put("responseContext", new JSONObject()
                 .put("globalConfigGroup", new JSONObject()
-                        .put("coldConfigData", "")
+                        .put("coldConfigData", android.util.Base64.encodeToString(coldConfig,
+                                android.util.Base64.URL_SAFE | android.util.Base64.NO_WRAP))
                         .put("hotConfigData", "")
-                        .put("coldHashData", "b25iYm1pbmRlY2hhbm5lbA==")
+                        .put("coldHashData", version == 14 ? "bWluaXBsYXllcjE0" : "b25iYm1pbmRlY2hhbm5lbA==")
                         .put("hotHashData", "b25iYm1pbmRlY2hhbm5lbA=="))
                 .put("visitorData", visitor));
         return NanoHTTPD.newFixedLengthResponse(NanoHTTPD.Response.Status.OK, "application/json",
