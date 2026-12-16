@@ -99,6 +99,8 @@ final class YoutubeiResponses {
         if ("Sort by".equals(english)) return "Sortuj według";
         if ("What to Watch".equals(english)) return "Polecane";
         if ("History".equals(english)) return "Historia";
+        if ("Downloads".equals(english)) return "Pobrane";
+        if ("Purchases".equals(english)) return "Zakupy";
         if ("Popular on YouTube".equals(english)) return "Popularne w YouTube";
         if ("Recommended".equals(english)) return "Polecane";
         if ("My videos".equals(english)) return "Moje filmy";
@@ -966,7 +968,6 @@ final class YoutubeiResponses {
     private static VideoListProto.ItemSectionRenderer.IcsContents libraryRow(String[] playlist,
                                                                            String title, int icon) {
         if (useModernFeedLayout()) {
-            // compactListItemRenderer: title 1, subtitle 2, avatar 3, navigation 4.
             com.viitube.proxy.proto.ProtoWriter image = new com.viitube.proxy.proto.ProtoWriter();
             if (icon != 0) {
                 image.writeBytes(94583035, rawField(1, iconBytes(icon)));
@@ -974,12 +975,7 @@ final class YoutubeiResponses {
                 String url = playlist[3].isEmpty() ? DEFAULT_PLAYLIST_THUMB : playlist[3];
                 image.writeBytes(72426385, rawField(1, browseThumbnails(url, 120, 90).toByteArray()));
             }
-            com.viitube.proxy.proto.ProtoWriter row = new com.viitube.proxy.proto.ProtoWriter();
-            row.writeMessage(1, browseRuns(title));
-            row.writeMessage(2, browseRuns(videoCount(playlist[2])));
-            row.writeBytes(3, image.toByteArray());
-            row.writeMessage(4, browseNavigation("VL" + playlist[0], null, null));
-            return new VideoListProto.ItemSectionRenderer.IcsContents().setCompactList(row.toByteArray());
+            return libraryCompactRow(title, videoCount(playlist[2]), image.toByteArray(), "VL" + playlist[0]);
         }
         VideoListProto.AccountTabLink link = new VideoListProto.AccountTabLink()
                 .addText(browseRuns(title))
@@ -992,6 +988,21 @@ final class YoutubeiResponses {
                     120, 90));
         }
         return new VideoListProto.ItemSectionRenderer.IcsContents().addAccountLink(link);
+    }
+
+    private static VideoListProto.ItemSectionRenderer.IcsContents libraryCompactRow(
+            String title, String subtitle, byte[] image, String browseId) {
+        com.viitube.proxy.proto.ProtoWriter row = new com.viitube.proxy.proto.ProtoWriter();
+        row.writeMessage(1, browseRuns(title));
+        if (subtitle != null) row.writeMessage(2, browseRuns(subtitle));
+        row.writeBytes(3, image);
+        if (browseId != null) row.writeMessage(4, browseNavigation(browseId, null, null));
+        return new VideoListProto.ItemSectionRenderer.IcsContents().setCompactList(row.toByteArray());
+    }
+
+    private static VideoListProto.ItemSectionRenderer.IcsContents libraryShortcut(
+            String title, int icon, String browseId, String subtitle) {
+        return libraryCompactRow(tr(title), subtitle, rawField(94583035, rawField(1, iconBytes(icon))), browseId);
     }
 
     private static final String DEFAULT_PLAYLIST_THUMB = "https://i.ytimg.com/img/no_thumbnail.jpg";
@@ -1016,13 +1027,10 @@ final class YoutubeiResponses {
         return number + " filmów";
     }
 
-    /**
-     * FElibrary for the signed-in account, as 12.x drew it: one "Playlists" section with "New
-     * playlist" (blue, the app's own create dialog), Watch later and Liked videos with their
-     * icons, then the account's playlists as compact rows (thumbnail, title, count).
-     */
-    static byte[] library(List<String[]> playlists) {
-        if (playlists.isEmpty()) return library();
+    /** Library shortcuts and playlists; older clients keep Watch later among their playlists. */
+    static byte[] library(List<String[]> playlists, boolean signedIn, String ownChannel) {
+        boolean shortcuts = signedIn && useModernFeedLayout();
+        if (playlists.isEmpty() && !shortcuts) return library();
         String[] watchLater = null;
         String[] liked = null;
         for (String[] playlist : playlists) {
@@ -1038,7 +1046,8 @@ final class YoutubeiResponses {
                         .setImage(browseThumbnails(ADD_ICON_URL, 96, 96))
                         .setRawTitle(coloredText(tr("New playlist"), IconEndpoint.BLUE))
                         .setRawNavigation(create.toByteArray())));
-        if (watchLater != null) section.addIcsContent(libraryRow(watchLater, tr("Watch later"), ICON_WATCH_LATER));
+        if (watchLater != null && !shortcuts)
+            section.addIcsContent(libraryRow(watchLater, tr("Watch later"), ICON_WATCH_LATER));
         if (liked != null) section.addIcsContent(libraryRow(liked, tr("Liked videos"), ICON_LIKES_PLAYLIST));
         for (String[] playlist : playlists) {
             if (playlist == watchLater || playlist == liked) continue;
@@ -1046,6 +1055,17 @@ final class YoutubeiResponses {
         }
         VideoListProto.Root.ResponseBody.SingleColumnBrowseResultsRenderer.Tabs.TabRenderer
                 .ContentEntry.ContentData.ContentActualData content = tabContent();
+        if (shortcuts) {
+            VideoListProto.ItemSectionRenderer links = new VideoListProto.ItemSectionRenderer();
+            links.addIcsContent(libraryShortcut("History", 2, "FEhistory", null));
+            links.addIcsContent(libraryShortcut("Downloads", ICON_DOWNLOAD, null, null));
+            links.addIcsContent(libraryShortcut("My videos", 658,
+                    ownChannel.isEmpty() ? null : ownChannel, null));
+            links.addIcsContent(libraryShortcut("Purchases", 4, null, null));
+            String count = watchLater == null || watchLater[2].isEmpty() ? null : videoCount(watchLater[2]);
+            links.addIcsContent(libraryShortcut("Watch later", ICON_WATCH_LATER, "VLWL", count));
+            content.addSection(links);
+        }
         content.addSection(section);
         VideoListProto.Root.ResponseBody.SingleColumnBrowseResultsRenderer tabs =
                 new VideoListProto.Root.ResponseBody.SingleColumnBrowseResultsRenderer()

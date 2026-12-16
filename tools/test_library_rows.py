@@ -21,7 +21,8 @@ import java.util.*;
 class LibraryRowsCheck {
     static final ThreadLocal<Integer> CLIENT_VERSION = new ThreadLocal<Integer>();
     static final ThreadLocal<String> CLIENT_VERSION_FULL = new ThreadLocal<String>();
-    static final int ICON_WATCH_LATER = 3, ICON_LIKES_PLAYLIST = 16, CREATE_PLAYLIST_ENDPOINT = 85650004;
+    static final int ICON_WATCH_LATER = 3, ICON_LIKES_PLAYLIST = 16, ICON_DOWNLOAD = 147;
+    static final int CREATE_PLAYLIST_ENDPOINT = 85650004;
     static final String DEFAULT_PLAYLIST_THUMB = "https://i.ytimg.com/img/no_thumbnail.jpg";
     static final String ADD_ICON_URL = "http://127.0.0.1:8080/proxy/icon/add.png";
     static class IconEndpoint { static final int BLUE = 0xff167ac6; }
@@ -43,8 +44,10 @@ class LibraryRowsCheck {
     "    private static VideoListProto.Root.HeaderRender textHeader(",
     "    private static byte[] coloredText(",
     "    private static VideoListProto.ItemSectionRenderer.IcsContents libraryRow(",
+    "    private static VideoListProto.ItemSectionRenderer.IcsContents libraryCompactRow(",
+    "    private static VideoListProto.ItemSectionRenderer.IcsContents libraryShortcut(",
     "    static String videoCount(",
-    "    static byte[] library(List<String[]> playlists) {",
+    "    static byte[] library(List<String[]> playlists, boolean signedIn, String ownChannel) {",
     "    private static byte[] rawField(",
     "    private static byte[] iconBytes(",
 )) + """
@@ -65,9 +68,9 @@ class LibraryRowsCheck {
     static ProtoReader reader(byte[] bytes) {
         return new ProtoReader(bytes, 0, bytes.length);
     }
-    static ProtoReader item(VideoListProto.Root root, int index) {
+    static ProtoReader item(VideoListProto.Root root, int section, int index) {
         return reader(root.getContents(0).getBrowseData(0).getTab(0).getTabRender(0)
-                .getContentsEntry(0).getContentArray(0).getC(0).getSection(0)
+                .getContentsEntry(0).getContentArray(0).getC(0).getSection(section)
                 .getIcsContent(index).toByteArray());
     }
     static void text(ProtoReader row, int fieldNumber, String expected) throws Exception {
@@ -76,7 +79,19 @@ class LibraryRowsCheck {
     }
     static void navigation(ProtoReader row, String id) throws Exception {
         ProtoReader nav = field(field(row, 4), 48687626);
-        check(nav.readTag() == 18 && nav.readString().equals("VL" + id), "playlist navigation");
+        check(nav.readTag() == 18 && nav.readString().equals(id), "navigation " + id);
+    }
+    static void shortcut(VideoListProto.Root root, int index, String title, int icon,
+                         String destination, String subtitle) throws Exception {
+        text(field(item(root, 0, index), 48602820), 1, title);
+        ProtoReader row = field(item(root, 0, index), 48602820);
+        if (subtitle != null) text(row, 2, subtitle);
+        else check(field(field(item(root, 0, index), 48602820), 2) == null, title + " no fake subtitle");
+        ProtoReader image = field(field(field(row, 3), 94583035), 1);
+        check(image.readTag() == 8 && image.readInt32() == icon, title + " icon");
+        if (destination == null)
+            check(field(row, 4) == null, title + " is decorative");
+        else navigation(row, destination);
     }
     public static void main(String[] args) throws Exception {
         List<String[]> playlists = new ArrayList<String[]>();
@@ -86,39 +101,54 @@ class LibraryRowsCheck {
         playlists.add(new String[]{"PL2", "Empty", "0", ""});
         for (int version : new int[]{13, 14, 20}) {
             setClientVersion(version, version == 14 ? "14.38.53" : version + ".01.00");
-            VideoListProto.Root root = VideoListProto.Root.parseFrom(library(playlists));
-            check(field(item(root, 0), 79129962) != null, "create playlist preserved");
-            ProtoReader row = field(item(root, 3), 48602820);
+            VideoListProto.Root root = VideoListProto.Root.parseFrom(library(playlists, true, "UCowner"));
+            shortcut(root, 0, "History", 2, "FEhistory", null);
+            shortcut(root, 1, "Downloads", 147, null, null);
+            shortcut(root, 2, "My videos", 658, "UCowner", null);
+            shortcut(root, 3, "Purchases", 4, null, null);
+            shortcut(root, 4, "Watch later", 3, "VLWL", "2 videos");
+            check(root.getContents(0).getBrowseData(0).getTab(0).getTabRender(0)
+                  .getContentsEntry(0).getContentArray(0).getC(0).getSection(1)
+                  .getIcsContentCount() == 4, "Watch later not duplicated in playlists");
+            check(field(item(root, 1, 0), 79129962) != null, "create playlist preserved");
+            ProtoReader row = field(item(root, 1, 2), 48602820);
             text(row, 1, "Playlist");
             text(row, 2, "5 videos");
             ProtoReader square = field(field(row, 3), 72426385);
             ProtoReader thumbnail = field(field(square, 1), 1);
             check(thumbnail.readTag() == 10 && thumbnail.readString().equals("https://example.com/image.jpg"),
                   "square crop image source");
-            navigation(row, "PL1");
-            ProtoReader liked = field(item(root, 2), 48602820);
+            navigation(row, "VLPL1");
+            ProtoReader liked = field(item(root, 1, 1), 48602820);
             text(liked, 1, "Liked videos");
             text(liked, 2, "1,297 videos");
             ProtoReader icon = field(field(field(liked, 3), 94583035), 1);
             check(icon.readTag() == 8 && icon.readInt32() == 16, "liked icon");
-            navigation(liked, "LL");
-            ProtoReader empty = field(item(root, 4), 48602820);
+            navigation(liked, "VLLL");
+            ProtoReader empty = field(item(root, 1, 3), 48602820);
             text(empty, 1, "Empty");
             text(empty, 2, "No videos");
             ProtoReader fallback = field(field(field(field(empty, 3), 72426385), 1), 1);
             check(fallback.readTag() == 10 && fallback.readString().equals(DEFAULT_PLAYLIST_THUMB),
                   "empty playlist thumbnail fallback");
-            navigation(empty, "PL2");
+            navigation(empty, "VLPL2");
             byte[] raw = root.getContents(0).getBrowseData(0).getTab(0).getTabRender(0)
-                .getContentsEntry(0).getContentArray(0).getC(0).getSection(0)
-                .getIcsContent(3).toByteArray();
+                .getContentsEntry(0).getContentArray(0).getC(0).getSection(1)
+                .getIcsContent(2).toByteArray();
             check(Arrays.equals(raw, VideoListProto.ItemSectionRenderer.IcsContents.parseFrom(raw).toByteArray()),
                   "compact list round trip");
         }
         setClientVersion(12, "12.45.56");
-        VideoListProto.Root old = VideoListProto.Root.parseFrom(library(playlists));
-        check(field(item(old, 3), 79129962) != null, "older client keeps compact link");
-        check(field(item(old, 3), 48602820) == null, "older client does not get new renderer");
+        VideoListProto.Root old = VideoListProto.Root.parseFrom(library(playlists, true, "UCowner"));
+        check(field(item(old, 0, 3), 79129962) != null, "older client keeps compact link");
+        check(field(item(old, 0, 3), 48602820) == null, "older client does not get new renderer");
+        setClientVersion(14, "14.38.53");
+        VideoListProto.Root noPlaylists = VideoListProto.Root.parseFrom(
+                library(Collections.<String[]>emptyList(), true, ""));
+        shortcut(noPlaylists, 2, "My videos", 658, null, null);
+        shortcut(noPlaylists, 4, "Watch later", 3, "VLWL", null);
+        check(library(Collections.<String[]>emptyList(), false, "").length == 0,
+              "signed-out library keeps existing fallback");
     }
 }
 """

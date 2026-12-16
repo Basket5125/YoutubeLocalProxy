@@ -274,7 +274,9 @@ These apps ignore two of the messages the 2015-2016 apps used, so they are answe
   an ALL button opening the subscriptions list. Older clients keep their existing channel bar.
   These renderer formats were verified against 14.38.53; rendering may differ in other versions.
 - **Library playlists.** Versions 13+ receive two-line rows with square, cropped thumbnails and
-  the video count below the title; older clients retain their original compact links.
+  the video count below the title; older clients retain their original compact links. Signed-in
+  users also get History, My videos (their channel), and Watch later shortcuts above playlists;
+  Downloads and Purchases are decorative.
 - **Camera button.** The signed-in version 14 top bar opens the client's native camera/gallery
   screen, including its permission prompt when access has not been granted. Video uploading itself
   is not supported by the proxy.

@@ -829,7 +829,9 @@ public class YoutubeiEndpoint implements Endpoint {
                     InnertubeEndpoint.subscribedChannels(config)));
         }
         if (id.startsWith("FElibrary")) {
-            return protobuf(YoutubeiResponses.library(InnertubeEndpoint.accountPlaylists(config)));
+            boolean signedIn = YouTubeAuth.signedIn();
+            String channel = signedIn && YoutubeiResponses.useModernFeedLayout() ? ownChannel(config) : "";
+            return protobuf(YoutubeiResponses.library(InnertubeEndpoint.accountPlaylists(config), signedIn, channel));
         }
         if (id.startsWith("FEaccount")) return protobuf(YoutubeiResponses.account());
         if (id.startsWith("VL")) {
