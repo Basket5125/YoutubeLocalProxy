@@ -1148,7 +1148,7 @@ final class YoutubeiResponses {
         promo.writeBytes(1, formattedBytes(tr("Don't miss new videos")));
         promo.writeBytes(2, formattedBytes(tr("Sign in to see updates from your favourite YouTube channels")));
         if (isClient143853()) {
-            promo.writeBytes(3, iconBytes(143)); // BACKGROUND_SUBSCRIBE
+            promo.writeMessage(7, browseThumbnails("http://127.0.0.1:8080/proxy/icon/subscriptions-native-2019.png", 200, 200));
         } else {
             promo.writeMessage(7, browseThumbnails("http://127.0.0.1:8080/proxy/icon/subscriptions-2019.png", 200, 200));
         }

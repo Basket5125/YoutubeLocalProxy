@@ -194,9 +194,9 @@ class CameraButtonCheck {
             throws Exception {
         ProtoReader button = field(field(sheet, 1), TOPBAR_BUTTON);
         text(field(button, 5), title);
-        ProtoReader icon = field(button, 9);
+        ProtoReader icon = field(button, 8);
         check(icon.readTag() == 8 && icon.readInt32() == iconValue, title + " icon");
-        ProtoReader nav = field(button, 10);
+        ProtoReader nav = field(button, 9);
         if (video) field(nav, CAMERA_ENDPOINT);
         check(!nav.hasMore(), title + " endpoint");
     }

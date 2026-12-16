@@ -528,8 +528,8 @@ public class YoutubeiEndpoint implements Endpoint {
     private static byte[] creationOption(String title, int iconType, byte[] endpoint) {
         ProtoWriter button = new ProtoWriter();
         button.writeBytes(5, formattedString(YoutubeiResponses.tr(title)));
-        button.writeBytes(9, icon(iconType));
-        button.writeBytes(10, endpoint);
+        button.writeBytes(8, icon(iconType));
+        button.writeBytes(9, endpoint);
         return bytesField(TOPBAR_BUTTON, button.toByteArray());
     }
 

@@ -1,9 +1,14 @@
 package com.viitube.proxy;
 
 import android.content.Context;
+import android.content.pm.PackageManager;
+import android.content.res.Resources;
 import android.graphics.Bitmap;
 import android.graphics.Canvas;
 import android.graphics.Paint;
+import android.graphics.PorterDuff;
+import android.graphics.drawable.Drawable;
+import android.util.Log;
 
 import fi.iki.elonen.NanoHTTPD;
 
@@ -24,6 +29,7 @@ public class IconEndpoint implements Endpoint {
     static final int BLUE = 0xFF167AC6;
     private static volatile byte[] add;
     private static volatile byte[] subscriptions;
+    private static volatile byte[] nativeSubscriptions;
 
     @Override
     public NanoHTTPD.Response handle(NanoHTTPD.IHTTPSession session, String[] params,
@@ -34,6 +40,9 @@ public class IconEndpoint implements Endpoint {
         if (name.equals("add.png")) {
             if (add == null) add = drawPlus();
             png = add;
+        } else if (name.equals("subscriptions-native-2019.png")) {
+            if (nativeSubscriptions == null) nativeSubscriptions = nativeSubscriptions(context);
+            png = nativeSubscriptions;
         } else if (name.equals("subscriptions.png") || name.equals("subscriptions-2019.png")) {
             if (subscriptions == null) subscriptions = drawSubscriptions();
             png = subscriptions;
@@ -157,6 +166,34 @@ public class IconEndpoint implements Endpoint {
         bitmap.compress(Bitmap.CompressFormat.PNG, 100, out);
         bitmap.recycle();
         return out.toByteArray();
+    }
+
+    private static byte[] nativeSubscriptions(Context context) {
+        String clientPackage = "com.google.android.youtubelocal";
+        try {
+            Resources resources = context.getPackageManager().getResourcesForApplication(clientPackage);
+            int id = resources.getIdentifier("ic_subscriptions", "drawable", clientPackage);
+            if (id == 0) {
+                Log.w("IconEndpoint", "YouTube subscription drawable not found; using fallback");
+                return drawSubscriptions();
+            }
+            Drawable drawable = resources.getDrawable(id);
+            Bitmap bitmap = Bitmap.createBitmap(200, 200, Bitmap.Config.ARGB_8888);
+            Canvas canvas = new Canvas(bitmap);
+            drawable.setBounds(40, 40, 160, 160);
+            drawable.setColorFilter(0xFF757575, PorterDuff.Mode.SRC_IN);
+            drawable.draw(canvas);
+            ByteArrayOutputStream out = new ByteArrayOutputStream();
+            bitmap.compress(Bitmap.CompressFormat.PNG, 100, out);
+            bitmap.recycle();
+            return out.toByteArray();
+        } catch (PackageManager.NameNotFoundException e) {
+            Log.w("IconEndpoint", "YouTube client not found; using subscription fallback", e);
+            return drawSubscriptions();
+        } catch (Resources.NotFoundException e) {
+            Log.w("IconEndpoint", "YouTube subscription drawable unavailable; using fallback", e);
+            return drawSubscriptions();
+        }
     }
 
     private static byte[] drawSubscriptions() {
