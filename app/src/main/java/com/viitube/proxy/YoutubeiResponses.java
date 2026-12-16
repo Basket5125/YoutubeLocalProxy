@@ -109,6 +109,12 @@ final class YoutubeiResponses {
         if ("Notifications".equals(english)) return "Powiadomienia";
         if ("Inbox".equals(english)) return "Skrzynka odbiorcza";
         if ("Messages".equals(english)) return "Wiadomości";
+        if ("Friends".equals(english)) return "Znajomi";
+        if ("New group".equals(english)) return "Nowa grupa";
+        if ("Your shared videos will show up here.".equals(english))
+            return "Tutaj pojawią się udostępnione filmy.";
+        if ("Notifications are not available here.".equals(english))
+            return "Powiadomienia nie są tutaj dostępne.";
         if ("Activity".equals(english)) return "Aktywność";
         if ("Messages are no longer available.".equals(english)) return "Wiadomości nie są już dostępne.";
         if ("Activity is not available here.".equals(english)) return "Aktywność nie jest tutaj dostępna.";
@@ -1160,20 +1166,34 @@ final class YoutubeiResponses {
         return linkPage("FEnotifications_inbox", tr("Notifications"), links);
     }
 
+    private static byte[] inboxPromo() {
+        com.viitube.proxy.proto.ProtoWriter promo = new com.viitube.proxy.proto.ProtoWriter();
+        promo.writeBytes(1, formattedBytes(tr("Your shared videos will show up here.")));
+        promo.writeBytes(2, formattedBytes(tr("Messages are no longer available.")));
+        // NO_CONVERSATIONS is the client's built-in empty-inbox illustration.
+        promo.writeBytes(3, iconBytes(188));
+        com.viitube.proxy.proto.ProtoWriter friends = new com.viitube.proxy.proto.ProtoWriter();
+        friends.writeBytes(5, formattedBytes(tr("Friends")));
+        promo.writeBytes(8, rawField(65153809, friends.toByteArray()));
+        com.viitube.proxy.proto.ProtoWriter group = new com.viitube.proxy.proto.ProtoWriter();
+        group.writeBytes(5, formattedBytes(tr("New group")));
+        promo.writeBytes(10, rawField(65153809, group.toByteArray()));
+        return promo.toByteArray();
+    }
+
     static byte[] inbox() {
         VideoListProto.Root.ResponseBody.SingleColumnBrowseResultsRenderer tabs =
                 new VideoListProto.Root.ResponseBody.SingleColumnBrowseResultsRenderer();
-        String[] names = {"Messages", "Activity"};
-        String[] placeholders = {"Messages are no longer available.", "Activity is not available here."};
-        for (int i = 0; i < names.length; i++) {
-            VideoListProto.ItemSectionRenderer section = new VideoListProto.ItemSectionRenderer()
-                    .addIcsContent(new VideoListProto.ItemSectionRenderer.IcsContents()
-                            .addAccountLink(browseLink(tr(placeholders[i]), ICON_PIVOT_INBOX, null)));
-            VideoListProto.Root.ResponseBody.SingleColumnBrowseResultsRenderer.Tabs.TabRenderer
-                    .ContentEntry.ContentData.ContentActualData content = tabContent();
-            content.addSection(section);
-            tabs.addTab(tab(names[i], tr(names[i]), i == 0, 0, content));
-        }
+        VideoListProto.ItemSectionRenderer messages = new VideoListProto.ItemSectionRenderer()
+                .addIcsContent(new VideoListProto.ItemSectionRenderer.IcsContents()
+                        .setBackgroundPromo(inboxPromo()));
+        VideoListProto.ItemSectionRenderer notifications = new VideoListProto.ItemSectionRenderer()
+                .addIcsContent(new VideoListProto.ItemSectionRenderer.IcsContents()
+                        .addAccountLink(browseLink(tr("Notifications are not available here."),
+                                ICON_PIVOT_INBOX, null)));
+        tabs.addTab(tab("Messages", tr("Messages"), true, 0, tabContent().addSection(messages)));
+        tabs.addTab(tab("Notifications", tr("Notifications"), false, 0,
+                tabContent().addSection(notifications)));
         return finishBrowse(browseRoot(), tabs, textHeader(tr("Inbox")));
     }
 

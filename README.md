@@ -250,8 +250,9 @@ These apps ignore two of the messages the 2015-2016 apps used, so they are answe
 
 - **The bottom bar.** YouTube 12 navigates with the classic bar at the bottom of the screen
   (Home, Trending, Subscriptions, Library), not with tabs above the feed. From version 14, a
-  decorative Inbox sits between Subscriptions and Library, with Messages and Activity tabs.
-  Private messages are no longer supported by YouTube. When a video supplies compatible storyboard
+  decorative Inbox sits between Subscriptions and Library, with Messages and Notifications tabs.
+  Its Friends, New group and Notifications are placeholders; private messages are no longer
+  supported by YouTube. When a video supplies compatible storyboard
   data, version 14 can also show seek-preview thumbnails; if the playback response omits it, the
   proxy makes a separate short-timeout player request. Version 14 also receives the native
   bar-style miniplayer setting in the guide response. After the guide loads, fully close and reopen

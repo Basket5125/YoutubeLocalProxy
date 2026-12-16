@@ -33,7 +33,11 @@ class InboxCheck {
     "    private static byte[] finishBrowse(",
     "    private static VideoListProto.Root.HeaderRender textHeader(",
     "    private static VideoListProto.AccountTabLink browseLink(",
+    "    private static byte[] inboxPromo() {",
     "    static byte[] inbox() {",
+    "    private static byte[] rawField(",
+    "    private static byte[] formattedBytes(",
+    "    private static byte[] iconBytes(",
     "    static AndroidGuideProto.BrowseNavigation guideNavigation(",
     "    private static AndroidGuideProto.TextRuns guideRuns(",
     "    private static AndroidGuideProto.PivotBarItem pivotItem(",
@@ -41,6 +45,18 @@ class InboxCheck {
 )) + """
     static void check(boolean value, String message) {
         if (!value) throw new AssertionError(message);
+    }
+    static ProtoReader field(ProtoReader r, int number) throws Exception {
+        while (r.hasMore()) {
+            int tag = r.readTag();
+            if ((tag >>> 3) == number) return r.readMessage();
+            r.skip(tag);
+        }
+        throw new AssertionError("missing field " + number);
+    }
+    static void text(ProtoReader r, String expected) throws Exception {
+        ProtoReader run = field(r, 1);
+        check(run.readTag() == 10 && run.readString().equals(expected), expected);
     }
     public static void main(String[] args) throws Exception {
         AndroidGuideProto.Root.Items.PivotBarRenderer old = pivotBar(12);
@@ -57,18 +73,31 @@ class InboxCheck {
         VideoListProto.Root.ResponseBody.SingleColumnBrowseResultsRenderer tabs =
                 page.getContents(0).getBrowseData(0);
         check(tabs.getTabCount() == 2, "two tabs");
-        String[] names = {"Messages", "Activity"};
-        String[] texts = {"Messages are no longer available.", "Activity is not available here."};
+        String[] names = {"Messages", "Notifications"};
         for (int i = 0; i < 2; i++) {
             VideoListProto.Root.ResponseBody.SingleColumnBrowseResultsRenderer.Tabs.TabRenderer tab =
                     tabs.getTab(i).getTabRender(0);
             check(tab.getTabTitle().equals(names[i]), "tab title");
             check(tab.getSelected() == (i == 0 ? 1 : 0), "selected tab");
-            VideoListProto.AccountTabLink row = tab.getContentsEntry(0).getContentArray(0).getC(0)
-                    .getSection(0).getIcsContent(0).getAccountLink(0);
-            check(row.getText(0).getRun(0).getText().equals(texts[i]), "placeholder");
-            check(!row.hasNavigation(), "placeholder is not clickable");
         }
+        byte[] content = tabs.getTab(0).getTabRender(0).getContentsEntry(0).getContentArray(0)
+                .getC(0).getSection(0).getIcsContent(0).toByteArray();
+        ProtoReader promo = field(new ProtoReader(content, 0, content.length), 94317419);
+        text(field(promo, 1), "Your shared videos will show up here.");
+        text(field(promo, 2), "Messages are no longer available.");
+        ProtoReader icon = field(promo, 3);
+        check(icon.readTag() == 8 && icon.readInt32() == 188, "native empty Inbox illustration");
+        ProtoReader friends = field(field(promo, 8), 65153809);
+        text(field(friends, 5), "Friends");
+        check(!friends.hasMore(), "Friends is a placeholder");
+        ProtoReader group = field(field(promo, 10), 65153809);
+        text(field(group, 5), "New group");
+        check(!group.hasMore(), "New group is a placeholder");
+        VideoListProto.AccountTabLink row = tabs.getTab(1).getTabRender(0).getContentsEntry(0)
+                .getContentArray(0).getC(0).getSection(0).getIcsContent(0).getAccountLink(0);
+        check(row.getText(0).getRun(0).getText().equals("Notifications are not available here."),
+                "notifications placeholder");
+        check(!row.hasNavigation(), "notifications placeholder is not clickable");
     }
 }
 """
