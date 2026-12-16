@@ -275,6 +275,9 @@ These apps ignore two of the messages the 2015-2016 apps used, so they are answe
   These renderer formats were verified against 14.38.53; rendering may differ in other versions.
 - **Library playlists.** Versions 13+ receive two-line rows with square, cropped thumbnails and
   the video count below the title; older clients retain their original compact links.
+- **Camera button.** The signed-in version 14 top bar opens the client's native camera/gallery
+  screen, including its permission prompt when access has not been granted. Video uploading itself
+  is not supported by the proxy.
 - **The watch page.** Version 12 parses `videoMetadataRenderer` but has no view for it, which is
   why its watch page showed nothing but the related videos. It displays
   `slimVideoMetadataRenderer` (`119167901`) instead: title, the collapsed subtitle ("1.2M

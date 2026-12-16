@@ -95,7 +95,7 @@ public class YoutubeiEndpoint implements Endpoint {
             // A signed-in v12 gets the top bar youtube.com sent it: camera and the account avatar.
             if (auth != null && version >= SIGN_IN_VERSION && YouTubeAuth.signedIn()) {
                 ProtoWriter out = new ProtoWriter();
-                out.writeBytes(4, bytesField(MOBILE_TOPBAR_RENDERER, topbar(config)));  // adjb.items
+                out.writeBytes(4, bytesField(MOBILE_TOPBAR_RENDERER, topbar(config, version)));  // adjb.items
                 byte[] extra = out.toByteArray();
                 byte[] joined = new byte[guide.length + extra.length];
                 System.arraycopy(guide, 0, joined, 0, guide.length);
@@ -376,6 +376,7 @@ public class YoutubeiEndpoint implements Endpoint {
     private static final int COMPACT_LINK = 79129962;
     // NavigationEndpoint (acdz) fields the menu uses; each has a handler in the app (cdv's map).
     private static final int UPLOAD_ENDPOINT = 63555155;      // afur: the system's video picker
+    private static final int CAMERA_ENDPOINT = 98957793;      // 14.38.53: native camera/gallery
     private static final int SETTINGS_ENDPOINT = 50078082;    // absm: SettingsActivity
     private static final int SIGN_OUT_ENDPOINT = 54240896;    // afie: signs the app out
     private static final int SIGN_IN_ENDPOINT = 49706687;     // afic: the account picker
@@ -389,10 +390,11 @@ public class YoutubeiEndpoint implements Endpoint {
     private static final int ICON_SETTINGS = 44;
     private static final int ICON_EXIT = 381;
 
-    private static byte[] topbar(Config config) {
+    private static byte[] topbar(Config config, int clientVersion) {
         ProtoWriter camera = new ProtoWriter();                      // abxa buttonRenderer
         camera.writeBytes(8, icon(ICON_VIDEO_CAMERA));
-        camera.writeBytes(9, bytesField(UPLOAD_ENDPOINT, new byte[0]));
+        camera.writeBytes(9, bytesField(clientVersion == 14 ? CAMERA_ENDPOINT : UPLOAD_ENDPOINT,
+                new byte[0]));
         camera.writeBytes(10, stringMessage(YoutubeiResponses.tr("Upload")));
 
         String email = signedInEmail(config);
