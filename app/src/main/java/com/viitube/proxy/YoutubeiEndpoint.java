@@ -399,8 +399,6 @@ public class YoutubeiEndpoint implements Endpoint {
     // NavigationEndpoint (acdz) fields the menu uses; each has a handler in the app (cdv's map).
     private static final int UPLOAD_ENDPOINT = 63555155;      // afur: the system's video picker
     private static final int CAMERA_ENDPOINT = 98957793;      // 14.38.53: native camera/gallery
-    private static final int CREATION_ENTRY_ENDPOINT = 144891985;
-    private static final int CREATION_ENTRY_RENDERER = 144798207;
     private static final int SETTINGS_ENDPOINT = 50078082;    // absm: SettingsActivity
     private static final int SIGN_OUT_ENDPOINT = 54240896;    // afie: signs the app out
     private static final int SIGN_IN_ENDPOINT = 49706687;     // afic: the account picker
@@ -424,12 +422,8 @@ public class YoutubeiEndpoint implements Endpoint {
     private static byte[] topbar(Config config, int clientVersion) {
         ProtoWriter camera = new ProtoWriter();                      // abxa buttonRenderer
         camera.writeBytes(8, icon(ICON_VIDEO_CAMERA));
-        if (YoutubeiResponses.isClient143853() && config.getBool("second_create_menu", false)) {
-            camera.writeBytes(9, creationEntry());
-        } else {
-            camera.writeBytes(9, bytesField(clientVersion == 14 ? CAMERA_ENDPOINT : UPLOAD_ENDPOINT,
-                    new byte[0]));
-        }
+        camera.writeBytes(9, bytesField(clientVersion == 14 ? CAMERA_ENDPOINT : UPLOAD_ENDPOINT,
+                new byte[0]));
         camera.writeBytes(10, stringMessage(YoutubeiResponses.tr("Upload")));
 
         String email = signedInEmail(config);
@@ -512,25 +506,6 @@ public class YoutubeiEndpoint implements Endpoint {
         bar.writeBytes(4, bytesField(TOPBAR_BUTTON, search.toByteArray()));
         bar.writeBytes(4, bytesField(TOPBAR_AVATAR, avatar.toByteArray()));
         return bar.toByteArray();
-    }
-
-    private static byte[] creationEntry() {
-        ProtoWriter sheet = new ProtoWriter();
-        sheet.writeBytes(1, creationOption("Video", 370, bytesField(CAMERA_ENDPOINT, new byte[0])));
-        sheet.writeBytes(1, creationOption("Live", 372, new byte[0]));
-        sheet.writeBytes(1, creationOption("Story", 371, new byte[0]));
-        sheet.writeBytes(1, creationOption("Post", 390, new byte[0]));
-        sheet.writeBytes(2, formattedString(YoutubeiResponses.tr("Create")));
-        return bytesField(CREATION_ENTRY_ENDPOINT,
-                bytesField(1, bytesField(CREATION_ENTRY_RENDERER, sheet.toByteArray())));
-    }
-
-    private static byte[] creationOption(String title, int iconType, byte[] endpoint) {
-        ProtoWriter button = new ProtoWriter();
-        button.writeBytes(5, formattedString(YoutubeiResponses.tr(title)));
-        button.writeBytes(9, icon(iconType));
-        button.writeBytes(10, endpoint);
-        return bytesField(TOPBAR_BUTTON, button.toByteArray());
     }
 
     /** compactLinkRenderer acgl: icon = 1, title = 3, navigationEndpoint = 4. */

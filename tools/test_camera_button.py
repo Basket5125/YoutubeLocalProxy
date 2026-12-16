@@ -22,10 +22,7 @@ account_constants = source[source.index("    private static final int ACCOUNT_SE
 java = """
 import com.viitube.proxy.proto.*;
 class CameraButtonCheck {
-    static class Config {
-        static boolean second;
-        boolean getBool(String name, boolean fallback) { return second; }
-    }
+    static class Config {}
     static class YouTubeAuth {
         static String accountName() { return "Name"; }
         static String accountPhoto() { return ""; }
@@ -56,8 +53,6 @@ class CameraButtonCheck {
     "    private static byte[] bytesField(",
     "    private static byte[] accountSection(",
     "    private static byte[] topbar(",
-    "    private static byte[] creationEntry(",
-    "    private static byte[] creationOption(",
     "    private static byte[] menuLink(",
     "    private static byte[] icon(",
 )) + """
@@ -190,33 +185,6 @@ class CameraButtonCheck {
         field(item, 5);
         check(!item.hasMore(), "older client has no email heading");
     }
-    static void creationOption(ProtoReader sheet, String title, int iconValue, boolean video)
-            throws Exception {
-        ProtoReader button = field(field(sheet, 1), TOPBAR_BUTTON);
-        text(field(button, 5), title);
-        ProtoReader icon = field(button, 9);
-        check(icon.readTag() == 8 && icon.readInt32() == iconValue, title + " icon");
-        ProtoReader nav = field(button, 10);
-        if (video) field(nav, CAMERA_ENDPOINT);
-        check(!nav.hasMore(), title + " endpoint");
-    }
-    static void createMenu() throws Exception {
-        YoutubeiResponses.modern = true;
-        Config.second = true;
-        byte[] raw = topbar(new Config(), 14);
-        ProtoReader bar = new ProtoReader(raw, 0, raw.length);
-        ProtoReader camera = field(field(bar, 4), TOPBAR_BUTTON);
-        ProtoReader sheet = field(field(field(field(camera, 9), CREATION_ENTRY_ENDPOINT), 1),
-                CREATION_ENTRY_RENDERER);
-        creationOption(sheet, "Video", 370, true);
-        creationOption(sheet, "Live", 372, false);
-        creationOption(sheet, "Story", 371, false);
-        creationOption(sheet, "Post", 390, false);
-        text(field(sheet, 2), "Create");
-        YoutubeiResponses.modern = false;
-        topbarFor(12, 63555155);
-        Config.second = false;
-    }
     public static void main(String[] args) throws Exception {
         topbarFor(12, 63555155);
         topbarFor(13, 63555155);
@@ -226,7 +194,6 @@ class CameraButtonCheck {
         accountMenu(false);
         olderMenu();
         accountDetails();
-        createMenu();
     }
 }
 """
