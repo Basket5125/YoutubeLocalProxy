@@ -792,8 +792,8 @@ public class YoutubeiEndpoint implements Endpoint {
             String key = "subscriptions_account_" + Integer.toHexString(YouTubeAuth.accountName().hashCode())
                     + (version >= YoutubeiResponses.PIVOT_BAR_VERSION ? "_v12" : "")
                     + feedCardCacheSuffix()
-                    + (YoutubeiResponses.isClient143853()
-                            ? "_bar4_" + Integer.toHexString(YoutubeiResponses.tr("ALL").hashCode()) : "");
+                    + (YoutubeiResponses.useModernFeedLayout()
+                            ? "_bar5_" + Integer.toHexString(YoutubeiResponses.tr("ALL").hashCode()) : "");
             byte[] cached = cached(context, key, 5L * 60 * 1000);
             if (cached != null) return protobuf(cached);
             List<InnertubeEndpoint.Video> videos = InnertubeEndpoint.accountFeed("FEsubscriptions", 40, config);
@@ -1954,8 +1954,8 @@ public class YoutubeiEndpoint implements Endpoint {
     }
 
     private static String feedCardCacheSuffix() {
-        return YoutubeiResponses.isClient143853()
-                ? "_fullbleed2_" + (YouTubeAuth.signedIn() ? "signed_" : "guest_")
+        return YoutubeiResponses.useModernFeedLayout()
+                ? "_fullbleed3_" + (YouTubeAuth.signedIn() ? "signed_" : "guest_")
                         + Integer.toHexString(YoutubeiResponses.tr("Share").hashCode())
                 : "";
     }

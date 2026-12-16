@@ -96,9 +96,10 @@ public final class ChannelBarProto extends ProtoMessage {
         if (allBrowseId != null) {
             VideoListProto.BrowseNavigation navigation = new VideoListProto.BrowseNavigation().setData(
                     new VideoListProto.BrowseNavigation.BrowseData().setBrowseId(allBrowseId));
-            if (allButtonText == null) {
-                menu.writeMessage(3, navigation);
-            } else {
+            // The newer button and legacy arrow occupy the same oneof. Older clients that do not
+            // recognize field 6 keep field 3; newer clients select the later button.
+            menu.writeMessage(3, navigation);
+            if (allButtonText != null) {
                 ProtoWriter run = new ProtoWriter();
                 run.writeString(1, allButtonText);
                 ProtoWriter text = new ProtoWriter();

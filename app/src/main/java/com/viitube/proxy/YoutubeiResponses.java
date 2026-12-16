@@ -73,6 +73,11 @@ final class YoutubeiResponses {
         return "14.38.53".equals(CLIENT_VERSION_FULL.get());
     }
 
+    static boolean useModernFeedLayout() {
+        Integer major = CLIENT_VERSION.get();
+        return major != null && major >= 13;
+    }
+
     /** The share intent endpoint (106983893) came with 11.x; 10.x leaves such an item dead. */
     private static boolean shareIntentKnown() {
         Integer major = CLIENT_VERSION.get();
@@ -539,7 +544,7 @@ final class YoutubeiResponses {
                                 .setUrl(hqThumbnail(video.id)).setWidth(480).setHeight(360)))
                 .setNavData(new VideoListProto.NavigationData().setNavProperties(
                         new VideoListProto.NavigationData.NavData().setNavId(video.id)));
-        if (isClient143853()) {
+        if (useModernFeedLayout()) {
             // 14.38.53 maps style 5 to video_with_context_full_bleed_isolated.
             card.setCardStyle(new VideoListProto.VideoWithContextRenderer.Style().setType(5));
             card.setRawMenu(videoMenu(video.id, video.title));
@@ -1046,7 +1051,7 @@ final class YoutubeiResponses {
         return linkPage("FElibrary", "Library", links);
     }
 
-    /** Signed-out subscriptions use the 14.38.53 app's native zero-state promo. */
+    /** The native signed-out subscriptions zero-state promo. */
     private static byte[] subscriptionsPromo() {
         com.viitube.proxy.proto.ProtoWriter colors = new com.viitube.proxy.proto.ProtoWriter();
         colors.writeUInt32(1, 0xff065fd4);
@@ -1065,7 +1070,7 @@ final class YoutubeiResponses {
     }
 
     static byte[] subscriptions(boolean signedIn) {
-        if (!signedIn && isClient143853()) {
+        if (!signedIn && useModernFeedLayout()) {
             VideoListProto.ItemSectionRenderer section = new VideoListProto.ItemSectionRenderer()
                     .addIcsContent(new VideoListProto.ItemSectionRenderer.IcsContents()
                             .setBackgroundPromo(subscriptionsPromo()));
@@ -1147,7 +1152,7 @@ final class YoutubeiResponses {
         }
         com.viitube.proxy.proto.ChannelBarProto bar =
                 new com.viitube.proxy.proto.ChannelBarProto(channels);
-        if (isClient143853()) return bar.withTitles().withAllButton(ALL_CHANNELS, tr("ALL"));
+        if (useModernFeedLayout()) return bar.withTitles().withAllButton(ALL_CHANNELS, tr("ALL"));
         return bar.withAll(ALL_CHANNELS);
     }
 

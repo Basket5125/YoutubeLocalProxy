@@ -34,7 +34,7 @@ class SignedOutSubscriptionsCheck {
     }
 """ + "\n".join(extract(s) for s in (
     "    static void setClientVersion(int major, String version) {",
-    "    static boolean isClient143853() {",
+    "    static boolean useModernFeedLayout() {",
     "    private static VideoListProto.TextRuns browseRuns(String text) {",
     "    private static VideoListProto.Thumbnails browseThumbnails(",
     "    private static VideoListProto.Root browseRoot() {",
@@ -107,10 +107,19 @@ class SignedOutSubscriptionsCheck {
               "promo survives round trip");
         check(subscriptions(true).length == 0 && fallback.equals("No subscription videos available."),
               "signed-in empty feed does not ask for sign-in");
-        setClientVersion(14, "14.38.52");
-        check(subscriptions(false).length == 0, "other 14.x uses old page");
+        for (int version : new int[]{13, 14, 15, 20}) {
+            setClientVersion(version, version + ".01.00");
+            VideoListProto.Root modern = VideoListProto.Root.parseFrom(subscriptions(false));
+            byte[] content = modern.getContents(0).getBrowseData(0).getTab(0).getTabRender(0)
+                    .getContentsEntry(0).getContentArray(0).getC(0).getSection(0).getIcsContent(0).toByteArray();
+            promo(bytesField(content, 94317419));
+            check(subscriptions(true).length == 0 && fallback.equals("No subscription videos available."),
+                  version + " signed-in fallback");
+        }
         setClientVersion(12, "12.45.56");
         check(subscriptions(false).length == 0, "older client uses old page");
+        setClientVersion(6, "");
+        check(subscriptions(false).length == 0, "unknown client uses old page");
     }
 }
 """

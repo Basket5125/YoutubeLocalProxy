@@ -27,7 +27,7 @@ class SubscriptionBarCheck {
     static String tr(String text) { return text; }
 """ + "\n".join(extract(s) for s in (
     "    static void setClientVersion(int major, String version) {",
-    "    static boolean isClient143853() {",
+    "    static boolean useModernFeedLayout() {",
     "    private static com.viitube.proxy.proto.ChannelBarProto channelBar(",
 )) + """
     static void check(boolean value, String message) {
@@ -71,16 +71,22 @@ class SubscriptionBarCheck {
         ProtoReader label = field(field(button, 5), 1);
         check(label.readTag() == 10 && label.readString().equals("ALL"), "ALL label");
         navigation(field(button, 9), "FEchannels");
-        check(field(menu(bar), 3) == null, "no arrow endpoint");
+        navigation(field(menu(bar), 3), "FEchannels");
 
         setClientVersion(12, "12.45.56");
         m = menu(channelBar(channels));
         navigation(field(m, 3), "FEchannels");
         check(field(m, 6) == null, "older arrow navigation");
         check(field(menu(channelBar(channels)), 2) == null, "older style unchanged");
-        setClientVersion(14, "14.38.52");
-        m = menu(channelBar(channels));
-        check(field(m, 3) != null && field(m, 6) == null, "other 14.x uses arrow");
+        for (int version : new int[]{13, 14, 15, 20}) {
+            setClientVersion(version, version + ".01.00");
+            m = menu(channelBar(channels));
+            check(field(m, 6) != null, version + " uses ALL button");
+            navigation(field(menu(channelBar(channels)), 3), "FEchannels");
+            ProtoReader versionStyle = field(menu(channelBar(channels)), 2);
+            check(versionStyle.readTag() == 8 && versionStyle.readInt32() == 3,
+                  version + " uses labeled pictures");
+        }
     }
 }
 """

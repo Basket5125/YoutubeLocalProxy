@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Check the 14.38.53 feed-card style and preserved card fields without Gradle."""
+"""Check modern feed-card styles and preserved card fields without Gradle."""
 
 from pathlib import Path
 import subprocess
@@ -9,6 +9,7 @@ import tempfile
 root = Path(__file__).resolve().parents[1]
 proto_dir = root / "app/src/main/java/com/viitube/proxy/proto"
 source = (root / "app/src/main/java/com/viitube/proxy/YoutubeiResponses.java").read_text()
+endpoint = (root / "app/src/main/java/com/viitube/proxy/YoutubeiEndpoint.java").read_text()
 
 
 def extract(signature):
@@ -25,6 +26,10 @@ class FullBleedCardsCheck {
     static class YouTubeAuth {
         static boolean signed;
         static boolean signedIn() { return signed; }
+    }
+    static class YoutubeiResponses {
+        static boolean useModernFeedLayout() { return FullBleedCardsCheck.useModernFeedLayout(); }
+        static String tr(String s) { return s; }
     }
     static String tr(String s) { return s; }
     static class InnertubeEndpoint {
@@ -52,7 +57,7 @@ class FullBleedCardsCheck {
     }
 """ + "\n".join(extract(s) for s in (
     "    static void setClientVersion(int major, String version) {",
-    "    static boolean isClient143853() {",
+    "    static boolean useModernFeedLayout() {",
     "    private static boolean shareIntentKnown() {",
     "    static byte[] videoMenu(",
     "    private static byte[] rawField(",
@@ -61,7 +66,8 @@ class FullBleedCardsCheck {
     "    private static byte[] stringField(",
     "    private static AndroidFullNextProto.ButtonEndpoint shareEndpoint(",
     "    static VideoListProto.VideoWithContextRenderer browseFeedVideo(",
-)) + """
+)) + "\n" + endpoint[endpoint.index("    private static String feedCardCacheSuffix() {"):
+                       endpoint.index("\n    }", endpoint.index("    private static String feedCardCacheSuffix() {")) + len("\n    }")] + """
     static void check(boolean value, String message) {
         if (!value) throw new AssertionError(message);
     }
@@ -118,11 +124,19 @@ class FullBleedCardsCheck {
         check(card.getThumbnail().getThumbCount() == 2 && card.hasAvatar(), "images");
         check(card.hasDuration() && card.getOverlayCount() == 1, "duration");
         setClientVersion(14, "14.38.52");
-        check(!card().hasCardStyle(), "other 14.x version");
+        check(card().hasCardStyle(), "other 14.x version");
+        setClientVersion(13, "13.01.00");
+        check(card().hasCardStyle() && card().getRawMenu() != null, "13.x layout and menu");
+        check(feedCardCacheSuffix().contains("signed_"), "signed modern cache");
+        YouTubeAuth.signed = false;
+        check(feedCardCacheSuffix().contains("guest_"), "guest modern cache");
         setClientVersion(12, "12.45.56");
         check(!card().hasCardStyle(), "older feed renderer");
+        check(feedCardCacheSuffix().isEmpty(), "older cache is separate");
         setClientVersion(15, "15.01.00");
-        check(!card().hasCardStyle(), "newer version");
+        check(card().hasCardStyle() && card().getRawMenu() != null, "15.x layout and menu");
+        setClientVersion(20, "20.01.00");
+        check(card().hasCardStyle(), "later version");
     }
 }
 """

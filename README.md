@@ -233,7 +233,7 @@ port, with the same data as the GData feeds:
 | --- | --- |
 | `POST /youtubei/v1/browse` `FEwhat_to_watch` | Home. Apps from version 12 get one Home tab and navigate with the bottom bar (below); version 11 gets Home, Trending and Account tabs above the feed, older apps Home and Music. |
 | `browse` `FEtrending`, `FEmusic` | The popular chart and the region's music chart. |
-| `browse` `FEsubscriptions`, `FElibrary`, `FEaccount` | Bottom-bar pages and account feeds. YouTube 14.38.53 shows a sign-in prompt for signed-out subscriptions; sign in through the proxy's Settings first to supply its account session. |
+| `browse` `FEsubscriptions`, `FElibrary`, `FEaccount` | Bottom-bar pages and account feeds. Versions 13+ are sent a sign-in prompt for signed-out subscriptions; sign in through the proxy's Settings first to supply its account session. |
 | `browse` `UC...` (or `@handle`) | Channel header (avatar, banner, subscribers), latest uploads, Videos, Community (apps from version 11) and Playlists tabs. |
 | `browse` `VL...` | Playlist header and up to 100 videos. |
 | `POST /youtubei/v1/next` | Watch page: title, views, date, likes, description, channel with avatar and subscribers, related videos, the queue of the playlist the video is played from and what to play when it ends. |
@@ -267,11 +267,12 @@ These apps ignore two of the messages the 2015-2016 apps used, so they are answe
   `hzx`, layout `video_feed_entry`): a wide thumbnail with the duration over it, the title under
   it (field 1) and one line of "Channel - views - age" (field 2), with the watch endpoint in
   field 7 and the video id in field 14. The 2015-2016 apps keep the compact renderer, whose card
-  is a small thumbnail next to the title. YouTube 14.38.53 is sent its native full-bleed card
+  is a small thumbnail next to the title. Versions 13+ are sent the 14.38.53 full-bleed card
   style for edge-to-edge thumbnails in portrait and a three-dot menu with Share and, when signed
-  in, Save to playlist; other versions keep their existing layout.
-- **Subscriptions channel bar.** YouTube 14.38.53 uses larger channel pictures with names and
+  in, Save to playlist; older versions keep their existing layout.
+- **Subscriptions channel bar.** Versions 13+ are sent larger channel pictures with names and
   an ALL button opening the subscriptions list. Older clients keep their existing channel bar.
+  These renderer formats were verified against 14.38.53; rendering may differ in other versions.
 - **The watch page.** Version 12 parses `videoMetadataRenderer` but has no view for it, which is
   why its watch page showed nothing but the related videos. It displays
   `slimVideoMetadataRenderer` (`119167901`) instead: title, the collapsed subtitle ("1.2M
