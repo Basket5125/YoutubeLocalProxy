@@ -2754,9 +2754,15 @@ public final class VideoListProto {
             private final java.util.List<VideoListProto.AccountTabLink> mAccountLink = new java.util.ArrayList<VideoListProto.AccountTabLink>();
             private final java.util.List<VideoListProto.VideoWithContextRenderer> mFeedVideo = new java.util.ArrayList<VideoListProto.VideoWithContextRenderer>();
             private byte[] mBackgroundPromo;
+            private byte[] mCompactList;
             public IcsContents setBackgroundPromo(byte[] value) {
                 if (value == null) throw new NullPointerException("backgroundPromo");
                 mBackgroundPromo = value;
+                return this;
+            }
+            public IcsContents setCompactList(byte[] value) {
+                if (value == null) throw new NullPointerException("compactList");
+                mCompactList = value;
                 return this;
             }
             public IcsContents addVideo(VideoListProto.CompactVideoRenderer value) {
@@ -2834,6 +2840,7 @@ public final class VideoListProto {
                 for (int i = 0; i < mAccountLink.size(); i++) writer.writeMessage(79129962, mAccountLink.get(i));
                 for (int i = 0; i < mFeedVideo.size(); i++) writer.writeMessage(89018663, mFeedVideo.get(i));
                 if (mBackgroundPromo != null) writer.writeBytes(94317419, mBackgroundPromo);
+                if (mCompactList != null) writer.writeBytes(48602820, mCompactList);
             }
 
             @Override
@@ -2876,6 +2883,10 @@ public final class VideoListProto {
                         case 94317419:
                             if ((tag & 7) != 2) { reader.skip(tag); break; }
                             mBackgroundPromo = reader.readBytes();
+                            break;
+                        case 48602820:
+                            if ((tag & 7) != 2) { reader.skip(tag); break; }
+                            mCompactList = reader.readBytes();
                             break;
                         default:
                             reader.skip(tag);

@@ -273,6 +273,8 @@ These apps ignore two of the messages the 2015-2016 apps used, so they are answe
 - **Subscriptions channel bar.** Versions 13+ are sent larger channel pictures with names and
   an ALL button opening the subscriptions list. Older clients keep their existing channel bar.
   These renderer formats were verified against 14.38.53; rendering may differ in other versions.
+- **Library playlists.** Versions 13+ receive two-line rows with square, cropped thumbnails and
+  the video count below the title; older clients retain their original compact links.
 - **The watch page.** Version 12 parses `videoMetadataRenderer` but has no view for it, which is
   why its watch page showed nothing but the related videos. It displays
   `slimVideoMetadataRenderer` (`119167901`) instead: title, the collapsed subtitle ("1.2M

@@ -952,9 +952,6 @@ final class YoutubeiResponses {
     /** NavigationEndpoint field of createPlaylistServiceEndpoint (acmx): opens the app's dialog. */
     private static final int CREATE_PLAYLIST_ENDPOINT = 85650004;
 
-    // The Library rows are compactLinkRenderers (acgl: icon 1, thumbnail 2, title 3, endpoint 4,
-    // subtitle 13).
-
     /** FormattedString addp {runs = 1 {text = 1, textColor = 8 (ARGB)}}. */
     private static byte[] coloredText(String text, int argb) {
         com.viitube.proxy.proto.ProtoWriter run = new com.viitube.proxy.proto.ProtoWriter();  // afmq
@@ -968,6 +965,22 @@ final class YoutubeiResponses {
     /** One Library row: {id, title, count, thumbnail}, with an icon or else the thumbnail. */
     private static VideoListProto.ItemSectionRenderer.IcsContents libraryRow(String[] playlist,
                                                                            String title, int icon) {
+        if (useModernFeedLayout()) {
+            // compactListItemRenderer: title 1, subtitle 2, avatar 3, navigation 4.
+            com.viitube.proxy.proto.ProtoWriter image = new com.viitube.proxy.proto.ProtoWriter();
+            if (icon != 0) {
+                image.writeBytes(94583035, rawField(1, iconBytes(icon)));
+            } else {
+                String url = playlist[3].isEmpty() ? DEFAULT_PLAYLIST_THUMB : playlist[3];
+                image.writeBytes(72426385, rawField(1, browseThumbnails(url, 120, 90).toByteArray()));
+            }
+            com.viitube.proxy.proto.ProtoWriter row = new com.viitube.proxy.proto.ProtoWriter();
+            row.writeMessage(1, browseRuns(title));
+            row.writeMessage(2, browseRuns(videoCount(playlist[2])));
+            row.writeBytes(3, image.toByteArray());
+            row.writeMessage(4, browseNavigation("VL" + playlist[0], null, null));
+            return new VideoListProto.ItemSectionRenderer.IcsContents().setCompactList(row.toByteArray());
+        }
         VideoListProto.AccountTabLink link = new VideoListProto.AccountTabLink()
                 .addText(browseRuns(title))
                 .setSubtitle(browseRuns(videoCount(playlist[2])))
