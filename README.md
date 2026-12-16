@@ -254,7 +254,8 @@ These apps ignore two of the messages the 2015-2016 apps used, so they are answe
   Private messages are no longer supported by YouTube. When a video supplies compatible storyboard
   data, version 14 can also show seek-preview thumbnails; if the playback response omits it, the
   proxy makes a separate short-timeout player request. Version 14 also receives the native
-  bar-style miniplayer setting; cold configuration changes may require restarting YouTube.
+  bar-style miniplayer setting in the guide response. After the guide loads, fully close and reopen
+  YouTube to activate its cold configuration.
   The app takes the bottom bar from
   the `guide` answer: an item with a `pivotBarRenderer` (field `117866661`), whose entries
   (`pivotBarItemRenderer`, `117501096`) each carry an identifier, a browse endpoint, a title and

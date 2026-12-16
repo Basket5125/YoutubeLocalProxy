@@ -21,6 +21,7 @@ import java.io.IOException;
 import java.util.*;
 class MiniplayerConfigCheck {
     static final String TAG = "test";
+    static final String MINIPLAYER_COLD_HASH = "bWluaXBsYXllcjE0djI";
     static final java.util.regex.Pattern MAJOR_VERSION = java.util.regex.Pattern.compile("^(\\\\d+)");
     static JSONObject lastObject;
     static class YoutubeiResponses {
@@ -61,6 +62,7 @@ class MiniplayerConfigCheck {
     }
 """ + "\n".join(extract(s) for s in (
     "    private static byte[] miniPlayerColdConfig(int version) {",
+    "    private static byte[] guideWithMiniPlayerConfig(",
     "    private static NanoHTTPD.Response config(",
     "    private static int clientMajorVersion(",
 )) + """
@@ -95,7 +97,30 @@ class MiniplayerConfigCheck {
         ProtoReader watch = outer.readMessage();
         check(watch.readTag() == (43 << 3) && watch.readBool(), "floaty bar enabled");
         check(!watch.hasMore() && !outer.hasMore(), "no unrelated flags");
-        check(group.getString("coldHashData").equals("bWluaXBsYXllcjE0"), "new cold hash");
+        check(group.getString("coldHashData").equals(MINIPLAYER_COLD_HASH), "new cold hash");
+    }
+    static void checkGuide() throws Exception {
+        ProtoWriter item = new ProtoWriter();
+        item.writeString(2, "guide content");
+        ProtoWriter original = new ProtoWriter();
+        original.writeBytes(4, item.toByteArray());
+        byte[] guide = original.toByteArray();
+        check(Arrays.equals(guideWithMiniPlayerConfig(guide, 12), guide), "older guide unchanged");
+        check(Arrays.equals(guideWithMiniPlayerConfig(guide, 15), guide), "newer guide unchanged");
+        byte[] encoded = guideWithMiniPlayerConfig(guide, 14);
+        ProtoReader root = new ProtoReader(encoded, 0, encoded.length);
+        check(root.readTag() == (1 << 3 | 2), "guide response context");
+        ProtoReader context = root.readMessage();
+        check(context.readTag() == (16 << 3 | 2), "global config group");
+        ProtoReader group = context.readMessage();
+        check(group.readTag() == (5 << 3 | 2), "cold hash field");
+        check(group.readString().equals(MINIPLAYER_COLD_HASH), "cold hash");
+        check(group.readTag() == (6 << 3 | 2), "serialized cold config field");
+        check(Arrays.equals(group.readBytes(), miniPlayerColdConfig(14)), "cold config payload");
+        check(!group.hasMore() && !context.hasMore(), "no unrelated context fields");
+        check(root.readTag() == (4 << 3 | 2), "original guide item");
+        check(root.readMessage().readTag() == (2 << 3 | 2), "guide item preserved");
+        check(!root.hasMore(), "no extra guide fields");
     }
     public static void main(String[] args) throws Exception {
         checkConfig("14.38.53", null, null, true);
@@ -105,11 +130,14 @@ class MiniplayerConfigCheck {
         checkConfig("6.0", null, "com.google.android.youtube/14.38.53", false);
         checkConfig(null, "15.0", "com.google.android.youtube/14.38.53", false);
         checkConfig(null, null, null, false);
+        checkGuide();
     }
 }
 """
 
 assert 'if ("config".equals(mode)) return config(session, body);' in source
+assert 'return protobuf(guideWithMiniPlayerConfig(guide, version));' in source
+assert 'private static final String MINIPLAYER_COLD_HASH = "bWluaXBsYXllcjE0djI";' in source
 with tempfile.TemporaryDirectory() as directory:
     directory = Path(directory)
     test = directory / "MiniplayerConfigCheck.java"

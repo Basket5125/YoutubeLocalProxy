@@ -105,7 +105,7 @@ public class YoutubeiEndpoint implements Endpoint {
             if (auth != null && version < SIGN_IN_VERSION && YouTubeAuth.signedIn()) {
                 guide = signedInDrawer(config);
             }
-            return protobuf(guide);
+            return protobuf(guideWithMiniPlayerConfig(guide, version));
         }
         if ("unknown".equals(mode)) {
             // A /youtubei/v1 endpoint this proxy does not serve (liking, subscribing, uploading).
@@ -1938,6 +1938,8 @@ public class YoutubeiEndpoint implements Endpoint {
         return "";
     }
 
+    private static final String MINIPLAYER_COLD_HASH = "bWluaXBsYXllcjE0djI";
+
     private static byte[] miniPlayerColdConfig(int version) {
         if (version != 14) return new byte[0];
         // The 14.38 client's watch config selects the native floaty bar over the floating box.
@@ -1946,6 +1948,21 @@ public class YoutubeiEndpoint implements Endpoint {
         ProtoWriter coldConfig = new ProtoWriter();
         coldConfig.writeBytes(131749530, watchSettings.toByteArray());
         return coldConfig.toByteArray();
+    }
+
+    private static byte[] guideWithMiniPlayerConfig(byte[] guide, int version) {
+        if (version != 14) return guide;
+        // The 14.38 guide response carries ResponseContext (1), GlobalConfigGroup (16),
+        // and the raw cold-config protobuf (6).
+        ProtoWriter group = new ProtoWriter();
+        group.writeString(5, MINIPLAYER_COLD_HASH);
+        group.writeBytes(6, miniPlayerColdConfig(version));
+        ProtoWriter responseContext = new ProtoWriter();
+        responseContext.writeBytes(16, group.toByteArray());
+        ProtoWriter response = new ProtoWriter();
+        response.writeBytes(1, responseContext.toByteArray());
+        response.writeRawBytes(guide);
+        return response.toByteArray();
     }
 
     /** JSON configuration and visitor id, as expected by the app. */
@@ -1974,7 +1991,7 @@ public class YoutubeiEndpoint implements Endpoint {
                         .put("coldConfigData", android.util.Base64.encodeToString(coldConfig,
                                 android.util.Base64.URL_SAFE | android.util.Base64.NO_WRAP))
                         .put("hotConfigData", "")
-                        .put("coldHashData", version == 14 ? "bWluaXBsYXllcjE0" : "b25iYm1pbmRlY2hhbm5lbA==")
+                        .put("coldHashData", version == 14 ? MINIPLAYER_COLD_HASH : "b25iYm1pbmRlY2hhbm5lbA==")
                         .put("hotHashData", "b25iYm1pbmRlY2hhbm5lbA=="))
                 .put("visitorData", visitor));
         return NanoHTTPD.newFixedLengthResponse(NanoHTTPD.Response.Status.OK, "application/json",
