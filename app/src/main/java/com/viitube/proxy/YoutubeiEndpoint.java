@@ -377,6 +377,7 @@ public class YoutubeiEndpoint implements Endpoint {
     private static final int ACTIVE_ACCOUNT_HEADER = 77195710;
     private static final int MENU_SECTION = 122175950;
     private static final int COMPACT_LINK = 79129962;
+    private static final int MENU_TITLE = 123890900;
     // NavigationEndpoint (acdz) fields the menu uses; each has a handler in the app (cdv's map).
     private static final int UPLOAD_ENDPOINT = 63555155;      // afur: the system's video picker
     private static final int CAMERA_ENDPOINT = 98957793;      // 14.38.53: native camera/gallery
@@ -392,6 +393,13 @@ public class YoutubeiEndpoint implements Endpoint {
     private static final int ICON_SWITCH_ACCOUNT = 182;
     private static final int ICON_SETTINGS = 44;
     private static final int ICON_EXIT = 381;
+    private static final int ICON_CREATOR_STUDIO = 34;
+    private static final int ICON_ANALYTICS = 36;
+    private static final int ICON_YOUTUBE = 94;
+    private static final int ICON_PAID = 31;
+    private static final int ICON_INCOGNITO = 504;
+    private static final int ICON_PRIVACY = 81;
+    private static final int ICON_HELP = 80;
 
     private static byte[] topbar(Config config, int clientVersion) {
         ProtoWriter camera = new ProtoWriter();                      // abxa buttonRenderer
@@ -402,7 +410,8 @@ public class YoutubeiEndpoint implements Endpoint {
 
         String email = signedInEmail(config);
         String name = YouTubeAuth.accountName();
-        if (name.isEmpty()) name = email;
+        boolean account2019 = YoutubeiResponses.isClient143853();
+        if (name.isEmpty()) name = account2019 ? YoutubeiResponses.tr("Account") : email;
         String picture = YouTubeAuth.accountPhoto();
         ProtoWriter photo = new ProtoWriter();                       // afov
         photo.writeBytes(1, thumbnail(picture.isEmpty() ? DEFAULT_AVATAR
@@ -411,26 +420,56 @@ public class YoutubeiEndpoint implements Endpoint {
         ProtoWriter header = new ProtoWriter();                      // ablu
         header.writeBytes(1, formattedString(name));
         header.writeBytes(2, photo.toByteArray());
-        header.writeBytes(7, formattedString(email));
+        if (!account2019) header.writeBytes(7, formattedString(email));
 
         ProtoWriter section = new ProtoWriter();                     // aeep
         String channel = ownChannel(config);
+        byte[] channelEndpoint = null;
         if (!channel.isEmpty()) {
             ProtoWriter browse = new ProtoWriter();                  // abwg
             browse.writeString(2, channel);
+            channelEndpoint = bytesField(BROWSE_ENDPOINT, browse.toByteArray());
+        }
+        if (channelEndpoint != null || account2019) {
             section.writeBytes(1, bytesField(COMPACT_LINK, menuLink(ICON_ACCOUNT_BOX,
-                    YoutubeiResponses.tr("My channel"), bytesField(BROWSE_ENDPOINT, browse.toByteArray()))));
+                    YoutubeiResponses.tr(account2019 ? "Your channel" : "My channel"), channelEndpoint)));
+        }
+        if (account2019) {
+            section.writeBytes(1, bytesField(COMPACT_LINK, menuLink(ICON_CREATOR_STUDIO,
+                    YoutubeiResponses.tr("YouTube Studio"), null)));
+            section.writeBytes(1, bytesField(COMPACT_LINK, menuLink(ICON_ANALYTICS,
+                    YoutubeiResponses.tr("Time watched"), null)));
+            section.writeBytes(1, bytesField(COMPACT_LINK, menuLink(ICON_YOUTUBE,
+                    YoutubeiResponses.tr("Get YouTube Premium"), null)));
+            section.writeBytes(1, bytesField(COMPACT_LINK, menuLink(ICON_PAID,
+                    YoutubeiResponses.tr("Paid memberships"), null)));
         }
         section.writeBytes(1, bytesField(COMPACT_LINK, menuLink(ICON_SWITCH_ACCOUNT,
                 YoutubeiResponses.tr("Switch account"), bytesField(SIGN_IN_ENDPOINT, new byte[0]))));
-        section.writeBytes(1, bytesField(COMPACT_LINK, menuLink(ICON_SETTINGS,
-                YoutubeiResponses.tr("Settings"), bytesField(SETTINGS_ENDPOINT, new byte[0]))));
-        section.writeBytes(1, bytesField(COMPACT_LINK, menuLink(ICON_EXIT,
-                YoutubeiResponses.tr("Sign out"), bytesField(SIGN_OUT_ENDPOINT, new byte[0]))));
 
         ProtoWriter menu = new ProtoWriter();                        // aeen
         menu.writeBytes(1, bytesField(ACTIVE_ACCOUNT_HEADER, header.toByteArray()));
+        if (account2019) {
+            section.writeBytes(1, bytesField(COMPACT_LINK, menuLink(ICON_INCOGNITO,
+                    YoutubeiResponses.tr("Turn on Incognito"), null)));
+            menu.writeBytes(2, bytesField(MENU_SECTION, section.toByteArray()));
+            section = new ProtoWriter();
+        }
+        section.writeBytes(1, bytesField(COMPACT_LINK, menuLink(ICON_SETTINGS,
+                YoutubeiResponses.tr("Settings"), bytesField(SETTINGS_ENDPOINT, new byte[0]))));
+        if (account2019) {
+            section.writeBytes(1, bytesField(COMPACT_LINK, menuLink(ICON_PRIVACY,
+                    YoutubeiResponses.tr("Terms & privacy policy"), null)));
+            section.writeBytes(1, bytesField(COMPACT_LINK, menuLink(ICON_HELP,
+                    YoutubeiResponses.tr("Help & feedback"), null)));
+        } else {
+            section.writeBytes(1, bytesField(COMPACT_LINK, menuLink(ICON_EXIT,
+                    YoutubeiResponses.tr("Sign out"), bytesField(SIGN_OUT_ENDPOINT, new byte[0]))));
+        }
         menu.writeBytes(2, bytesField(MENU_SECTION, section.toByteArray()));
+        if (account2019) {
+            menu.writeBytes(6, bytesField(MENU_TITLE, bytesField(2, formattedString(YoutubeiResponses.tr("Account")))));
+        }
 
         ProtoWriter avatar = new ProtoWriter();                      // afqs
         avatar.writeBytes(2, photo.toByteArray());
@@ -455,7 +494,7 @@ public class YoutubeiEndpoint implements Endpoint {
         ProtoWriter link = new ProtoWriter();
         link.writeBytes(1, icon(iconType));
         link.writeBytes(3, formattedString(title));
-        link.writeBytes(4, endpoint);
+        if (endpoint != null) link.writeBytes(4, endpoint);
         return link.toByteArray();
     }
 

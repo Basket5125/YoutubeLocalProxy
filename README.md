@@ -288,6 +288,8 @@ These apps ignore two of the messages the 2015-2016 apps used, so they are answe
 - **Camera button.** The signed-in version 14 top bar opens the client's native camera/gallery
   screen, including its permission prompt when access has not been granted. Video uploading itself
   is not supported by the proxy.
+- **Account menu.** Version 14.38.53 receives the 2019 account layout. Your channel, Switch account
+  and Settings retain their existing actions; the other added entries are decorative.
 - **The watch page.** Version 12 parses `videoMetadataRenderer` but has no view for it, which is
   why its watch page showed nothing but the related videos. It displays
   `slimVideoMetadataRenderer` (`119167901`) instead: title, the collapsed subtitle ("1.2M

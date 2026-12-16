@@ -146,6 +146,14 @@ final class YoutubeiResponses {
         if ("Liked videos".equals(english)) return "Filmy, które mi się podobają";
         if ("Search".equals(english)) return "Szukaj";
         if ("My channel".equals(english)) return "Mój kanał";
+        if ("Your channel".equals(english)) return "Twój kanał";
+        if ("Account".equals(english)) return "Konto";
+        if ("Time watched".equals(english)) return "Czas oglądania";
+        if ("Get YouTube Premium".equals(english)) return "Kup YouTube Premium";
+        if ("Paid memberships".equals(english)) return "Płatne subskrypcje";
+        if ("Turn on Incognito".equals(english)) return "Włącz tryb incognito";
+        if ("Terms & privacy policy".equals(english)) return "Warunki i polityka prywatności";
+        if ("Help & feedback".equals(english)) return "Pomoc i opinie";
         if ("Switch account".equals(english)) return "Przełącz konto";
         if ("Settings".equals(english)) return "Ustawienia";
         if ("Sign out".equals(english)) return "Wyloguj się";

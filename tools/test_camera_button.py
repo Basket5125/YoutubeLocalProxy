@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Check the signed-in top bar's camera navigation without Gradle."""
+"""Check the signed-in top bar and account menu without Gradle."""
 
 from pathlib import Path
 import subprocess
@@ -26,12 +26,15 @@ class CameraButtonCheck {
         static String accountPhoto() { return ""; }
     }
     static class YoutubeiResponses {
+        static boolean modern;
         static String tr(String s) { return s; }
         static String largeAvatar(String s) { return s; }
+        static boolean isClient143853() { return modern; }
     }
     static final String DEFAULT_AVATAR = "default";
     static String signedInEmail(Config config) { return "example@example.test"; }
-    static String ownChannel(Config config) { return ""; }
+    static String channel = "UCchannel";
+    static String ownChannel(Config config) { return channel; }
 """ + constants + "\n".join(extract(s) for s in (
     "    private static byte[] stringMessage(",
     "    private static byte[] formattedString(",
@@ -70,11 +73,75 @@ class CameraButtonCheck {
         field(field(search, 9), SEARCH_ENDPOINT);
         field(field(bar, 4), TOPBAR_AVATAR);
     }
+    static void text(ProtoReader r, String expected) throws Exception {
+        ProtoReader run = field(r, 1);
+        check(run.readTag() == 10 && run.readString().equals(expected), expected);
+    }
+    static void item(ProtoReader section, String title, int iconType, int endpoint)
+            throws Exception {
+        ProtoReader link = field(field(section, 1), COMPACT_LINK);
+        ProtoReader icon = field(link, 1);
+        check(icon.readTag() == 8 && icon.readInt32() == iconType, title + " icon");
+        text(field(link, 3), title);
+        if (endpoint != 0) field(field(link, 4), endpoint);
+        check(!link.hasMore(), title + " endpoint");
+    }
+    static void accountMenu(boolean channelAvailable) throws Exception {
+        YoutubeiResponses.modern = true;
+        channel = channelAvailable ? "UCchannel" : "";
+        byte[] bytes = topbar(new Config(), 14);
+        ProtoReader bar = new ProtoReader(bytes, 0, bytes.length);
+        field(bar, 4);
+        field(bar, 4);
+        ProtoReader avatar = field(field(bar, 4), TOPBAR_AVATAR);
+        ProtoReader menu = field(field(avatar, 3), MULTI_PAGE_MENU);
+        ProtoReader header = field(field(menu, 1), ACTIVE_ACCOUNT_HEADER);
+        text(field(header, 1), "Name");
+        field(header, 2);
+        check(!header.hasMore(), "email omitted");
+        ProtoReader first = field(field(menu, 2), MENU_SECTION);
+        item(first, "Your channel", 258, channelAvailable ? BROWSE_ENDPOINT : 0);
+        item(first, "YouTube Studio", 34, 0);
+        item(first, "Time watched", 36, 0);
+        item(first, "Get YouTube Premium", 94, 0);
+        item(first, "Paid memberships", 31, 0);
+        item(first, "Switch account", 182, SIGN_IN_ENDPOINT);
+        item(first, "Turn on Incognito", 504, 0);
+        check(!first.hasMore(), "first section ends before divider");
+        ProtoReader second = field(field(menu, 2), MENU_SECTION);
+        item(second, "Settings", 44, SETTINGS_ENDPOINT);
+        item(second, "Terms & privacy policy", 81, 0);
+        item(second, "Help & feedback", 80, 0);
+        check(!second.hasMore(), "no sign out");
+        text(field(field(field(menu, 6), MENU_TITLE), 2), "Account");
+        check(!menu.hasMore(), "only two sections and title");
+    }
+    static void olderMenu() throws Exception {
+        YoutubeiResponses.modern = false;
+        channel = "UCchannel";
+        byte[] bytes = topbar(new Config(), 12);
+        ProtoReader bar = new ProtoReader(bytes, 0, bytes.length);
+        field(bar, 4);
+        field(bar, 4);
+        ProtoReader menu = field(field(field(field(bar, 4), TOPBAR_AVATAR), 3), MULTI_PAGE_MENU);
+        ProtoReader header = field(field(menu, 1), ACTIVE_ACCOUNT_HEADER);
+        text(field(header, 1), "Name");
+        text(field(header, 7), "example@example.test");
+        ProtoReader section = field(field(menu, 2), MENU_SECTION);
+        item(section, "My channel", 258, BROWSE_ENDPOINT);
+        item(section, "Switch account", 182, SIGN_IN_ENDPOINT);
+        item(section, "Settings", 44, SETTINGS_ENDPOINT);
+        item(section, "Sign out", 381, SIGN_OUT_ENDPOINT);
+        check(!section.hasMore() && !menu.hasMore(), "older menu unchanged");
+    }
     public static void main(String[] args) throws Exception {
         topbarFor(12, 63555155);
         topbarFor(13, 63555155);
         topbarFor(14, 98957793);
         topbarFor(15, 63555155);
+        accountMenu(true);
+        accountMenu(false);
+        olderMenu();
     }
 }
 """
@@ -88,4 +155,4 @@ with tempfile.TemporaryDirectory() as directory:
     subprocess.run(["javac", "-d", str(directory), *(str(p) for p in proto_dir.glob("*.java")), str(test)],
                    check=True)
     subprocess.run(["java", "-cp", str(directory), "CameraButtonCheck"], check=True)
-print("Camera button checks passed")
+print("Camera button and account menu checks passed")
