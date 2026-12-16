@@ -1670,10 +1670,6 @@ public class YoutubeiEndpoint implements Endpoint {
             info.viewCount = details.optLong("viewCount", 0);
             info.isLiveContent = details.optBoolean("isLiveContent", false);
         }
-        JSONObject storyboards = player.optJSONObject("storyboards");
-        JSONObject storyboard = storyboards == null ? null
-                : storyboards.optJSONObject("playerStoryboardSpecRenderer");
-        if (storyboard != null) info.storyboardSpec = storyboard.optString("spec", "");
         // The subtitle tracks of the video, pointed back at this proxy: the apps fetch the link
         // of a track as it is, and this proxy turns YouTube's answer into what they can read.
         String base = "http://" + host(session);
@@ -1784,7 +1780,24 @@ public class YoutubeiEndpoint implements Endpoint {
             info.formats.clear();
             android.util.Log.w(TAG, "No 360p stream for " + videoId + ": " + info.error);
         }
+        populateStoryboard(info, player, videoId, config, version, playable);
         return protobuf(YoutubeiResponses.player(info, version));
+    }
+
+    private static void populateStoryboard(YoutubeiResponses.PlayerInfo info, JSONObject player,
+                                           String videoId, Config config, int version, boolean playable) {
+        if (version != 14 || !playable || info.isLiveContent || info.lengthSeconds <= 0
+                || info.lengthSeconds > Integer.MAX_VALUE / 1000) return;
+        info.storyboardSpec = PlayerLookup.storyboardSpec(player);
+        if (!YoutubeiResponses.validStoryboardSpec(info.storyboardSpec)) {
+            try {
+                info.storyboardSpec = PlayerLookup.fetchStoryboardSpec(videoId, config);
+            } catch (Exception e) {
+                android.util.Log.w(TAG, "No seek previews for " + videoId + ": " + e);
+            }
+        }
+        if (!YoutubeiResponses.validStoryboardSpec(info.storyboardSpec))
+            android.util.Log.i(TAG, "No compatible seek previews for " + videoId);
     }
 
     /**

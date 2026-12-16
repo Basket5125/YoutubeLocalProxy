@@ -48,7 +48,7 @@ final class YoutubeiResponses {
     private static final int ICON_PIVOT_HOME = 406;
     private static final int ICON_PIVOT_TRENDING = 407;
     private static final int ICON_PIVOT_LIBRARY = 410;
-    private static final int ICON_PIVOT_INBOX = 409;
+    private static final int ICON_PIVOT_INBOX = 534;
 
     private YoutubeiResponses() { }
 
@@ -2951,7 +2951,7 @@ final class YoutubeiResponses {
                 "video/mp4; codecs=\"avc1." + level + ", mp4a.40.2\"");
     }
 
-    private static boolean validStoryboardSpec(String spec) {
+    static boolean validStoryboardSpec(String spec) {
         if (spec == null || spec.length() > 16384) return false;
         String[] parts = spec.split("\\|", -1);
         if (parts.length < 2 || !parts[0].startsWith("https://")) return false;

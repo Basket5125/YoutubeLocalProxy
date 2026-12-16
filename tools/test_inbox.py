@@ -20,7 +20,7 @@ java = """
 import com.viitube.proxy.proto.*;
 class InboxCheck {
     static final int ICON_PIVOT_HOME = 406, ICON_PIVOT_TRENDING = 407,
-        ICON_PIVOT_SUBSCRIPTIONS = 408, ICON_PIVOT_INBOX = 409, ICON_PIVOT_LIBRARY = 410;
+        ICON_PIVOT_SUBSCRIPTIONS = 408, ICON_PIVOT_INBOX = 534, ICON_PIVOT_LIBRARY = 410;
     static String tr(String s) { return s; }
 """ + "\n".join(extract(s) for s in (
     "    private static VideoListProto.TextRuns browseRuns(String text) {",
@@ -52,7 +52,7 @@ class InboxCheck {
         check(entry.getPivotIdentifier().equals("FEproxy_inbox"), "inbox identifier");
         check(entry.getNavigation(0).getData(0).getBrowseId().equals("FEproxy_inbox"), "inbox route");
         check(entry.getTitle(0).getRun(0).getText().equals("Inbox"), "inbox title");
-        check(entry.getIcon(0).getIconType() == 409, "inbox icon");
+        check(entry.getIcon(0).getIconType() == 534, "envelope icon");
         VideoListProto.Root page = VideoListProto.Root.parseFrom(inbox());
         VideoListProto.Root.ResponseBody.SingleColumnBrowseResultsRenderer tabs =
                 page.getContents(0).getBrowseData(0);
@@ -75,6 +75,7 @@ class InboxCheck {
 
 assert 'id.equals("FEproxy_inbox") && version >= 14' in endpoint
 assert 'id.startsWith("FEnotifications_inbox")' in endpoint
+assert "private static final int ICON_PIVOT_INBOX = 534;" in source
 with tempfile.TemporaryDirectory() as directory:
     directory = Path(directory)
     test = directory / "InboxCheck.java"

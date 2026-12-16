@@ -24,7 +24,7 @@ class PlayerSpeedCheck {
     "    static final class PlayerInfo {",
     "    static final class CaptionTrack {",
     "    static final class StreamFormat {",
-    "    private static boolean validStoryboardSpec(String spec) {",
+    "    static boolean validStoryboardSpec(String spec) {",
     "    static byte[] player(PlayerInfo info, int clientMajorVersion) {",
 )) + """
     static void check(boolean value, String message) {

@@ -202,6 +202,24 @@ public class PlayerLookup {
         });
     }
 
+    static String storyboardSpec(JSONObject player) {
+        JSONObject storyboards = player.optJSONObject("storyboards");
+        JSONObject renderer = storyboards == null ? null
+                : storyboards.optJSONObject("playerStoryboardSpecRenderer");
+        return renderer == null ? "" : renderer.optString("spec", "");
+    }
+
+    static String fetchStoryboardSpec(String videoId, Config config) throws Exception {
+        JSONObject payload = InnertubeEndpoint.context(config)
+                .put("videoId", videoId)
+                .put("contentCheckOk", true)
+                .put("racyCheckOk", true);
+        payload.getJSONObject("context").getJSONObject("client")
+                .put("clientScreen", "WATCH")
+                .put("originalUrl", "https://www.youtube.com/watch?v=" + videoId);
+        return storyboardSpec(InnertubeEndpoint.requestFast("player", payload, config));
+    }
+
     private static final long METADATA_MAX_AGE_MS = 24L * 60 * 60 * 1000;
     private static final Map<String, JSONObject> METADATA_CACHE =
             new LinkedHashMap<String, JSONObject>(64, 0.75f, true) {
