@@ -1,6 +1,7 @@
 package com.viitube.proxy;
 
 import android.content.Context;
+import com.viitube.proxy.proto.AndroidFullNextProto;
 import com.viitube.proxy.proto.AndroidNextRequestProto;
 import com.viitube.proxy.proto.AndroidSearchRequestProto;
 import com.viitube.proxy.proto.BareAndroidRequestProto;
@@ -394,11 +395,11 @@ public class YoutubeiEndpoint implements Endpoint {
     private static final int ICON_SETTINGS = 44;
     private static final int ICON_EXIT = 381;
     private static final int ICON_CREATOR_STUDIO = 34;
-    private static final int ICON_ANALYTICS = 36;
-    private static final int ICON_YOUTUBE = 94;
-    private static final int ICON_PAID = 31;
+    private static final int ICON_ANALYTICS = 149;
+    private static final int ICON_YOUTUBE = 117;
+    private static final int ICON_PAID = 321;
     private static final int ICON_INCOGNITO = 504;
-    private static final int ICON_PRIVACY = 81;
+    private static final int ICON_PRIVACY = 573;
     private static final int ICON_HELP = 80;
 
     private static byte[] topbar(Config config, int clientVersion) {
@@ -436,7 +437,8 @@ public class YoutubeiEndpoint implements Endpoint {
         }
         if (account2019) {
             section.writeBytes(1, bytesField(COMPACT_LINK, menuLink(ICON_CREATOR_STUDIO,
-                    YoutubeiResponses.tr("YouTube Studio"), null)));
+                    YoutubeiResponses.tr("YouTube Studio"),
+                    new AndroidFullNextProto.NavigationData().setUrl("https://studio.youtube.com/").toByteArray())));
             section.writeBytes(1, bytesField(COMPACT_LINK, menuLink(ICON_ANALYTICS,
                     YoutubeiResponses.tr("Time watched"), null)));
             section.writeBytes(1, bytesField(COMPACT_LINK, menuLink(ICON_YOUTUBE,

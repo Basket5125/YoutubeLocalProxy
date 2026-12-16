@@ -101,16 +101,22 @@ class CameraButtonCheck {
         check(!header.hasMore(), "email omitted");
         ProtoReader first = field(field(menu, 2), MENU_SECTION);
         item(first, "Your channel", 258, channelAvailable ? BROWSE_ENDPOINT : 0);
-        item(first, "YouTube Studio", 34, 0);
-        item(first, "Time watched", 36, 0);
-        item(first, "Get YouTube Premium", 94, 0);
-        item(first, "Paid memberships", 31, 0);
+        ProtoReader studio = field(field(first, 1), COMPACT_LINK);
+        ProtoReader studioIcon = field(studio, 1);
+        check(studioIcon.readTag() == 8 && studioIcon.readInt32() == 34, "Studio icon");
+        text(field(studio, 3), "YouTube Studio");
+        ProtoReader studioUrl = field(field(studio, 4), 49679253);
+        check(studioUrl.readTag() == 10 && studioUrl.readString().equals("https://studio.youtube.com/"),
+                "Studio URL");
+        item(first, "Time watched", 149, 0);
+        item(first, "Get YouTube Premium", 117, 0);
+        item(first, "Paid memberships", 321, 0);
         item(first, "Switch account", 182, SIGN_IN_ENDPOINT);
         item(first, "Turn on Incognito", 504, 0);
         check(!first.hasMore(), "first section ends before divider");
         ProtoReader second = field(field(menu, 2), MENU_SECTION);
         item(second, "Settings", 44, SETTINGS_ENDPOINT);
-        item(second, "Terms & privacy policy", 81, 0);
+        item(second, "Terms & privacy policy", 573, 0);
         item(second, "Help & feedback", 80, 0);
         check(!second.hasMore(), "no sign out");
         text(field(field(field(menu, 6), MENU_TITLE), 2), "Account");
