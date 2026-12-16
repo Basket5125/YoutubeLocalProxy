@@ -9,6 +9,7 @@ root = Path(__file__).resolve().parents[1]
 proto_dir = root / "app/src/main/java/com/viitube/proxy/proto"
 source = (root / "app/src/main/java/com/viitube/proxy/YoutubeiResponses.java").read_text()
 endpoint = (root / "app/src/main/java/com/viitube/proxy/YoutubeiEndpoint.java").read_text()
+icons = (root / "app/src/main/java/com/viitube/proxy/IconEndpoint.java").read_text()
 
 
 def extract(signature):
@@ -88,7 +89,7 @@ class SignedOutSubscriptionsCheck {
         text(field(bytes, 2), "Sign in to see updates from your favourite YouTube channels");
         ProtoReader icon = field(field(bytes, 7), 1);
         check(icon.readTag() == 10 && icon.readString().equals(
-            "http://127.0.0.1:8080/proxy/icon/subscriptions.png"), "subscription artwork");
+            "http://127.0.0.1:8080/proxy/icon/subscriptions-2019.png"), "subscription artwork");
         ProtoReader button = field(field(field(bytes, 8), 65153809), 17);
         ProtoReader colors = field(button, 118483990);
         check(colors.readTag() == 8 && colors.readInt32() == 0xff065fd4, "blue background");
@@ -125,6 +126,7 @@ class SignedOutSubscriptionsCheck {
 """
 
 assert "YoutubeiResponses.subscriptions(YouTubeAuth.signedIn())" in endpoint
+assert 'name.equals("subscriptions-2019.png")' in icons
 with tempfile.TemporaryDirectory() as directory:
     directory = Path(directory)
     test = directory / "SignedOutSubscriptionsCheck.java"

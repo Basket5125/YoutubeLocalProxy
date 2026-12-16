@@ -34,7 +34,7 @@ public class IconEndpoint implements Endpoint {
         if (name.equals("add.png")) {
             if (add == null) add = drawPlus();
             png = add;
-        } else if (name.equals("subscriptions.png")) {
+        } else if (name.equals("subscriptions.png") || name.equals("subscriptions-2019.png")) {
             if (subscriptions == null) subscriptions = drawSubscriptions();
             png = subscriptions;
         } else if (name.startsWith("category_") && name.endsWith(".png")) {

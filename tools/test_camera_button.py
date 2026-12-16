@@ -17,6 +17,8 @@ def extract(signature):
 
 constants = source[source.index("    private static final int MOBILE_TOPBAR_RENDERER"):
                    source.index("    private static byte[] topbar(")]
+account_constants = source[source.index("    private static final int ACCOUNT_SECTION_LIST_RENDERER"):
+                           source.index("    private static final String DEFAULT_AVATAR")]
 java = """
 import com.viitube.proxy.proto.*;
 class CameraButtonCheck {
@@ -24,6 +26,14 @@ class CameraButtonCheck {
     static class YouTubeAuth {
         static String accountName() { return "Name"; }
         static String accountPhoto() { return ""; }
+        static String datasyncId() { return "identity"; }
+        static String email = "example@example.test";
+        static String storedEmail() { return email; }
+    }
+    static class ChannelEndpoint {
+        static class ChannelInfo { String subscribers = count; }
+        static String count = "2,370 subscribers";
+        static ChannelInfo fetchProfileInfo(String id, Config config) { return new ChannelInfo(); }
     }
     static class YoutubeiResponses {
         static boolean modern;
@@ -35,11 +45,13 @@ class CameraButtonCheck {
     static String signedInEmail(Config config) { return "example@example.test"; }
     static String channel = "UCchannel";
     static String ownChannel(Config config) { return channel; }
-""" + constants + "\n".join(extract(s) for s in (
+    static final String TAG = "test";
+""" + account_constants + constants + "\n".join(extract(s) for s in (
     "    private static byte[] stringMessage(",
     "    private static byte[] formattedString(",
     "    private static byte[] thumbnail(",
     "    private static byte[] bytesField(",
+    "    private static byte[] accountSection(",
     "    private static byte[] topbar(",
     "    private static byte[] menuLink(",
     "    private static byte[] icon(",
@@ -140,6 +152,39 @@ class CameraButtonCheck {
         item(section, "Sign out", 381, SIGN_OUT_ENDPOINT);
         check(!section.hasMore() && !menu.hasMore(), "older menu unchanged");
     }
+    static void accountDetails() throws Exception {
+        YoutubeiResponses.modern = true;
+        channel = "UCchannel";
+        byte[] raw = accountSection(new Config());
+        ProtoReader section = new ProtoReader(raw, 0, raw.length);
+        ProtoReader item = field(field(section, 1), ACCOUNT_ITEM_RENDERER);
+        ProtoReader account = field(field(item, 1), ACCOUNT_ITEM);
+        text(field(account, 4), "Name");
+        field(account, 12);
+        text(field(account, 13), "2,370 subscribers");
+        text(field(field(field(item, 7), ACCOUNT_GROUP_HEADER), 1), "example@example.test");
+        YouTubeAuth.email = "";
+        ChannelEndpoint.count = "";
+        raw = accountSection(new Config());
+        section = new ProtoReader(raw, 0, raw.length);
+        item = field(field(section, 1), ACCOUNT_ITEM_RENDERER);
+        account = field(field(item, 1), ACCOUNT_ITEM);
+        field(account, 12);
+        check(!account.hasMore(), "unknown subscriber count omitted");
+        field(item, 5);
+        check(!item.hasMore(), "unknown email omitted");
+        YoutubeiResponses.modern = false;
+        YouTubeAuth.email = "example@example.test";
+        ChannelEndpoint.count = "2,370 subscribers";
+        raw = accountSection(new Config());
+        section = new ProtoReader(raw, 0, raw.length);
+        item = field(field(section, 1), ACCOUNT_ITEM_RENDERER);
+        account = field(field(item, 1), ACCOUNT_ITEM);
+        field(account, 12);
+        check(!account.hasMore(), "older client has no new account fields");
+        field(item, 5);
+        check(!item.hasMore(), "older client has no email heading");
+    }
     public static void main(String[] args) throws Exception {
         topbarFor(12, 63555155);
         topbarFor(13, 63555155);
@@ -148,17 +193,23 @@ class CameraButtonCheck {
         accountMenu(true);
         accountMenu(false);
         olderMenu();
+        accountDetails();
     }
 }
 """
 
 assert "topbar(config, version)" in source
 assert "auth != null && version >= SIGN_IN_VERSION && YouTubeAuth.signedIn()" in source
+assert "if (!YouTubeAuth.signedIn()) return protobuf(new byte[0]);" in source
 with tempfile.TemporaryDirectory() as directory:
     directory = Path(directory)
     test = directory / "CameraButtonCheck.java"
     test.write_text(java)
-    subprocess.run(["javac", "-d", str(directory), *(str(p) for p in proto_dir.glob("*.java")), str(test)],
+    log = directory / "Log.java"
+    log.write_text("""package android.util;
+public class Log { public static int w(String tag, String message) { return 0; } }
+""")
+    subprocess.run(["javac", "-d", str(directory), *(str(p) for p in proto_dir.glob("*.java")), str(test), str(log)],
                    check=True)
     subprocess.run(["java", "-cp", str(directory), "CameraButtonCheck"], check=True)
 print("Camera button and account menu checks passed")

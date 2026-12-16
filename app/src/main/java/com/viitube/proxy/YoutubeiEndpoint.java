@@ -153,6 +153,7 @@ public class YoutubeiEndpoint implements Endpoint {
     private static final int ACCOUNT_SECTION_LIST_RENDERER = 77108254;
     private static final int ACCOUNT_ITEM_RENDERER = 63434476;
     private static final int ACCOUNT_ITEM = 62381864;                 // Lable -> Labkz
+    private static final int ACCOUNT_GROUP_HEADER = 74902114;
     private static final int SELECT_ACTIVE_IDENTITY_ENDPOINT = 77196420; // acdz.cv -> afdl
     private static final int DATASYNC_ID_TOKEN = 77196997;            // Lablv.a -> Laehq (identity id)
     private static final int ACCOUNT_NAME_TOKEN = 77208462;           // Lablv.c -> Labps (account name)
@@ -170,6 +171,7 @@ public class YoutubeiEndpoint implements Endpoint {
     private NanoHTTPD.Response accountsList(NanoHTTPD.IHTTPSession session, byte[] body,
                                             Config config) {
         if (!YouTubeAuth.signedIn()) return protobuf(new byte[0]);
+        guideVersion(body, session);
         byte[] sectionUnion = bytesField(ACCOUNT_SECTION_LIST_RENDERER, accountSection(config));  // ablq
         return protobuf(bytesField(3, sectionUnion));                              // ablp contents
     }
@@ -206,11 +208,26 @@ public class YoutubeiEndpoint implements Endpoint {
         account.writeBool(8, true);                          // m: hasChannel
         account.writeBool(10, false);                        // n: isDisabled
         account.writeBytes(12, endpoint);                    // f: NavigationEndpoint
+        if (YoutubeiResponses.isClient143853()) {
+            String channel = ownChannel(config);
+            if (!channel.isEmpty()) {
+                try {
+                    String subscribers = ChannelEndpoint.fetchProfileInfo(channel, config).subscribers;
+                    if (!subscribers.isEmpty()) account.writeBytes(13, formattedString(subscribers));
+                } catch (Exception e) {
+                    android.util.Log.w(TAG, "account subscriber lookup failed: " + e);
+                }
+            }
+        }
         byte[] accountUnion = bytesField(ACCOUNT_ITEM, account.toByteArray());  // Lable
 
         ProtoWriter item = new ProtoWriter();                // ablc accountItemRenderer
         item.writeBytes(1, accountUnion);
         item.writeBytes(5, formattedString(name));
+        if (YoutubeiResponses.isClient143853() && !YouTubeAuth.storedEmail().isEmpty()) {
+            item.writeBytes(7, bytesField(ACCOUNT_GROUP_HEADER,
+                    bytesField(1, formattedString(YouTubeAuth.storedEmail()))));
+        }
 
         byte[] itemUnion = bytesField(ACCOUNT_ITEM_RENDERER, item.toByteArray());  // abli
         return bytesField(1, itemUnion);                                           // ablf

@@ -291,6 +291,8 @@ These apps ignore two of the messages the 2015-2016 apps used, so they are answe
 - **Account menu.** Version 14.38.53 receives the 2019 account layout. YouTube Studio opens its
   website or an app that handles its link. Your channel, Switch account and Settings retain their
   existing actions; the other added entries are decorative.
+- **Account switcher.** Version 14.38.53 shows the signed-in email and, when available, the
+  channel's subscriber count. Signed-out requests do not receive the proxy account's details.
 - **The watch page.** Version 12 parses `videoMetadataRenderer` but has no view for it, which is
   why its watch page showed nothing but the related videos. It displays
   `slimVideoMetadataRenderer` (`119167901`) instead: title, the collapsed subtitle ("1.2M

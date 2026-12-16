@@ -1143,7 +1143,7 @@ final class YoutubeiResponses {
         promo.writeBytes(1, formattedBytes(tr("Don't miss new videos")));
         promo.writeBytes(2, formattedBytes(tr("Sign in to see updates from your favourite YouTube channels")));
         // The app defines SUBS_ZERO_STATE but its icon resolver has no drawable for it.
-        promo.writeMessage(7, browseThumbnails("http://127.0.0.1:8080/proxy/icon/subscriptions.png", 200, 200));
+        promo.writeMessage(7, browseThumbnails("http://127.0.0.1:8080/proxy/icon/subscriptions-2019.png", 200, 200));
         promo.writeBytes(8, rawField(65153809, button.toByteArray()));
         return promo.toByteArray();
     }
