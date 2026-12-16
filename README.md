@@ -276,7 +276,7 @@ These apps ignore two of the messages the 2015-2016 apps used, so they are answe
 - **Library playlists.** Versions 13+ receive two-line rows with square, cropped thumbnails and
   the video count below the title; older clients retain their original compact links. Signed-in
   users also get History, My videos (their channel), and Watch later shortcuts above playlists;
-  Downloads and Purchases are decorative.
+  Downloads and Purchases are decorative; the "20 recommendations" subtitle is a placeholder.
 - **Camera button.** The signed-in version 14 top bar opens the client's native camera/gallery
   screen, including its permission prompt when access has not been granted. Video uploading itself
   is not supported by the proxy.

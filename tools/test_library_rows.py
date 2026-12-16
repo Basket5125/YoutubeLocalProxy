@@ -70,7 +70,7 @@ class LibraryRowsCheck {
     }
     static ProtoReader item(VideoListProto.Root root, int section, int index) {
         return reader(root.getContents(0).getBrowseData(0).getTab(0).getTabRender(0)
-                .getContentsEntry(0).getContentArray(0).getC(0).getSection(section)
+                .getContentsEntry(0).getContentArray(0).getC(section).getSection(0)
                 .getIcsContent(index).toByteArray());
     }
     static void text(ProtoReader row, int fieldNumber, String expected) throws Exception {
@@ -102,13 +102,18 @@ class LibraryRowsCheck {
         for (int version : new int[]{13, 14, 20}) {
             setClientVersion(version, version == 14 ? "14.38.53" : version + ".01.00");
             VideoListProto.Root root = VideoListProto.Root.parseFrom(library(playlists, true, "UCowner"));
+            VideoListProto.Root.ResponseBody.SingleColumnBrowseResultsRenderer.Tabs.TabRenderer
+                .ContentEntry.ContentData groups = root.getContents(0).getBrowseData(0).getTab(0)
+                    .getTabRender(0).getContentsEntry(0).getContentArray(0);
+            check(groups.getCCount() == 2 && groups.getC(0).getSectionCount() == 1
+                  && groups.getC(1).getSectionCount() == 1, "separate section-list entries");
             shortcut(root, 0, "History", 2, "FEhistory", null);
-            shortcut(root, 1, "Downloads", 147, null, null);
+            shortcut(root, 1, "Downloads", 147, null, "20 recommendations");
             shortcut(root, 2, "My videos", 658, "UCowner", null);
             shortcut(root, 3, "Purchases", 4, null, null);
             shortcut(root, 4, "Watch later", 3, "VLWL", "2 videos");
             check(root.getContents(0).getBrowseData(0).getTab(0).getTabRender(0)
-                  .getContentsEntry(0).getContentArray(0).getC(0).getSection(1)
+                  .getContentsEntry(0).getContentArray(0).getC(1).getSection(0)
                   .getIcsContentCount() == 4, "Watch later not duplicated in playlists");
             check(field(item(root, 1, 0), 79129962) != null, "create playlist preserved");
             ProtoReader row = field(item(root, 1, 2), 48602820);
@@ -133,7 +138,7 @@ class LibraryRowsCheck {
                   "empty playlist thumbnail fallback");
             navigation(empty, "VLPL2");
             byte[] raw = root.getContents(0).getBrowseData(0).getTab(0).getTabRender(0)
-                .getContentsEntry(0).getContentArray(0).getC(0).getSection(1)
+                .getContentsEntry(0).getContentArray(0).getC(1).getSection(0)
                 .getIcsContent(2).toByteArray();
             check(Arrays.equals(raw, VideoListProto.ItemSectionRenderer.IcsContents.parseFrom(raw).toByteArray()),
                   "compact list round trip");

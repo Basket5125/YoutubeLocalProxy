@@ -100,6 +100,7 @@ final class YoutubeiResponses {
         if ("What to Watch".equals(english)) return "Polecane";
         if ("History".equals(english)) return "Historia";
         if ("Downloads".equals(english)) return "Pobrane";
+        if ("20 recommendations".equals(english)) return "20 polecanych";
         if ("Purchases".equals(english)) return "Zakupy";
         if ("Popular on YouTube".equals(english)) return "Popularne w YouTube";
         if ("Recommended".equals(english)) return "Polecane";
@@ -1058,7 +1059,7 @@ final class YoutubeiResponses {
         if (shortcuts) {
             VideoListProto.ItemSectionRenderer links = new VideoListProto.ItemSectionRenderer();
             links.addIcsContent(libraryShortcut("History", 2, "FEhistory", null));
-            links.addIcsContent(libraryShortcut("Downloads", ICON_DOWNLOAD, null, null));
+            links.addIcsContent(libraryShortcut("Downloads", ICON_DOWNLOAD, null, tr("20 recommendations")));
             links.addIcsContent(libraryShortcut("My videos", 658,
                     ownChannel.isEmpty() ? null : ownChannel, null));
             links.addIcsContent(libraryShortcut("Purchases", 4, null, null));
@@ -1066,10 +1067,16 @@ final class YoutubeiResponses {
             links.addIcsContent(libraryShortcut("Watch later", ICON_WATCH_LATER, "VLWL", count));
             content.addSection(links);
         }
-        content.addSection(section);
+        if (!shortcuts) content.addSection(section);
+        VideoListProto.Root.ResponseBody.SingleColumnBrowseResultsRenderer.Tabs libraryTab =
+                tab("FElibrary", tr("Library"), true, 0, content);
+        if (shortcuts) {
+            libraryTab.getTabRender(0).getContentsEntry(0).getContentArray(0)
+                    .addC(tabContent().addSection(section));
+        }
         VideoListProto.Root.ResponseBody.SingleColumnBrowseResultsRenderer tabs =
                 new VideoListProto.Root.ResponseBody.SingleColumnBrowseResultsRenderer()
-                        .addTab(tab("FElibrary", tr("Library"), true, 0, content));
+                        .addTab(libraryTab);
         return finishBrowse(browseRoot(), tabs, textHeader(tr("Library")));
     }
 
