@@ -287,7 +287,8 @@ These apps ignore two of the messages the 2015-2016 apps used, so they are answe
   Playback progress and resume positions are not supported.
 - **Camera button.** The signed-in version 14 top bar opens the client's native camera/gallery
   screen, including its permission prompt when access has not been granted. Video uploading itself
-  is not supported by the proxy.
+  is not supported by the proxy. The optional second Create menu in proxy Settings uses the
+  14.38.53 client's native sheet; Video opens the gallery, while Live, Story and Post are placeholders.
 - **Account menu.** Version 14.38.53 receives the 2019 account layout. YouTube Studio opens its
   website or an app that handles its link. Your channel, Switch account and Settings retain their
   existing actions; the other added entries are decorative.

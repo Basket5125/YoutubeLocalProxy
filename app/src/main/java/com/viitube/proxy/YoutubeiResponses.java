@@ -154,6 +154,11 @@ final class YoutubeiResponses {
         if ("Turn on Incognito".equals(english)) return "Włącz tryb incognito";
         if ("Terms & privacy policy".equals(english)) return "Warunki i polityka prywatności";
         if ("Help & feedback".equals(english)) return "Pomoc i opinie";
+        if ("Create".equals(english)) return "Utwórz";
+        if ("Video".equals(english)) return "Film";
+        if ("Live".equals(english)) return "Na żywo";
+        if ("Story".equals(english)) return "Relacja";
+        if ("Post".equals(english)) return "Post";
         if ("Switch account".equals(english)) return "Przełącz konto";
         if ("Settings".equals(english)) return "Ustawienia";
         if ("Sign out".equals(english)) return "Wyloguj się";
