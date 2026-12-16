@@ -2295,6 +2295,8 @@ public final class AndroidFullNextProto {
         }
         private AndroidFullNextProto.ButtonEndpoint.ShareIntent mShare;
         public ButtonEndpoint setShare(AndroidFullNextProto.ButtonEndpoint.ShareIntent value) { mShare = value; return this; }
+        private String mNativeSharePanel;
+        public ButtonEndpoint setNativeSharePanel(String value) { mNativeSharePanel = value; return this; }
         /** addToPlaylistServiceEndpoint (69487224, abpa): {videoId = 1}; opens "Save to playlist". */
         private String mAddToPlaylistVideoId;
         public ButtonEndpoint setAddToPlaylist(String videoId) { mAddToPlaylistVideoId = videoId; return this; }
@@ -2304,6 +2306,11 @@ public final class AndroidFullNextProto {
         @Override
         public void writeTo(ProtoWriter writer) {
             if (mShare != null) writer.writeMessage(106983893, mShare);
+            if (mNativeSharePanel != null) {
+                ProtoWriter panel = new ProtoWriter();
+                panel.writeString(2, mNativeSharePanel);
+                writer.writeBytes(85383280, panel.toByteArray());
+            }
             if (mAddToPlaylistVideoId != null) {
                 ProtoWriter addTo = new ProtoWriter();
                 addTo.writeString(1, mAddToPlaylistVideoId);
@@ -2320,6 +2327,17 @@ public final class AndroidFullNextProto {
                         if ((tag & 7) != 2) { reader.skip(tag); break; }
                         if (mShare == null) mShare = new AndroidFullNextProto.ButtonEndpoint.ShareIntent();
                         mShare.mergeFrom(reader.readMessage());
+                        break;
+                    case 85383280:
+                        if ((tag & 7) != 2) { reader.skip(tag); break; }
+                        ProtoReader panel = reader.readMessage();
+                        while (panel.hasMore()) {
+                            int field = panel.readTag();
+                            if ((field >>> 3) == 2 && (field & 7) == 2)
+                                mNativeSharePanel = panel.readString();
+                            else
+                                panel.skip(field);
+                        }
                         break;
                     default:
                         reader.skip(tag);

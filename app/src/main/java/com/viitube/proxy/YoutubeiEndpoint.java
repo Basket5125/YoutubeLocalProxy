@@ -119,7 +119,10 @@ public class YoutubeiEndpoint implements Endpoint {
             return protobuf(new byte[0]);
         }
 
-        if ("search".equals(mode)) return search(body, config, context);
+        if ("search".equals(mode)) {
+            guideVersion(body, session);
+            return search(body, config, context);
+        }
         BareAndroidRequestProto.Root request;
         try {
             request = BareAndroidRequestProto.Root.parseFrom(body);
@@ -845,7 +848,8 @@ public class YoutubeiEndpoint implements Endpoint {
             String playlistId = id.substring(2);
             if (!playlistId.matches("[A-Za-z0-9_-]+")) return protobuf(new byte[0]);
             // Watch later, Liked videos and private playlists only exist for the account.
-            String key = "playlist3_" + playlistId + (YouTubeAuth.signedIn() ? "_a" : "") + (version < 11 ? "_v10" : "");
+            String key = "playlist3_" + playlistId + (YouTubeAuth.signedIn() ? "_a" : "") + (version < 11 ? "_v10" : "")
+                    + (YoutubeiResponses.isClient143853() ? "_share14" : "");
             byte[] cached = cached(context, key, 15L * 60 * 1000);
             if (cached != null) return protobuf(cached);
             PlaylistEndpoint.Playlist playlist = PlaylistEndpoint.fetchPlaylist(playlistId, 100, config);
@@ -878,7 +882,8 @@ public class YoutubeiEndpoint implements Endpoint {
     private NanoHTTPD.Response sortedUploadsPage(String channelId, String kind, int offset, Config config,
                                                  Context context) throws Exception {
         int sort = POPULAR_TOKEN.equals(kind) ? ChannelEndpoint.SORT_POPULAR : ChannelEndpoint.SORT_OLDEST;
-        String key = "uploads_" + kind + "_" + channelId + "_" + offset;
+        String key = "uploads_" + kind + "_" + channelId + "_" + offset
+                + (YoutubeiResponses.isClient143853() ? "_share14" : "");
         byte[] cached = cached(context, key, 30L * 60 * 1000);
         if (cached != null) return protobuf(cached);
         ChannelEndpoint.Uploads uploads = ChannelEndpoint.loadSortedUploads(channelId, sort,
@@ -919,7 +924,8 @@ public class YoutubeiEndpoint implements Endpoint {
             android.util.Log.i(TAG, "No answer for this continuation");
             return protobuf(new byte[0]);
         }
-        String key = "uploads_" + channelId + "_" + offset;
+        String key = "uploads_" + channelId + "_" + offset
+                + (YoutubeiResponses.isClient143853() ? "_share14" : "");
         byte[] cached = cached(context, key, 30L * 60 * 1000);
         if (cached != null) return protobuf(cached);
         android.util.Log.i(TAG, "uploads of " + channelId + " from " + offset);
@@ -1161,7 +1167,8 @@ public class YoutubeiEndpoint implements Endpoint {
     /** More posts of a channel's Community tab. */
     private NanoHTTPD.Response communityPage(String channelId, int offset, Config config,
                                              Context context) throws Exception {
-        String key = "community_" + channelId + "_" + offset;
+        String key = "community_" + channelId + "_" + offset
+                + (YoutubeiResponses.isClient143853() ? "_share14" : "");
         byte[] cached = cached(context, key, 30L * 60 * 1000);
         if (cached != null) return protobuf(cached);
         ChannelEndpoint.Posts loaded = ChannelEndpoint.communityPage(channelId,
@@ -1368,6 +1375,7 @@ public class YoutubeiEndpoint implements Endpoint {
     private NanoHTTPD.Response next(BareAndroidRequestProto.Root request, byte[] body,
                                     NanoHTTPD.IHTTPSession session, Config config, Context context)
             throws Exception {
+        int version = clientMajorVersion(request, session);
         // The apps send the continuation of the related videos in the /next request's field 8.
         String continuation = request.getNextContinuation().isEmpty()
                 ? request.getContinuation() : request.getNextContinuation();
@@ -1385,7 +1393,6 @@ public class YoutubeiEndpoint implements Endpoint {
             android.util.Log.i(TAG, "next request without a video id");
             return protobuf(new byte[0]);
         }
-        int version = clientMajorVersion(request, session);
         boolean slim = version >= YoutubeiResponses.PIVOT_BAR_VERSION;
         boolean withComments = slim && config.getBool("show_comments", true);
         // 10.x loads the comments itself from the Google+ API; the list only marks their place.
@@ -1402,7 +1409,7 @@ public class YoutubeiEndpoint implements Endpoint {
         } catch (IOException e) {
             android.util.Log.i(TAG, "next request without playlist fields: " + e);
         }
-        String key = "next9_" + videoId + (slim ? "_v12" : version < 11 ? "_v10" : "") + (withComments ? "_c" : "")
+        String key = "next10_" + videoId + (slim ? "_v12" : version < 11 ? "_v10" : "") + (withComments ? "_c" : "")
                 + (plusComments ? "_plus" : "")
                 + (version >= 14 ? "_v14" : "")
                 + (YoutubeiResponses.isClient143853()
@@ -1588,7 +1595,8 @@ public class YoutubeiEndpoint implements Endpoint {
         }
         String videoId = parts[2];
         int offset = tokenOffset(parts);
-        String key = "related_" + videoId + "_" + offset;
+        String key = "related_" + videoId + "_" + offset
+                + (YoutubeiResponses.isClient143853() ? "_share14" : "");
         byte[] cached = cached(context, key, 15L * 60 * 1000);
         if (cached != null) return protobuf(cached);
         android.util.Log.i(TAG, "related videos of " + videoId + " from " + offset);
@@ -1874,7 +1882,8 @@ public class YoutubeiEndpoint implements Endpoint {
             // What is searched for is what the home feed is built out of later on.
             TasteProfile.get(context).rememberSearch(query);
         }
-        String key = "search_" + query + "_" + offset + (continuation ? "_more" : "");
+        String key = "search_" + query + "_" + offset + (continuation ? "_more" : "")
+                + (YoutubeiResponses.isClient143853() ? "_share14" : "");
         byte[] cached = cached(context, key, 30L * 60 * 1000);
         if (cached != null) return protobuf(cached);
         InnertubeEndpoint.SearchPage page = InnertubeEndpoint.searchPage(query, offset + 1, PAGE_SIZE,
@@ -2029,6 +2038,7 @@ public class YoutubeiEndpoint implements Endpoint {
     private static String feedCardCacheSuffix() {
         return YoutubeiResponses.useModernFeedLayout()
                 ? "_fullbleed3_" + (YouTubeAuth.signedIn() ? "signed_" : "guest_")
+                        + (YoutubeiResponses.isClient143853() ? "share14_" : "")
                         + Integer.toHexString(YoutubeiResponses.tr("Share").hashCode())
                 : "";
     }

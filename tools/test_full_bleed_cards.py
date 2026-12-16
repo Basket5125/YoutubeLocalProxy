@@ -29,6 +29,7 @@ class FullBleedCardsCheck {
     }
     static class YoutubeiResponses {
         static boolean useModernFeedLayout() { return FullBleedCardsCheck.useModernFeedLayout(); }
+        static boolean isClient143853() { return FullBleedCardsCheck.isClient143853(); }
         static String tr(String s) { return s; }
     }
     static String tr(String s) { return s; }
@@ -57,6 +58,7 @@ class FullBleedCardsCheck {
     }
 """ + "\n".join(extract(s) for s in (
     "    static void setClientVersion(int major, String version) {",
+    "    static boolean isClient143853() {",
     "    static boolean useModernFeedLayout() {",
     "    private static boolean shareIntentKnown() {",
     "    static byte[] videoMenu(",
@@ -65,6 +67,7 @@ class FullBleedCardsCheck {
     "    private static byte[] iconBytes(",
     "    private static byte[] stringField(",
     "    private static AndroidFullNextProto.ButtonEndpoint shareEndpoint(",
+    "    private static AndroidFullNextProto.ButtonEndpoint nativeShareEndpoint(",
     "    static VideoListProto.VideoWithContextRenderer browseFeedVideo(",
 )) + "\n" + endpoint[endpoint.index("    private static String feedCardCacheSuffix() {"):
                        endpoint.index("\n    }", endpoint.index("    private static String feedCardCacheSuffix() {")) + len("\n    }")] + """
@@ -83,6 +86,36 @@ class FullBleedCardsCheck {
         }
         return null;
     }
+    static String string(ProtoReader r, int number) throws Exception {
+        while (r.hasMore()) {
+            int tag = r.readTag();
+            if ((tag >>> 3) == number) return r.readString();
+            r.skip(tag);
+        }
+        throw new AssertionError("missing string " + number);
+    }
+    static void nativePanel(AndroidFullNextProto.ButtonEndpoint button, String url, String title)
+            throws Exception {
+        byte[] raw = button.toByteArray();
+        check(java.util.Arrays.equals(raw, AndroidFullNextProto.ButtonEndpoint.parseFrom(raw).toByteArray()),
+                "native endpoint round trip");
+        ProtoReader endpoint = field(new ProtoReader(raw, 0, raw.length), 85383280);
+        String encoded = string(endpoint, 2);
+        byte[] decoded = java.util.Base64.getUrlDecoder().decode(encoded);
+        ProtoReader response = new ProtoReader(decoded, 0, decoded.length);
+        ProtoReader panel = field(field(response, 2), 64907033);
+        check(string(panel, 2).equals(url), "copy URL");
+        check(string(field(field(panel, 5), 1), 1).equals("Share"), "panel heading");
+        check(string(field(field(panel, 6), 1), 1).equals("Copy link"), "copy label");
+        ProtoReader app = field(field(panel, 7), 61096701);
+        ProtoReader text = field(app, 3);
+        check(string(text, 1).equals("android.intent.extra.TEXT")
+                && string(text, 2).equals(url), "share target text");
+        ProtoReader subject = field(app, 3);
+        if (title.isEmpty()) check(subject == null, "no empty subject");
+        else check(string(subject, 1).equals("android.intent.extra.SUBJECT")
+                && string(subject, 2).equals(title), "share target subject");
+    }
     static void menu(VideoListProto.VideoWithContextRenderer card, boolean signed) throws Exception {
         byte[] raw = card.getRawMenu();
         check(raw != null, "card menu");
@@ -93,12 +126,16 @@ class FullBleedCardsCheck {
                 "first menu action");
         field(item, 2);
         ProtoReader endpoint = field(item, 3);
-        check(field(endpoint, signed ? 69487224 : 106983893) != null, "action endpoint");
+        check(field(endpoint, signed ? 69487224 : 85383280) != null, "action endpoint");
         if (signed) check(field(menu, 1) != null, "share follows save");
     }
     public static void main(String[] args) throws Exception {
         check(!card().hasCardStyle(), "unknown version");
         setClientVersion(14, "14.38.53");
+        nativePanel(shareEndpoint("video", "A title"), "https://youtu.be/video", "A title");
+        nativePanel(nativeShareEndpoint("https://youtube.com/post/123", ""),
+                "https://youtube.com/post/123", "");
+        check(feedCardCacheSuffix().contains("share14_"), "separate native share cache");
         VideoListProto.VideoWithContextRenderer card = card();
         menu(card, false);
         YouTubeAuth.signed = true;
@@ -124,6 +161,8 @@ class FullBleedCardsCheck {
         check(card.getThumbnail().getThumbCount() == 2 && card.hasAvatar(), "images");
         check(card.hasDuration() && card.getOverlayCount() == 1, "duration");
         setClientVersion(14, "14.38.52");
+        check(shareEndpoint("video", "A title").hasShare(), "other 14.x uses system share");
+        check(!feedCardCacheSuffix().contains("share14_"), "no native share cache for other clients");
         check(card().hasCardStyle(), "other 14.x version");
         setClientVersion(13, "13.01.00");
         check(card().hasCardStyle() && card().getRawMenu() != null, "13.x layout and menu");
@@ -145,8 +184,17 @@ with tempfile.TemporaryDirectory() as directory:
     directory = Path(directory)
     test = directory / "FullBleedCardsCheck.java"
     test.write_text(java)
+    base64 = directory / "Base64.java"
+    base64.write_text("""package android.util;
+public class Base64 {
+    public static final int URL_SAFE = 8, NO_WRAP = 2;
+    public static String encodeToString(byte[] data, int flags) {
+        return java.util.Base64.getUrlEncoder().encodeToString(data);
+    }
+}
+""")
     subprocess.run(
-        ["javac", "-d", str(directory), *(str(p) for p in proto_dir.glob("*.java")), str(test)],
+        ["javac", "-d", str(directory), *(str(p) for p in proto_dir.glob("*.java")), str(test), str(base64)],
         check=True,
     )
     subprocess.run(["java", "-cp", str(directory), "FullBleedCardsCheck"], check=True)

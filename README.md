@@ -522,9 +522,9 @@ The row under a video is Like, Dislike, Share and Save, and from **version 14** 
 button between Share and Save (icon `147`, one the app has a drawable for). The older apps do
 not get it, because their row has no place for a fifth button.
 
-The **Share** button under a video opens the system share sheet: its endpoint (`106983893`) is an
-ACTION_SEND intent spelled out as a message - the extras, the type and the chooser title - which
-the app puts together itself.
+The **Share** button under a video uses YouTube's own share panel on 14.38.53, including Copy link
+and installed sharing apps. Older clients use the system share sheet. The playlist panel's separate
+share icon is controlled by the YouTube client and still opens the system sheet.
 
 **Clear cache** in the app empties everything the proxy keeps: the feeds, search results,
 playlists, channel profiles, player answers and protobuf answers in memory, and the files under

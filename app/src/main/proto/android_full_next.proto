@@ -233,8 +233,7 @@ message buttonRenderer {
     optional buttonEndpoint navigationEndpoint = 9;
 }
 /**
- * The share endpoint is an Android share intent spelled out: the app puts every extra into an
- * ACTION_SEND intent, sets the type and opens the chooser (class due of YouTube 12.45.56).
+ * Share endpoints: the system ACTION_SEND chooser or the 14.38.53 client's embedded panel.
  */
 message buttonEndpoint {
     message shareIntent {
@@ -247,6 +246,10 @@ message buttonEndpoint {
         string chooserTitle = 4;
     }
     optional shareIntent share = 106983893;
+    message nativeShare {
+        string encodedPanel = 2;
+    }
+    optional nativeShare nativeSharePanel = 85383280;
 }
 message slimMetadataButton {
     message slimMetadataButtonRenderer {

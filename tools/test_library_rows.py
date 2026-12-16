@@ -45,6 +45,7 @@ class LibraryRowsCheck {
     static String hqThumbnail(String id) { return "https://i.ytimg.com/vi/" + id + "/hqdefault.jpg"; }
 """ + "\n".join(extract(s) for s in (
     "    static void setClientVersion(int major, String version) {",
+    "    static boolean isClient143853() {",
     "    static boolean useModernFeedLayout() {",
     "    private static VideoListProto.TextRuns browseRuns(String text) {",
     "    private static VideoListProto.Thumbnails browseThumbnails(",
@@ -69,6 +70,7 @@ class LibraryRowsCheck {
     "    private static byte[] formattedBytes(",
     "    private static byte[] stringField(",
     "    private static AndroidFullNextProto.ButtonEndpoint shareEndpoint(",
+    "    private static AndroidFullNextProto.ButtonEndpoint nativeShareEndpoint(",
     "    private static byte[] rawField(",
     "    private static byte[] iconBytes(",
 )) + """
@@ -245,7 +247,16 @@ with tempfile.TemporaryDirectory() as directory:
     directory = Path(directory)
     test = directory / "LibraryRowsCheck.java"
     test.write_text(java)
-    subprocess.run(["javac", "-d", str(directory), *(str(p) for p in proto_dir.glob("*.java")), str(test)],
+    base64 = directory / "Base64.java"
+    base64.write_text("""package android.util;
+public class Base64 {
+    public static final int URL_SAFE = 8, NO_WRAP = 2;
+    public static String encodeToString(byte[] data, int flags) {
+        return java.util.Base64.getUrlEncoder().encodeToString(data);
+    }
+}
+""")
+    subprocess.run(["javac", "-d", str(directory), *(str(p) for p in proto_dir.glob("*.java")), str(test), str(base64)],
                    check=True)
     subprocess.run(["java", "-cp", str(directory), "LibraryRowsCheck"], check=True)
 print("Library row checks passed")

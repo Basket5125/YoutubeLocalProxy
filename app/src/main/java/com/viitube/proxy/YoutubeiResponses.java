@@ -165,6 +165,7 @@ final class YoutubeiResponses {
         if ("Like".equals(english)) return "Lubię";
         if ("Dislike".equals(english)) return "Nie lubię";
         if ("Share".equals(english)) return "Udostępnij";
+        if ("Copy link".equals(english)) return "Kopiuj link";
         if ("Download".equals(english)) return "Pobierz";
         if ("likes".equals(english)) return "polubień";
         if ("About".equals(english)) return "Informacje";
@@ -1657,7 +1658,7 @@ final class YoutubeiResponses {
     /**
      * The post's ⋮ menu (commentRenderer field 8, menuRenderer aeal 66439850 -> aeaj {items = 1,
      * each aeah 66441108 -> menu item aeai {text = 1, icon = 2, endpoint = 3}}): Share, which
-     * hands the post's address to Android's share sheet.
+     * shares the post's address.
      */
     private static byte[] postMenu(ChannelEndpoint.Post post) {
         return shareMenu("https://www.youtube.com/post/" + post.id);
@@ -1672,7 +1673,10 @@ final class YoutubeiResponses {
                 .setChooserTitle(tr("Share"))
                 .addExtras(new AndroidFullNextProto.ButtonEndpoint.ShareIntent.Extra()
                         .setKey("android.intent.extra.TEXT").setValue(address));
-        share.writeBytes(3, new AndroidFullNextProto.ButtonEndpoint().setShare(intent).toByteArray());
+        AndroidFullNextProto.ButtonEndpoint endpoint = isClient143853()
+                ? nativeShareEndpoint(address, "")
+                : new AndroidFullNextProto.ButtonEndpoint().setShare(intent);
+        share.writeBytes(3, endpoint.toByteArray());
         com.viitube.proxy.proto.ProtoWriter menu = new com.viitube.proxy.proto.ProtoWriter();    // aeaj
         menu.writeBytes(1, rawField(66441108, share.toByteArray()));
         return rawField(66439850, menu.toByteArray());                                 // aeal
@@ -2709,11 +2713,27 @@ final class YoutubeiResponses {
         return subscribe;
     }
 
-    /**
-     * The share sheet of the system, as the 2017 apps build it: every extra of an ACTION_SEND
-     * intent, its type and the title of the chooser.
-     */
+    /** The 14.38.53 client can open its own share panel from an embedded response. */
+    private static AndroidFullNextProto.ButtonEndpoint nativeShareEndpoint(String url, String title) {
+        com.viitube.proxy.proto.ProtoWriter app = new com.viitube.proxy.proto.ProtoWriter();
+        app.writeMessage(3, new AndroidFullNextProto.ButtonEndpoint.ShareIntent.Extra()
+                .setKey("android.intent.extra.TEXT").setValue(url));
+        if (!title.isEmpty()) app.writeMessage(3, new AndroidFullNextProto.ButtonEndpoint.ShareIntent.Extra()
+                .setKey("android.intent.extra.SUBJECT").setValue(title));
+        com.viitube.proxy.proto.ProtoWriter panel = new com.viitube.proxy.proto.ProtoWriter();
+        panel.writeString(2, url);
+        panel.writeBytes(5, formattedBytes(tr("Share")));
+        panel.writeBytes(6, formattedBytes(tr("Copy link")));
+        panel.writeBytes(7, rawField(61096701, app.toByteArray()));
+        byte[] response = rawField(2, rawField(64907033, panel.toByteArray()));
+        String encoded = android.util.Base64.encodeToString(response,
+                android.util.Base64.URL_SAFE | android.util.Base64.NO_WRAP);
+        return new AndroidFullNextProto.ButtonEndpoint().setNativeSharePanel(encoded);
+    }
+
+    /** Older clients use the system share sheet. */
     private static AndroidFullNextProto.ButtonEndpoint shareEndpoint(String videoId, String title) {
+        if (isClient143853()) return nativeShareEndpoint("https://youtu.be/" + videoId, title);
         AndroidFullNextProto.ButtonEndpoint.ShareIntent share =
                 new AndroidFullNextProto.ButtonEndpoint.ShareIntent()
                         .setType("text/plain")
