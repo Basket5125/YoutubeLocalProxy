@@ -788,16 +788,18 @@ final class YoutubeiResponses {
      * jmy, as cme binds it: videoId 1, thumbnail 2, title 3, details 5 (views and age), length
      * 7, navigation 8, author 10.
      */
-    private static byte[] shelfVideo(InnertubeEndpoint.Video video, long now) {
-        long views = parseCount(video.views);
-        String details = shortCount(views, "views");
-        String age = relativeTime(video.published, now);
-        if (!age.isEmpty()) details = details.isEmpty() ? age : details + " \u00b7 " + age;
+    private static byte[] shelfVideo(InnertubeEndpoint.Video video, long now, boolean showDetails) {
         com.viitube.proxy.proto.ProtoWriter item = new com.viitube.proxy.proto.ProtoWriter();
         item.writeString(1, video.id);
         item.writeBytes(2, browseThumbnails(hqThumbnail(video.id), 480, 360).toByteArray());
         item.writeBytes(3, browseRuns(video.title).toByteArray());
-        item.writeBytes(5, browseRuns(details).toByteArray());
+        if (showDetails) {
+            long views = parseCount(video.views);
+            String details = shortCount(views, "views");
+            String age = relativeTime(video.published, now);
+            if (!age.isEmpty()) details = details.isEmpty() ? age : details + " \u00b7 " + age;
+            item.writeBytes(5, browseRuns(details).toByteArray());
+        }
         String length = lengthText(video.duration);
         if (!length.isEmpty()) item.writeBytes(7, browseRuns(length).toByteArray());
         item.writeBytes(8, new VideoListProto.NavigationData().setNavProperties(
@@ -899,17 +901,18 @@ final class YoutubeiResponses {
                                                                   String channelId,
                                                                   List<InnertubeEndpoint.Video> videos,
                                                                   long now) {
-        return shelfPart(title, subtitle, avatar, channelId, videos, now, true);
+        return shelfPart(title, subtitle, avatar, channelId, videos, now, true, true);
     }
 
     private static VideoListProto.Root.ResponseBody.SingleColumnBrowseResultsRenderer.Tabs.TabRenderer
             .ContentEntry.ContentData.ContentActualData shelfPart(String title, String subtitle,
                                                                   String avatar, String channelId,
                                                                   List<InnertubeEndpoint.Video> videos,
-                                                                  long now, boolean collapsed) {
+                                                                  long now, boolean collapsed,
+                                                                  boolean showDetails) {
         com.viitube.proxy.proto.ProtoWriter list = new com.viitube.proxy.proto.ProtoWriter();
         for (int i = 0; i < videos.size() && i < SHELF_MAX; i++) {
-            list.writeBytes(1, rawField(SHELF_VIDEO, shelfVideo(videos.get(i), now)));
+            list.writeBytes(1, rawField(SHELF_VIDEO, shelfVideo(videos.get(i), now, showDetails)));
         }
         if (collapsed) list.writeUInt32(6, SHELF_COLLAPSED);
         com.viitube.proxy.proto.ProtoWriter raw = new com.viitube.proxy.proto.ProtoWriter();
@@ -1081,7 +1084,7 @@ final class YoutubeiResponses {
         if (!shortcuts) content.addSection(section);
         VideoListProto.Root.ResponseBody.SingleColumnBrowseResultsRenderer.Tabs libraryTab =
                 tab("FElibrary", tr("Library"), true, 0, recent
-                        ? shelfPart(tr("Recent"), null, null, null, history, now, false) : content);
+                        ? shelfPart(tr("Recent"), null, null, null, history, now, false, false) : content);
         if (recent) {
             libraryTab.getTabRender(0).getContentsEntry(0).getContentArray(0).addC(content);
         }

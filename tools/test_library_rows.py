@@ -207,6 +207,9 @@ class LibraryRowsCheck {
             ProtoReader thumb = field(field(fields, 2), 1);
             check(thumb.readTag() == 10 && thumb.readString().contains("/" + id + "/"),
                     "thumbnail " + id);
+            ProtoReader noViews = recentList(response);
+            if (id.equals("second")) field(noViews, 1);
+            check(field(field(field(noViews, 1), 60373625), 5) == null, "no view count");
             text(fields, 7, "1:23");
             ProtoReader watch = field(field(fields, 8), 48687757);
             check(watch.readTag() == 10 && watch.readString().equals(id), "watch endpoint " + id);
