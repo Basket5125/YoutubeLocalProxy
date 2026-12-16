@@ -110,13 +110,14 @@ final class YoutubeiResponses {
         if ("Inbox".equals(english)) return "Skrzynka odbiorcza";
         if ("Messages".equals(english)) return "Wiadomości";
         if ("Friends".equals(english)) return "Znajomi";
-        if ("New group".equals(english)) return "Nowa grupa";
         if ("Your shared videos will show up here.".equals(english))
             return "Tutaj pojawią się udostępnione filmy.";
+        if ("Messages on YouTube will be going away after 18 September 2019".equals(english))
+            return "Wiadomości w YouTube zostaną wyłączone po 18 września 2019 r.";
+        if ("LEARN MORE".equals(english)) return "WIĘCEJ INFORMACJI";
         if ("Notifications are not available here.".equals(english))
             return "Powiadomienia nie są tutaj dostępne.";
         if ("Activity".equals(english)) return "Aktywność";
-        if ("Messages are no longer available.".equals(english)) return "Wiadomości nie są już dostępne.";
         if ("Activity is not available here.".equals(english)) return "Aktywność nie jest tutaj dostępna.";
         if ("Sign in to see notifications".equals(english)) return "Zaloguj się, aby zobaczyć powiadomienia";
         if ("Recommended channel for you".equals(english)) return "Polecany kanał dla Ciebie";
@@ -1168,23 +1169,23 @@ final class YoutubeiResponses {
 
     private static byte[] inboxPromo() {
         com.viitube.proxy.proto.ProtoWriter promo = new com.viitube.proxy.proto.ProtoWriter();
-        promo.writeBytes(1, formattedBytes(tr("Your shared videos will show up here.")));
-        promo.writeBytes(2, formattedBytes(tr("Messages are no longer available.")));
+        promo.writeBytes(2, formattedBytes(tr("Your shared videos will show up here.")));
         // NO_CONVERSATIONS is the client's built-in empty-inbox illustration.
         promo.writeBytes(3, iconBytes(188));
-        com.viitube.proxy.proto.ProtoWriter friends = new com.viitube.proxy.proto.ProtoWriter();
-        friends.writeBytes(5, formattedBytes(tr("Friends")));
-        promo.writeBytes(8, rawField(65153809, friends.toByteArray()));
-        com.viitube.proxy.proto.ProtoWriter group = new com.viitube.proxy.proto.ProtoWriter();
-        group.writeBytes(5, formattedBytes(tr("New group")));
-        promo.writeBytes(10, rawField(65153809, group.toByteArray()));
         return promo.toByteArray();
     }
 
     static byte[] inbox() {
         VideoListProto.Root.ResponseBody.SingleColumnBrowseResultsRenderer tabs =
                 new VideoListProto.Root.ResponseBody.SingleColumnBrowseResultsRenderer();
+        com.viitube.proxy.proto.ProtoWriter learnMore = new com.viitube.proxy.proto.ProtoWriter();
+        learnMore.writeBytes(5, formattedBytes(tr("LEARN MORE")));
         VideoListProto.ItemSectionRenderer messages = new VideoListProto.ItemSectionRenderer()
+                .setHeader(new com.viitube.proxy.proto.SortMenuProto.TitleHeader(tr("Friends"), 0xFF167AC6))
+                .addIcsContent(new VideoListProto.ItemSectionRenderer.IcsContents()
+                        .addMessage(new VideoListProto.MessageRenderer()
+                                .setText(browseRuns(tr("Messages on YouTube will be going away after 18 September 2019")))
+                                .setAction(rawField(65153809, learnMore.toByteArray()))))
                 .addIcsContent(new VideoListProto.ItemSectionRenderer.IcsContents()
                         .setBackgroundPromo(inboxPromo()));
         VideoListProto.ItemSectionRenderer notifications = new VideoListProto.ItemSectionRenderer()

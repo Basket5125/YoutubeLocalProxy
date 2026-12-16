@@ -254,6 +254,8 @@ message communityPostThreadRenderer {
 }
 message messageRenderer {
     optional textRuns text = 1;
+    // Serialized button renderer union.
+    optional bytes action = 6;
 }
 message itemSectionRenderer {
     message icsContents {

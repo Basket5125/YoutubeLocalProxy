@@ -2715,12 +2715,15 @@ public final class VideoListProto {
     /** proto: browse_proto.messageRenderer */
     public static final class MessageRenderer extends ProtoMessage {
         private VideoListProto.TextRuns mText;
+        private byte[] mAction;
         public MessageRenderer setText(VideoListProto.TextRuns value) { mText = value; return this; }
         public VideoListProto.TextRuns getText() { return mText; }
+        public MessageRenderer setAction(byte[] value) { mAction = value; return this; }
 
         @Override
         public void writeTo(ProtoWriter writer) {
             if (mText != null) writer.writeMessage(1, mText);
+            if (mAction != null) writer.writeBytes(6, mAction);
         }
 
         @Override
@@ -2732,6 +2735,10 @@ public final class VideoListProto {
                         if ((tag & 7) != 2) { reader.skip(tag); break; }
                         if (mText == null) mText = new VideoListProto.TextRuns();
                         mText.mergeFrom(reader.readMessage());
+                        break;
+                    case 6:
+                        if ((tag & 7) != 2) { reader.skip(tag); break; }
+                        mAction = reader.readBytes();
                         break;
                     default:
                         reader.skip(tag);

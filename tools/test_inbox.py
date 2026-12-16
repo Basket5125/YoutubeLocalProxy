@@ -80,19 +80,32 @@ class InboxCheck {
             check(tab.getTabTitle().equals(names[i]), "tab title");
             check(tab.getSelected() == (i == 0 ? 1 : 0), "selected tab");
         }
-        byte[] content = tabs.getTab(0).getTabRender(0).getContentsEntry(0).getContentArray(0)
-                .getC(0).getSection(0).getIcsContent(0).toByteArray();
+        VideoListProto.ItemSectionRenderer section = tabs.getTab(0).getTabRender(0)
+                .getContentsEntry(0).getContentArray(0).getC(0).getSection(0);
+        check(section.getIcsContentCount() == 2, "notice before illustration");
+        byte[] noticeBytes = section.getIcsContent(0).toByteArray();
+        ProtoReader notice = field(new ProtoReader(noticeBytes, 0, noticeBytes.length), 58508690);
+        text(field(notice, 1), "Messages on YouTube will be going away after 18 September 2019");
+        ProtoReader button = field(field(notice, 6), 65153809);
+        text(field(button, 5), "LEARN MORE");
+        check(!button.hasMore(), "Learn more is a placeholder");
+        byte[] content = section.getIcsContent(1).toByteArray();
         ProtoReader promo = field(new ProtoReader(content, 0, content.length), 94317419);
-        text(field(promo, 1), "Your shared videos will show up here.");
-        text(field(promo, 2), "Messages are no longer available.");
+        text(field(promo, 2), "Your shared videos will show up here.");
         ProtoReader icon = field(promo, 3);
         check(icon.readTag() == 8 && icon.readInt32() == 188, "native empty Inbox illustration");
-        ProtoReader friends = field(field(promo, 8), 65153809);
-        text(field(friends, 5), "Friends");
-        check(!friends.hasMore(), "Friends is a placeholder");
-        ProtoReader group = field(field(promo, 10), 65153809);
-        text(field(group, 5), "New group");
-        check(!group.hasMore(), "New group is a placeholder");
+        check(!promo.hasMore(), "no buttons below illustration");
+        byte[] response = inbox();
+        ProtoReader raw = new ProtoReader(response, 0, response.length);
+        for (int n : new int[]{9, 58173949, 1, 58174010, 4, 49399797, 1, 50195462})
+            raw = field(raw, n);
+        ProtoReader title = field(field(field(raw, 5), 61393757), 1);
+        ProtoReader run = field(title, 1);
+        check(run.readTag() == 10 && run.readString().equals("Friends"), "Friends header");
+        check(run.readTag() == 64 && run.readInt32() == 0xFF167AC6, "blue Friends");
+        String encoded = new String(response, java.nio.charset.StandardCharsets.ISO_8859_1);
+        check(!encoded.contains("New group"), "no new group");
+        check(!encoded.contains("Messages are no longer available."), "no old caption");
         VideoListProto.AccountTabLink row = tabs.getTab(1).getTabRender(0).getContentsEntry(0)
                 .getContentArray(0).getC(0).getSection(0).getIcsContent(0).getAccountLink(0);
         check(row.getText(0).getRun(0).getText().equals("Notifications are not available here."),
