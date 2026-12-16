@@ -1475,6 +1475,26 @@ public final class AndroidPlayerProto {
         /** proto: android_player.root.storyboardData */
         public static final class StoryboardData extends ProtoMessage {
 
+            public static final class PlayerStoryboardSpecRenderer extends ProtoMessage {
+                private String mSpec = "";
+                public PlayerStoryboardSpecRenderer setSpec(String value) { mSpec = value == null ? "" : value; return this; }
+                public String getSpec() { return mSpec; }
+
+                @Override
+                public void writeTo(ProtoWriter writer) {
+                    if (mSpec.length() > 0) writer.writeString(1, mSpec);
+                }
+
+                @Override
+                public void mergeFrom(ProtoReader reader) throws java.io.IOException {
+                    while (reader.hasMore()) {
+                        int tag = reader.readTag();
+                        if ((tag >>> 3) == 1 && (tag & 7) == 2) mSpec = reader.readString();
+                        else reader.skip(tag);
+                    }
+                }
+            }
+
             /** proto: android_player.root.storyboardData.sbContainer */
             public static final class SbContainer extends ProtoMessage {
                 private String mSbLink = "";
@@ -1524,10 +1544,21 @@ public final class AndroidPlayerProto {
             public java.util.List<AndroidPlayerProto.Root.StoryboardData.SbContainer> getSbList() { return mSb; }
             public int getSbCount() { return mSb.size(); }
             public AndroidPlayerProto.Root.StoryboardData.SbContainer getSb(int index) { return mSb.get(index); }
+            private final java.util.List<PlayerStoryboardSpecRenderer> mPlayerStoryboardSpec =
+                    new java.util.ArrayList<PlayerStoryboardSpecRenderer>();
+            public StoryboardData addPlayerStoryboardSpec(PlayerStoryboardSpecRenderer value) {
+                if (value == null) throw new NullPointerException("playerStoryboardSpec");
+                mPlayerStoryboardSpec.add(value);
+                return this;
+            }
+            public int getPlayerStoryboardSpecCount() { return mPlayerStoryboardSpec.size(); }
+            public PlayerStoryboardSpecRenderer getPlayerStoryboardSpec(int index) { return mPlayerStoryboardSpec.get(index); }
 
             @Override
             public void writeTo(ProtoWriter writer) {
                 for (int i = 0; i < mSb.size(); i++) writer.writeMessage(55735497, mSb.get(i));
+                for (int i = 0; i < mPlayerStoryboardSpec.size(); i++)
+                    writer.writeMessage(70276274, mPlayerStoryboardSpec.get(i));
             }
 
             @Override
@@ -1538,6 +1569,10 @@ public final class AndroidPlayerProto {
                         case 55735497:
                             if ((tag & 7) != 2) { reader.skip(tag); break; }
                             { AndroidPlayerProto.Root.StoryboardData.SbContainer item = new AndroidPlayerProto.Root.StoryboardData.SbContainer(); item.mergeFrom(reader.readMessage()); mSb.add(item); }
+                            break;
+                        case 70276274:
+                            if ((tag & 7) != 2) { reader.skip(tag); break; }
+                            { PlayerStoryboardSpecRenderer item = new PlayerStoryboardSpecRenderer(); item.mergeFrom(reader.readMessage()); mPlayerStoryboardSpec.add(item); }
                             break;
                         default:
                             reader.skip(tag);

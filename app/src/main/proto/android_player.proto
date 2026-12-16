@@ -162,6 +162,10 @@ message root {
             int32 c = 3;
         }
         repeated sbContainer sb = 55735497;
+        message playerStoryboardSpecRenderer {
+            string spec = 1;
+        }
+        repeated playerStoryboardSpecRenderer playerStoryboardSpec = 70276274;
     }
     repeated storyboardData storyboard = 16;
     message pbVarious21 {

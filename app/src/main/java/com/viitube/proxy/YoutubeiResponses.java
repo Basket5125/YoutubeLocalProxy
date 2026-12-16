@@ -48,7 +48,7 @@ final class YoutubeiResponses {
     private static final int ICON_PIVOT_HOME = 406;
     private static final int ICON_PIVOT_TRENDING = 407;
     private static final int ICON_PIVOT_LIBRARY = 410;
-    private static final int ICON_NOTIFICATIONS = 264;
+    private static final int ICON_PIVOT_INBOX = 409;
 
     private YoutubeiResponses() { }
 
@@ -107,6 +107,11 @@ final class YoutubeiResponses {
         if ("Recommended".equals(english)) return "Polecane";
         if ("My videos".equals(english)) return "Moje filmy";
         if ("Notifications".equals(english)) return "Powiadomienia";
+        if ("Inbox".equals(english)) return "Skrzynka odbiorcza";
+        if ("Messages".equals(english)) return "Wiadomości";
+        if ("Activity".equals(english)) return "Aktywność";
+        if ("Messages are no longer available.".equals(english)) return "Wiadomości nie są już dostępne.";
+        if ("Activity is not available here.".equals(english)) return "Aktywność nie jest tutaj dostępna.";
         if ("Sign in to see notifications".equals(english)) return "Zaloguj się, aby zobaczyć powiadomienia";
         if ("Recommended channel for you".equals(english)) return "Polecany kanał dla Ciebie";
         if ("Best of YouTube".equals(english)) return "Najlepsze w YouTube";
@@ -1153,6 +1158,23 @@ final class YoutubeiResponses {
         List<VideoListProto.AccountTabLink> links = new java.util.ArrayList<VideoListProto.AccountTabLink>();
         links.add(browseLink(tr("Sign in to see notifications"), ICON_TAB_ACCOUNT, null));
         return linkPage("FEnotifications_inbox", tr("Notifications"), links);
+    }
+
+    static byte[] inbox() {
+        VideoListProto.Root.ResponseBody.SingleColumnBrowseResultsRenderer tabs =
+                new VideoListProto.Root.ResponseBody.SingleColumnBrowseResultsRenderer();
+        String[] names = {"Messages", "Activity"};
+        String[] placeholders = {"Messages are no longer available.", "Activity is not available here."};
+        for (int i = 0; i < names.length; i++) {
+            VideoListProto.ItemSectionRenderer section = new VideoListProto.ItemSectionRenderer()
+                    .addIcsContent(new VideoListProto.ItemSectionRenderer.IcsContents()
+                            .addAccountLink(browseLink(tr(placeholders[i]), ICON_PIVOT_INBOX, null)));
+            VideoListProto.Root.ResponseBody.SingleColumnBrowseResultsRenderer.Tabs.TabRenderer
+                    .ContentEntry.ContentData.ContentActualData content = tabContent();
+            content.addSection(section);
+            tabs.addTab(tab(names[i], tr(names[i]), i == 0, 0, content));
+        }
+        return finishBrowse(browseRoot(), tabs, textHeader(tr("Inbox")));
     }
 
     /** FEaccount. Signing in is not supported. */
@@ -2808,6 +2830,7 @@ final class YoutubeiResponses {
         String description = "";
         long viewCount;
         boolean isLiveContent = true;
+        String storyboardSpec = "";
         /** Set when there is nothing to play; the app shows it instead of starting the player. */
         String error = "";
         final java.util.List<StreamFormat> formats = new java.util.ArrayList<StreamFormat>();
@@ -2928,6 +2951,27 @@ final class YoutubeiResponses {
                 "video/mp4; codecs=\"avc1." + level + ", mp4a.40.2\"");
     }
 
+    private static boolean validStoryboardSpec(String spec) {
+        if (spec == null || spec.length() > 16384) return false;
+        String[] parts = spec.split("\\|", -1);
+        if (parts.length < 2 || !parts[0].startsWith("https://")) return false;
+        for (int i = 1; i < parts.length; i++) {
+            String[] fields = parts[i].split("#", -1);
+            if (fields.length != 8 || fields[6].isEmpty() || fields[7].isEmpty()) return false;
+            try {
+                for (int j = 0; j < 5; j++) {
+                    if (Integer.parseInt(fields[j]) <= 0) return false;
+                }
+                if (Long.parseLong(fields[5]) < 0
+                        || (long) Integer.parseInt(fields[3]) * Integer.parseInt(fields[4])
+                        > Integer.MAX_VALUE) return false;
+            } catch (NumberFormatException e) {
+                return false;
+            }
+        }
+        return true;
+    }
+
     static byte[] player(PlayerInfo info, int clientMajorVersion) {
         AndroidPlayerProto.Root root = new AndroidPlayerProto.Root();
         AndroidPlayerProto.Root.PlayabilityStatus playability = new AndroidPlayerProto.Root.PlayabilityStatus();
@@ -2939,6 +2983,15 @@ final class YoutubeiResponses {
                     ? "This video is not available on this device" : info.error);
         }
         root.addPlayability(playability);
+
+        if (clientMajorVersion == 14 && info.error.isEmpty() && !info.formats.isEmpty()
+                && !info.isLiveContent && info.lengthSeconds > 0
+                && info.lengthSeconds <= Integer.MAX_VALUE / 1000
+                && validStoryboardSpec(info.storyboardSpec)) {
+            root.addStoryboard(new AndroidPlayerProto.Root.StoryboardData()
+                    .addPlayerStoryboardSpec(new AndroidPlayerProto.Root.StoryboardData
+                            .PlayerStoryboardSpecRenderer().setSpec(info.storyboardSpec)));
+        }
 
         if (clientMajorVersion == 14 && info.error.isEmpty()
                 && !info.formats.isEmpty() && !info.isLiveContent) {
@@ -3047,8 +3100,7 @@ final class YoutubeiResponses {
     }
 
     /**
-     * The classic bottom bar of the 2017 apps. The 14.x client can also show the notification
-     * bell; older clients keep their existing four items and icons.
+     * The classic bottom bar of the 2017 apps. Older clients keep their four items.
      */
     private static AndroidGuideProto.Root.Items.PivotBarRenderer pivotBar(int clientMajorVersion) {
         AndroidGuideProto.Root.Items.PivotBarRenderer bar = new AndroidGuideProto.Root.Items.PivotBarRenderer()
@@ -3056,7 +3108,7 @@ final class YoutubeiResponses {
                 .addItems(pivotItem("FEtrending", "Trending", ICON_PIVOT_TRENDING))
                 .addItems(pivotItem("FEsubscriptions", "Subscriptions", ICON_PIVOT_SUBSCRIPTIONS));
         if (clientMajorVersion >= 14) {
-            bar.addItems(pivotItem("FEnotifications_inbox", tr("Notifications"), ICON_NOTIFICATIONS));
+            bar.addItems(pivotItem("FEproxy_inbox", tr("Inbox"), ICON_PIVOT_INBOX));
         }
         return bar.addItems(pivotItem("FElibrary", "Library", ICON_PIVOT_LIBRARY));
     }

@@ -24,6 +24,7 @@ class PlayerSpeedCheck {
     "    static final class PlayerInfo {",
     "    static final class CaptionTrack {",
     "    static final class StreamFormat {",
+    "    private static boolean validStoryboardSpec(String spec) {",
     "    static byte[] player(PlayerInfo info, int clientMajorVersion) {",
 )) + """
     static void check(boolean value, String message) {
@@ -79,14 +80,44 @@ class PlayerSpeedCheck {
                 "preserve stream");
         check(parsed.getVideoMetadata(0).getTitle().equals("title"), "preserve metadata");
         check(!hasSpeed(player(info, 12)) && !hasSpeed(player(info, 15)), "other versions");
+        String spec = "https://i.ytimg.com/sb/example/storyboard3_L$L/$N.jpg?sigh=$S"
+                + "|48#27#100#10#10#0#default#sig|160#90#101#5#5#1000#M$M#sig";
+        info.lengthSeconds = 120;
+        info.storyboardSpec = spec;
+        parsed = AndroidPlayerProto.Root.parseFrom(player(info, 14));
+        check(parsed.getStoryboardCount() == 1, "storyboard present");
+        check(parsed.getStoryboard(0).getSbCount() == 0, "not legacy storyboard");
+        check(parsed.getStoryboard(0).getPlayerStoryboardSpecCount() == 1
+                && parsed.getStoryboard(0).getPlayerStoryboardSpec(0).getSpec().equals(spec),
+                "modern storyboard spec");
+        check(AndroidPlayerProto.Root.parseFrom(player(info, 12)).getStoryboardCount() == 0,
+                "unverified older version");
+        for (String invalid : new String[] {"", "https://example.test/x|1#2",
+                "https://example.test/x|48#27#100#0#10#0#name#sig",
+                "https://example.test/x|48#27#100#10#10#oops#name#sig",
+                "https://example.test/x|48#27#100#50000#50000#0#name#sig",
+                "https://example.test/x|48#27#100#10#10#0#name#sig|bad"}) {
+            info.storyboardSpec = invalid;
+            check(AndroidPlayerProto.Root.parseFrom(player(info, 14)).getStoryboardCount() == 0,
+                    "malformed spec: " + invalid);
+        }
+        info.storyboardSpec = spec;
+        info.lengthSeconds = 0;
+        check(AndroidPlayerProto.Root.parseFrom(player(info, 14)).getStoryboardCount() == 0, "missing duration");
+        info.lengthSeconds = Integer.MAX_VALUE;
+        check(AndroidPlayerProto.Root.parseFrom(player(info, 14)).getStoryboardCount() == 0, "overflow duration");
+        info.lengthSeconds = 120;
         info.isLiveContent = true;
         check(!hasSpeed(player(info, 14)), "live content");
+        check(AndroidPlayerProto.Root.parseFrom(player(info, 14)).getStoryboardCount() == 0, "live storyboard");
         info.isLiveContent = false;
         info.error = "unavailable";
         check(!hasSpeed(player(info, 14)), "error response");
+        check(AndroidPlayerProto.Root.parseFrom(player(info, 14)).getStoryboardCount() == 0, "error storyboard");
         info.error = "";
         info.formats.clear();
         check(!hasSpeed(player(info, 14)), "missing streams");
+        check(AndroidPlayerProto.Root.parseFrom(player(info, 14)).getStoryboardCount() == 0, "missing stream storyboard");
     }
 }
 """

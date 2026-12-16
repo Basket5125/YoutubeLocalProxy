@@ -816,6 +816,9 @@ public class YoutubeiEndpoint implements Endpoint {
             return protobuf(YoutubeiResponses.videoList("FEhistory", YoutubeiResponses.tr("History"), videos, now,
                     feedCards, feedCards ? feedAvatars(videos, config) : NO_AVATARS));
         }
+        if (id.equals("FEproxy_inbox") && version >= 14) {
+            return protobuf(YoutubeiResponses.inbox());
+        }
         if (id.startsWith("FEnotifications_inbox")) {
             if (!YouTubeAuth.signedIn()) return protobuf(YoutubeiResponses.notificationsSignIn());
             // The account's video notifications, also reached from the 10.x Account tab.
@@ -1667,6 +1670,10 @@ public class YoutubeiEndpoint implements Endpoint {
             info.viewCount = details.optLong("viewCount", 0);
             info.isLiveContent = details.optBoolean("isLiveContent", false);
         }
+        JSONObject storyboards = player.optJSONObject("storyboards");
+        JSONObject storyboard = storyboards == null ? null
+                : storyboards.optJSONObject("playerStoryboardSpecRenderer");
+        if (storyboard != null) info.storyboardSpec = storyboard.optString("spec", "");
         // The subtitle tracks of the video, pointed back at this proxy: the apps fetch the link
         // of a track as it is, and this proxy turns YouTube's answer into what they can read.
         String base = "http://" + host(session);

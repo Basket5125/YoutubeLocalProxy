@@ -250,8 +250,9 @@ These apps ignore two of the messages the 2015-2016 apps used, so they are answe
 
 - **The bottom bar.** YouTube 12 navigates with the classic bar at the bottom of the screen
   (Home, Trending, Subscriptions, Library), not with tabs above the feed. From version 14, a
-  Notifications bell links to the signed-in account's video notifications between Subscriptions
-  and Library. The app takes the bar from
+  decorative Inbox sits between Subscriptions and Library, with Messages and Activity tabs.
+  Private messages are no longer supported by YouTube. When a video supplies compatible storyboard
+  data, version 14 can also show seek-preview thumbnails. The app takes the bar from
   the `guide` answer: an item with a `pivotBarRenderer` (field `117866661`), whose entries
   (`pivotBarItemRenderer`, `117501096`) each carry an identifier, a browse endpoint, a title and
   an icon - the app reads the icon without checking for null, so every entry has one
