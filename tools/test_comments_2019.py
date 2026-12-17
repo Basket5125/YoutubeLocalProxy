@@ -26,6 +26,7 @@ class Comments2019Check {
     static class YouTubeAuth {
         static boolean signed;
         static boolean signedIn() { return signed; }
+        static String accountPhoto() { return ""; }
     }
     static class InnertubeEndpoint {
         static boolean isValidVideoId(String id) { return id.matches("[A-Za-z0-9_-]{11}"); }
@@ -43,6 +44,9 @@ class Comments2019Check {
     static boolean isPolish() { return false; }
     static long parseCount(String value) { return value.isEmpty() ? 0 : Long.parseLong(value); }
     static String relativeTime(String s, long now) { return s; }
+    static VideoListProto.Thumbnails browseThumbnails(String url, int w, int h) {
+        return new VideoListProto.Thumbnails();
+    }
     static String avatarOrDefault(String s) { return s.isEmpty() ? "avatar" : s; }
     static AndroidFullNextProto.CommentRenderer commentRenderer(InnertubeEndpoint.Comment comment, long now) {
         return commentRenderer(comment, now, commentReplyEndpoint(comment, now), false, true);
@@ -67,6 +71,7 @@ class Comments2019Check {
     "    private static AndroidFullNextProto.CommentRenderer commentRenderer(\n"
     "            InnertubeEndpoint.Comment comment, long now, byte[] replyEndpoint,",
     "    private static byte[] commentReplyEndpoint(",
+    "    private static byte[] replyComposerHeader(",
     "    static byte[] repliesPage(",
 )) + "\n" + innertube[innertube.index("    private static String commentCountLabel("):
                       innertube.index("\n    }", innertube.index("    private static String commentCountLabel(")) + len("\n    }")] + """
@@ -182,6 +187,16 @@ class Comments2019Check {
         childRenderer = field(field(field(field(section, 1), 62285833), 1), 62285947);
         ProtoReader childButtons = field(field(childRenderer, 10), 66744747);
         check(!has(childButtons, 2), "replies omit message button");
+        response = repliesPage(page, java.util.Collections.singletonList(child), 0, "", true);
+        check(!has(field(field(field(field(field(field(field(field(reader(response), 9), 58173949), 1), 58174010), 4), 49399797), 1), 50195462), 5), "signed-out replies have no composer");
+        check(bool(field(field(field(field(field(field(field(field(field(field(reader(response), 9), 58173949), 1), 58174010), 4), 49399797), 1), 50195462), 1), 62285833), 10), "parent thread hides its divider");
+        section = field(field(field(field(field(field(field(field(reader(response), 9), 58173949), 1), 58174010), 4), 49399797), 1), 50195462);
+        field(section, 1);
+        check(bool(field(field(section, 1), 62285833), 10), "reply thread hides its divider");
+        YouTubeAuth.signed = true;
+        response = repliesPage(page, java.util.Collections.singletonList(child), 0, "", true);
+        check(has(field(field(field(field(field(field(field(field(field(field(field(field(reader(response), 9), 58173949), 1), 58174010), 4), 49399797), 1), 50195462), 5), 105977417), 2), 93764576), 4), "signed-in replies have a composer");
+        YouTubeAuth.signed = false;
         c.replyToken = "";
         countButton = field(field(field(field(reader(commentThread(c, 0).toByteArray()), 2),
                 65060753), 8), 65153809);

@@ -1222,7 +1222,14 @@ public class InnertubeEndpoint implements Endpoint {
                     thread.put("voteStatus", like.endsWith("_LIKED") ? "LIKE"
                             : like.endsWith("_DISLIKED") ? "DISLIKE" : "INDIFFERENT");
                     String heart = state.optString("heartState", "");
-                    thread.put("creatorHearted", heart.endsWith("_HEARTED") && !heart.endsWith("UNHEARTED"));
+                    if (!heart.isEmpty()) {
+                        thread.put("creatorHearted", heart.endsWith("_HEARTED") && !heart.endsWith("UNHEARTED"));
+                    }
+                }
+                // Signed-in responses can omit heartState; the toolbar's creator avatar then marks a heart.
+                if (!thread.has("creatorHearted")
+                        && !thread.optString("creatorThumbnailUrl", "").isEmpty()) {
+                    thread.put("creatorHearted", true);
                 }
             }
         } catch (JSONException e) {

@@ -3228,10 +3228,15 @@ public final class AndroidFullNextProto {
         private byte[] mRawReplies;
         public CommentThreadRenderer setRawReplies(byte[] value) { mRawReplies = value; return this; }
 
+        // Hand-added: the app's Lartg field 10 (bool) hides the line drawn under the thread.
+        private boolean mHideDivider;
+        public CommentThreadRenderer setHideDivider(boolean value) { mHideDivider = value; return this; }
+
         @Override
         public void writeTo(ProtoWriter writer) {
             if (mComment != null) writer.writeMessage(1, mComment);
             if (mRawReplies != null) writer.writeBytes(2, mRawReplies);
+            if (mHideDivider) writer.writeBool(10, true);
         }
 
         @Override
