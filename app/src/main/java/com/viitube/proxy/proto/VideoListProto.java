@@ -648,14 +648,51 @@ public final class VideoListProto {
                 return message;
             }
         }
+        /** proto: browse_proto.browseNavigation.urlData */
+        public static final class UrlData extends ProtoMessage {
+            private String mUrl = "";
+            public UrlData setUrl(String value) { mUrl = value == null ? "" : value; return this; }
+            public String getUrl() { return mUrl; }
+
+            @Override
+            public void writeTo(ProtoWriter writer) {
+                if (mUrl.length() > 0) writer.writeString(1, mUrl);
+            }
+
+            @Override
+            public void mergeFrom(ProtoReader reader) throws java.io.IOException {
+                while (reader.hasMore()) {
+                    int tag = reader.readTag();
+                    switch (tag >>> 3) {
+                        case 1:
+                            if ((tag & 7) != 2) { reader.skip(tag); break; }
+                            mUrl = reader.readString();
+                            break;
+                        default:
+                            reader.skip(tag);
+                    }
+                }
+            }
+
+            public static UrlData parseFrom(byte[] data) throws java.io.IOException {
+                UrlData message = new UrlData();
+                message.mergeFrom(new ProtoReader(data, 0, data.length));
+                return message;
+            }
+        }
         private VideoListProto.BrowseNavigation.BrowseData mData;
+        private VideoListProto.BrowseNavigation.UrlData mUrl;
         public BrowseNavigation setData(VideoListProto.BrowseNavigation.BrowseData value) { mData = value; return this; }
         public VideoListProto.BrowseNavigation.BrowseData getData() { return mData; }
         public boolean hasData() { return mData != null; }
+        public BrowseNavigation setUrl(VideoListProto.BrowseNavigation.UrlData value) { mUrl = value; return this; }
+        public VideoListProto.BrowseNavigation.UrlData getUrl() { return mUrl; }
+        public boolean hasUrl() { return mUrl != null; }
 
         @Override
         public void writeTo(ProtoWriter writer) {
             if (mData != null) writer.writeMessage(48687626, mData);
+            if (mUrl != null) writer.writeMessage(49679253, mUrl);
         }
 
         @Override
@@ -667,6 +704,11 @@ public final class VideoListProto {
                         if ((tag & 7) != 2) { reader.skip(tag); break; }
                         if (mData == null) mData = new VideoListProto.BrowseNavigation.BrowseData();
                         mData.mergeFrom(reader.readMessage());
+                        break;
+                    case 49679253:
+                        if ((tag & 7) != 2) { reader.skip(tag); break; }
+                        if (mUrl == null) mUrl = new VideoListProto.BrowseNavigation.UrlData();
+                        mUrl.mergeFrom(reader.readMessage());
                         break;
                     default:
                         reader.skip(tag);
@@ -3727,6 +3769,7 @@ public final class VideoListProto {
                 private final java.util.List<VideoListProto.TextRuns> mSubscribeCount = new java.util.ArrayList<VideoListProto.TextRuns>();
                 private final java.util.List<VideoListProto.Thumbnails> mFullresBanners = new java.util.ArrayList<VideoListProto.Thumbnails>();
                 private final java.util.List<VideoListProto.Thumbnails> mMobileBanners = new java.util.ArrayList<VideoListProto.Thumbnails>();
+                private VideoListProto.BrowseNavigation mProfileEditor;
                 private final java.util.List<VideoListProto.TextRuns> mChannelHandle = new java.util.ArrayList<VideoListProto.TextRuns>();
                 private int mRenderStyle = 0;
                 public C4Header setChannelId(String value) { mChannelId = value == null ? "" : value; return this; }
@@ -3789,6 +3832,9 @@ public final class VideoListProto {
                 public java.util.List<VideoListProto.Thumbnails> getMobileBannersList() { return mMobileBanners; }
                 public int getMobileBannersCount() { return mMobileBanners.size(); }
                 public VideoListProto.Thumbnails getMobileBanners(int index) { return mMobileBanners.get(index); }
+                public C4Header setProfileEditor(VideoListProto.BrowseNavigation value) { mProfileEditor = value; return this; }
+                public VideoListProto.BrowseNavigation getProfileEditor() { return mProfileEditor; }
+                public boolean hasProfileEditor() { return mProfileEditor != null; }
                 public C4Header addChannelHandle(VideoListProto.TextRuns value) {
                     if (value == null) throw new NullPointerException("channelHandle");
                     mChannelHandle.add(value);
@@ -3811,6 +3857,7 @@ public final class VideoListProto {
                     for (int i = 0; i < mSubscribeCount.size(); i++) writer.writeMessage(22, mSubscribeCount.get(i));
                     for (int i = 0; i < mFullresBanners.size(); i++) writer.writeMessage(24, mFullresBanners.get(i));
                     for (int i = 0; i < mMobileBanners.size(); i++) writer.writeMessage(25, mMobileBanners.get(i));
+                    if (mProfileEditor != null) writer.writeMessage(39, mProfileEditor);
                     for (int i = 0; i < mChannelHandle.size(); i++) writer.writeMessage(59, mChannelHandle.get(i));
                     if (mRenderStyle != 0) writer.writeInt32(60, mRenderStyle);
                 }
@@ -3855,6 +3902,11 @@ public final class VideoListProto {
                             case 25:
                                 if ((tag & 7) != 2) { reader.skip(tag); break; }
                                 { VideoListProto.Thumbnails item = new VideoListProto.Thumbnails(); item.mergeFrom(reader.readMessage()); mMobileBanners.add(item); }
+                                break;
+                            case 39:
+                                if ((tag & 7) != 2) { reader.skip(tag); break; }
+                                if (mProfileEditor == null) mProfileEditor = new VideoListProto.BrowseNavigation();
+                                mProfileEditor.mergeFrom(reader.readMessage());
                                 break;
                             case 59:
                                 if ((tag & 7) != 2) { reader.skip(tag); break; }

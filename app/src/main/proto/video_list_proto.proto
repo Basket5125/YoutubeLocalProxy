@@ -59,7 +59,11 @@ message browseNavigation {
         string params = 3;
         string canonicalBaseUrl = 4;
     }
+    message urlData {
+        string url = 1;
+    }
     optional browseData data = 48687626;
+    optional urlData url = 49679253;
 }
 message authorData {
     message authorDataContent {
@@ -359,6 +363,7 @@ message root {
             repeated textRuns subscribeCount = 22;
             repeated thumbnails fullresBanners = 24;
             repeated thumbnails mobileBanners = 25;
+            optional browseNavigation profileEditor = 39;
             repeated textRuns channelHandle = 59;
             int32 renderStyle = 60; // 2 usually sent in this field
         }

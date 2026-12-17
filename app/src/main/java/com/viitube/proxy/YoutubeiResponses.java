@@ -1300,6 +1300,17 @@ final class YoutubeiResponses {
     /** Apps from this version on get the Community tab of a channel. */
     static final int COMMUNITY_TAB_VERSION = 11;
 
+    private static void channelOwnerActions(VideoListProto.Root.HeaderRender.C4Header header,
+                                            boolean own, boolean client2019, String channelId) {
+        if (own && client2019) {
+            // Field 39 shows the native gear and reserves its row's space. The old in-app
+            // editor API is unsupported, so open Studio's channel details editor instead.
+            header.setProfileEditor(new VideoListProto.BrowseNavigation().setUrl(
+                    new VideoListProto.BrowseNavigation.UrlData().setUrl(
+                            "https://studio.youtube.com/channel/" + channelId + "/editing/details")));
+        }
+    }
+
     static byte[] channel(ChannelEndpoint.ChannelInfo info, List<InnertubeEndpoint.Video> uploads,
                           List<ChannelEndpoint.PlaylistSummary> playlists, long now,
                           String uploadsToken, List<ChannelEndpoint.Post> posts,
@@ -1342,6 +1353,7 @@ final class YoutubeiResponses {
         // No subscribe button on the account's own channel.
         boolean own = YouTubeAuth.signedIn() && channelId.equals(YouTubeAuth.ownChannel());
         if (!own) c4.addSubscribeButton(new VideoListProto.SubscribeButtonData().addContent(subscribe));
+        channelOwnerActions(c4, own, isClient143853(), channelId);
         if (!info.banner.isEmpty()) c4.addMobileBanners(browseThumbnails(info.banner, 1060, 175));
         VideoListProto.Root.HeaderRender header = new VideoListProto.Root.HeaderRender().addChannelHeader(c4);
 
