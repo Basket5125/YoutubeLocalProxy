@@ -1095,6 +1095,8 @@ public class InnertubeEndpoint implements Endpoint {
         String likeCount = "";
         /** The number of replies as YouTube wrote it, empty when none. */
         String replyCount = "";
+        /** The continuation for this comment's replies, as returned by YouTube. */
+        String replyToken = "";
         /** youtube.com's performCommentActionEndpoint tokens of the comment's toolbar. */
         String likeAction = "";
         String unlikeAction = "";
@@ -1122,6 +1124,7 @@ public class InnertubeEndpoint implements Endpoint {
             result.published = published;
             result.likeCount = likeCount;
             result.replyCount = replyCount;
+            result.replyToken = replyToken;
             result.likeAction = likeAction;
             result.unlikeAction = unlikeAction;
             result.dislikeAction = dislikeAction;
@@ -1481,7 +1484,7 @@ public class InnertubeEndpoint implements Endpoint {
         }
     }
 
-    /** The token of a continuationItemRenderer under {@code node}: its endpoint, or its "Show more" button. */
+    /** The replies continuation, either in a continuation item or the view-replies button. */
     private static String replyContinuation(Object node) {
         List<JSONObject> items = new ArrayList<JSONObject>();
         collectObjects(node, "continuationItemRenderer", items, 4);
@@ -1497,6 +1500,16 @@ public class InnertubeEndpoint implements Endpoint {
             String token = command == null ? "" : command.optString("token", "");
             if (!token.isEmpty()) return token;
         }
+        List<JSONObject> buttons = new ArrayList<JSONObject>();
+        collectObjects(node, "viewReplies", buttons, 4);
+        for (JSONObject button : buttons) {
+            List<JSONObject> commands = new ArrayList<JSONObject>();
+            collectObjects(button, "continuationCommand", commands, 4);
+            for (JSONObject command : commands) {
+                String token = command.optString("token", "");
+                if (!token.isEmpty()) return token;
+            }
+        }
         return "";
     }
 
@@ -1509,9 +1522,18 @@ public class InnertubeEndpoint implements Endpoint {
 
     /** Up to {@code limit} replies of a comment, oldest first, as youtube.com lists them. */
     static List<Comment> replies(String commentId, int limit, Config config) throws Exception {
+        return replies(commentId, "", limit, config);
+    }
+
+    static List<Comment> replies(String commentId, String replyToken, int limit, Config config)
+            throws Exception {
         String first;
         synchronized (REPLY_TOKENS) {
             first = REPLY_TOKENS.get(commentId);
+            if ((first == null || first.isEmpty()) && !replyToken.isEmpty()) {
+                first = replyToken;
+                REPLY_TOKENS.put(commentId, first);
+            }
         }
         List<Comment> out = new ArrayList<Comment>();
         if (first == null) return out;
@@ -1575,6 +1597,10 @@ public class InnertubeEndpoint implements Endpoint {
         for (JSONObject thread : threads) {
             Comment comment = parseComment(thread);
             if (comment.text.isEmpty() && comment.author.isEmpty()) continue;
+            synchronized (REPLY_TOKENS) {
+                String token = REPLY_TOKENS.get(comment.id);
+                if (token != null) comment.replyToken = token;
+            }
             boolean known = false;
             for (Comment seen : loaded.comments) {
                 if (!comment.id.isEmpty() && comment.id.equals(seen.id)) {

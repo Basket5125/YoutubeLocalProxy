@@ -594,6 +594,7 @@ public class YoutubeiEndpoint implements Endpoint {
     private static final String TOP_COMMENTS_SORT_TOKEN = "cs";
     /** Top comments continued in their own section (apps from 12 on). */
     private static final String SECTION_COMMENTS_TOKEN = "ci";
+    private static final String REPLIES_TOKEN = "cr";
 
     /** The reload tokens of the comments' sort menu: top comments, newest first. */
     static String commentsSortToken(String videoId, boolean newest) {
@@ -741,8 +742,13 @@ public class YoutubeiEndpoint implements Endpoint {
         int version = clientMajorVersion(request, session);
         String gl = InnertubeEndpoint.popularRegion(requestRegion(request), config);
         if (!request.getContinuation().isEmpty()) {
+            String[] token = parseToken(request.getContinuation());
+            if (token != null && REPLIES_TOKEN.equals(token[0])) {
+                return repliesPage(token[2], tokenOffset(token), config);
+            }
             return browseContinuation(request.getContinuation(), config, context);
         }
+        if (id.startsWith(ReplyPage.PREFIX)) return repliesPage(id, 0, config);
         if (id.isEmpty()) id = "FEwhat_to_watch";
         long now = System.currentTimeMillis();
         android.util.Log.i(TAG, "browse " + id + " (app " + version + ", " + gl + ")");
@@ -1498,7 +1504,7 @@ public class YoutubeiEndpoint implements Endpoint {
                 + (plusComments ? "_plus" : "")
                 + (version >= 14 ? "_v14" : "")
                 + (YoutubeiResponses.isClient143853()
-                        ? "_comments19v3_chips2_category1_hashtag3_" + Integer.toHexString(YoutubeiResponses.tr("Related").hashCode()) : "")
+                        ? "_comments19v4_chips2_category1_hashtag3_" + Integer.toHexString(YoutubeiResponses.tr("Related").hashCode()) : "")
                 + (playlistId.isEmpty() ? "" : "_" + playlistId + "_" + playlistIndex);
         // The subscribe button shows the account's real state, so the answer is per version of it.
         AccountActions.refreshSubscriptions(config);
@@ -1596,7 +1602,7 @@ public class YoutubeiEndpoint implements Endpoint {
         int offset = tokenOffset(token);
         boolean newest = NEWEST_COMMENTS_TOKEN.equals(token[0]);
         String key = "comments_" + videoId + "_" + offset + "_" + token[0]
-                + (YoutubeiResponses.isClient143853() ? "_2019v4" : "")
+                + (YoutubeiResponses.isClient143853() ? "_2019v5" : "")
                 + (YouTubeAuth.signedIn() ? "_a" : "");
         byte[] cached = cached(context, key, 15L * 60 * 1000);
         if (cached != null) return protobuf(cached);
@@ -1769,6 +1775,24 @@ public class YoutubeiEndpoint implements Endpoint {
 
     /** Comments per page; the apps ask for the next ones as the list is scrolled. */
     private static final int COMMENT_PAGE = 20;
+
+    private NanoHTTPD.Response repliesPage(String browseId, int offset, Config config) throws Exception {
+        ReplyPage page = ReplyPage.parse(browseId);
+        List<InnertubeEndpoint.Comment> loaded = InnertubeEndpoint.replies(
+                page.commentId, page.replyToken, offset + COMMENT_PAGE, config);
+        List<InnertubeEndpoint.Comment> replies = new ArrayList<InnertubeEndpoint.Comment>();
+        for (int i = offset; i < loaded.size() && replies.size() < COMMENT_PAGE; i++) {
+            InnertubeEndpoint.Comment reply = loaded.get(i).copy();
+            reply.videoId = page.videoId;
+            replies.add(reply);
+        }
+        resolveCommentNames(replies, config);
+        InnertubeEndpoint.completeCommentCreatorAvatars(page.videoId, replies);
+        boolean more = InnertubeEndpoint.hasMoreReplies(page.commentId, offset + replies.size());
+        String next = nextToken(REPLIES_TOKEN, offset, replies.size(), more, browseId);
+        return protobuf(YoutubeiResponses.repliesPage(page, replies, System.currentTimeMillis(),
+                next, offset == 0));
+    }
 
     /** More related videos under a video, following YouTube's own continuations. */
     private NanoHTTPD.Response relatedContinuation(String token, Config config, Context context)

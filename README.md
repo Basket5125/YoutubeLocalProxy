@@ -455,6 +455,10 @@ YouTube rather than guessed from the page just sent. The data is the same lookup
 comment feed uses, which today means YouTube's comment entities rather than the old renderers. With comments switched off the token stays with the related videos and
 that list is the endless one again.
 
+On 14.38.53, a comment with a YouTube replies continuation can open the native Replies panel,
+including while signed out. The panel loads the parent comment and pages of replies; its
+availability and appearance on a device have not yet been verified.
+
 Every section is its own entry of the section list. The app reads an entry as a single renderer
 and merges what arrives inside one of them, so sections written into the same entry become one
 section and two headers become a single header.

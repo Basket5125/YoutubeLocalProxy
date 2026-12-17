@@ -17,6 +17,7 @@ def extract(signature):
 
 java = """
 import com.viitube.proxy.proto.*;
+import java.util.List;
 class Comments2019Check {
     static final int ICON_LIKE = 1, ICON_LIKE_SELECTED = 2, ICON_DISLIKE = 3,
         ICON_DISLIKE_SELECTED = 4, ICON_COMMENT = 243, ICON_SHARE = 100,
@@ -31,7 +32,7 @@ class Comments2019Check {
         static class Comment {
             String id = "Ugz123", videoId = "abcdefghijk", author = "Creator",
                 authorId = "", avatar = "", text = "Hello", published = "1 month ago",
-                likeCount = "766", replyCount = "13", likeAction = "", unlikeAction = "",
+                likeCount = "766", replyCount = "13", replyToken = "youtube-replies", likeAction = "", unlikeAction = "",
                 dislikeAction = "", undislikeAction = "", voteStatus = "", likeCountLiked = "", pinnedText = "",
                 creatorThumbnail = "https://example.com/creator.jpg", heartTooltip = "Creator hearted this";
             boolean creatorHearted, authorIsCreator;
@@ -41,6 +42,11 @@ class Comments2019Check {
     static String tr(String s) { return s; }
     static String relativeTime(String s, long now) { return s; }
     static String avatarOrDefault(String s) { return s.isEmpty() ? "avatar" : s; }
+    static AndroidFullNextProto.CommentThreadRenderer commentThread(InnertubeEndpoint.Comment comment, long now) {
+        return new AndroidFullNextProto.CommentThreadRenderer().setComment(
+                new AndroidFullNextProto.CommentThreadRenderer.CommentWrapper()
+                        .setComment(commentRenderer(comment, now)));
+    }
 """ + "\n".join(extract(s) for s in (
     "    private static byte[] rawField(",
     "    private static byte[] formattedBytes(",
@@ -56,7 +62,11 @@ class Comments2019Check {
     "    private static AndroidFullNextProto.TextRuns nextRuns(",
     "    private static AndroidFullNextProto.Thumbnails nextThumbnails(",
     "    private static AndroidFullNextProto.BrowseNavigation nextChannelNavigation(",
-    "    private static AndroidFullNextProto.CommentRenderer commentRenderer(",
+    "    private static AndroidFullNextProto.CommentRenderer commentRenderer(\n"
+    "            InnertubeEndpoint.Comment comment, long now) {",
+    "    private static AndroidFullNextProto.CommentRenderer commentRenderer(\n"
+    "            InnertubeEndpoint.Comment comment, long now, boolean enableReplies) {",
+    "    static byte[] repliesPage(",
 )) + "\n" + innertube[innertube.index("    private static String commentCountLabel("):
                       innertube.index("\n    }", innertube.index("    private static String commentCountLabel(")) + len("\n    }")] + """
     static void check(boolean value, String message) {
@@ -112,6 +122,22 @@ class Comments2019Check {
         field(field(like, 17), 49706687);
         ProtoReader reply = field(field(field(field(reader(raw), 10), 66744747), 2), 65153809);
         check(string(field(field(reply, 5), 1), 1).equals("13"), "signed-out reply count");
+        reply = field(field(field(field(reader(raw), 10), 66744747), 2), 65153809);
+        ProtoReader command = field(field(reply, 9), 141942083);
+        String replyId = string(command, 1);
+        ReplyPage page = ReplyPage.parse(replyId);
+        check(page.videoId.equals("abcdefghijk") && page.commentId.equals("Ugz123")
+                && page.replyToken.equals("youtube-replies"), "reply browse data");
+        ProtoReader parent = field(field(reader(page.parent), 1), 62285947);
+        check(string(parent, 9).equals("Ugz123"), "parent comment is included");
+        byte[] response = repliesPage(page, java.util.Collections.singletonList(c), 0, "next", true);
+        ProtoReader tab = field(field(field(field(reader(response), 9), 58173949), 1), 58174010);
+        ProtoReader list = field(field(tab, 4), 49399797);
+        ProtoReader section = field(field(list, 1), 50195462);
+        check(string(field(field(field(field(section, 1), 62285833), 1), 62285947), 9)
+                .equals("Ugz123"), "reply page contains parent");
+        response = repliesPage(page, java.util.Collections.singletonList(c), 0, "", false);
+        field(field(reader(response), 10), 49399797);
         field(field(field(field(buttons, 7), 79971800), 7), 49706687);
         check(string(field(field(reader(raw), 28), 1), 1).equals("766"), "signed-out likes");
         c.pinnedText = "Pinned by Creator";
@@ -143,9 +169,11 @@ class Comments2019Check {
         raw = commentRenderer(c, 0).toByteArray();
         like = field(field(field(field(reader(raw), 10), 66744747), 1), 79971800);
         check(string(field(field(like, 7), 65929205), 1).equals("like"), "signed-in action");
+        field(field(field(field(field(field(reader(raw), 10), 66744747), 2), 65153809), 9), 141942083);
         field(field(field(field(reader(raw), 10), 66744747), 15), 128905810);
         c.likeAction = "";
         raw = commentRenderer(c, 0).toByteArray();
+        field(field(field(field(field(field(reader(raw), 10), 66744747), 2), 65153809), 9), 141942083);
         field(field(field(field(reader(raw), 10), 66744747), 15), 128905810);
         c.likeAction = "like";
         modern = false;
@@ -201,9 +229,16 @@ public class Base64 {
     public static String encodeToString(byte[] data, int flags) {
         return java.util.Base64.getUrlEncoder().encodeToString(data);
     }
+    public static byte[] decode(String value, int flags) {
+        return java.util.Base64.getUrlDecoder().decode(value);
+    }
 }
 """)
+    reply_page = directory / "ReplyPage.java"
+    reply_page.write_text((proxy / "ReplyPage.java").read_text().replace(
+        "package com.viitube.proxy;", "").replace(
+        "InnertubeEndpoint.isValidVideoId", "Comments2019Check.InnertubeEndpoint.isValidVideoId"))
     subprocess.run(["javac", "-d", str(directory), *(str(p) for p in proto.glob("*.java")),
-                    str(test), str(base64)], check=True)
+                    str(test), str(base64), str(reply_page)], check=True)
     subprocess.run(["java", "-cp", str(directory), "Comments2019Check"], check=True)
 print("2019 comment checks passed")

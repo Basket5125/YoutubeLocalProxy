@@ -51,6 +51,7 @@ class CommentBadgeCheck {
 """ + "\n".join(extract(s) for s in (
     "    static final class Comment {",
     "    private static void attachToolbars(",
+    "    private static String replyContinuation(",
     "    private static String commandAction(",
     "    private static JSONObject findLabel(",
     "    private static Comment parseComment(",
@@ -91,6 +92,16 @@ class CommentBadgeCheck {
         if (!value) throw new AssertionError(message);
     }
     public static void main(String[] args) throws Exception {
+        JSONObject direct = new JSONObject().put("viewReplies",
+                new JSONObject().put("buttonRenderer", new JSONObject().put("command",
+                        new JSONObject().put("continuationCommand",
+                                new JSONObject().put("token", "direct-token")))));
+        check(replyContinuation(direct).equals("direct-token"), "view replies token");
+        JSONObject item = new JSONObject().put("continuationItemRenderer",
+                new JSONObject().put("continuationEndpoint", new JSONObject().put("continuationCommand",
+                        new JSONObject().put("token", "next-token"))));
+        check(replyContinuation(item).equals("next-token"), "reply continuation item token");
+        check(replyContinuation(new JSONObject()).isEmpty(), "missing reply token");
         JSONArray mutations = new JSONArray()
                 .put(entity("second", "s2", false))
                 .put(state("s1", "TOOLBAR_HEART_STATE_HEARTED"))
