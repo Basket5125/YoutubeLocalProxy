@@ -41,7 +41,8 @@ public class IconEndpoint implements Endpoint {
         } else if (name.equals("subscriptions-sharp-2019.png")) {
             if (nativeSubscriptions == null) nativeSubscriptions = drawNativeSubscriptions();
             png = nativeSubscriptions;
-        } else if (name.equals("subscriptions.png") || name.equals("subscriptions-2019.png")) {
+        } else if (name.equals("subscriptions.png") || name.equals("subscriptions-2019.png")
+                || name.equals("subscriptions-original-2019.png")) {
             if (subscriptions == null) subscriptions = drawSubscriptions();
             png = subscriptions;
         } else if (name.startsWith("category_") && name.endsWith(".png")) {

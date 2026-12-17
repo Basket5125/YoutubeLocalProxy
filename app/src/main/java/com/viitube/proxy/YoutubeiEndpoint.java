@@ -1965,12 +1965,27 @@ public class YoutubeiEndpoint implements Endpoint {
             // What is searched for is what the home feed is built out of later on.
             TasteProfile.get(context).rememberSearch(query);
         }
+        if (YoutubeiResponses.isClient143853()) AccountActions.refreshSubscriptions(config);
         String key = "search_" + query + "_" + offset + (continuation ? "_more" : "")
-                + (YoutubeiResponses.isClient143853() ? "_share14" : "");
+                + (YoutubeiResponses.isClient143853() ? "_channel14v2" : "")
+                + (YoutubeiResponses.isClient143853() && YouTubeAuth.signedIn()
+                    ? "_s" + AccountActions.subscriptionsVersion() : "");
         byte[] cached = cached(context, key, 30L * 60 * 1000);
         if (cached != null) return protobuf(cached);
         InnertubeEndpoint.SearchPage page = InnertubeEndpoint.searchPage(query, offset + 1, PAGE_SIZE,
                 config, context);
+        boolean countsLoaded = true;
+        if (YoutubeiResponses.isClient143853()) {
+            for (InnertubeEndpoint.SearchChannel channel : page.channels) {
+                if (!channel.videos.isEmpty()) continue;
+                try {
+                    channel.videos = ChannelEndpoint.fetchProfileInfo(channel.id, config).uploads;
+                } catch (Exception e) {
+                    android.util.Log.w(TAG, "Could not load video count for " + channel.id, e);
+                    countsLoaded = false;
+                }
+            }
+        }
         List<InnertubeEndpoint.Video> videos = InnertubeEndpoint.completeFeedVideos(page.videos);
         // Entries that were skipped still count, so the next page starts after them.
         String next = videos.isEmpty() ? ""
@@ -1978,7 +1993,7 @@ public class YoutubeiEndpoint implements Endpoint {
         long now = System.currentTimeMillis();
         byte[] answer = continuation ? YoutubeiResponses.searchContinuation(videos, now, next)
                 : YoutubeiResponses.search(videos, page.channels, page.playlists, now, next);
-        if (!videos.isEmpty()) store(context, key, answer);
+        if (!videos.isEmpty() && countsLoaded) store(context, key, answer);
         return protobuf(answer);
     }
 

@@ -91,7 +91,7 @@ class SignedOutSubscriptionsCheck {
         if (nativeArt) {
             ProtoReader icon = field(field(bytes, 7), 1);
             check(icon.readTag() == 10 && icon.readString().equals(
-                "http://127.0.0.1:8080/proxy/icon/subscriptions-sharp-2019.png"),
+                "http://127.0.0.1:8080/proxy/icon/subscriptions-original-2019.png"),
                 "native subscription artwork");
         } else {
             ProtoReader icon = field(field(bytes, 7), 1);
@@ -135,7 +135,8 @@ class SignedOutSubscriptionsCheck {
 
 assert "YoutubeiResponses.subscriptions(YouTubeAuth.signedIn())" in endpoint
 assert 'name.equals("subscriptions-2019.png")' in icons
-assert 'name.equals("subscriptions-sharp-2019.png")' in icons
+assert 'name.equals("subscriptions-original-2019.png")' in icons
+assert 'if (subscriptions == null) subscriptions = drawSubscriptions();' in icons
 with tempfile.TemporaryDirectory() as directory:
     directory = Path(directory)
     test = directory / "SignedOutSubscriptionsCheck.java"

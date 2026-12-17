@@ -1148,7 +1148,7 @@ final class YoutubeiResponses {
         promo.writeBytes(1, formattedBytes(tr("Don't miss new videos")));
         promo.writeBytes(2, formattedBytes(tr("Sign in to see updates from your favourite YouTube channels")));
         if (isClient143853()) {
-            promo.writeMessage(7, browseThumbnails("http://127.0.0.1:8080/proxy/icon/subscriptions-sharp-2019.png", 200, 200));
+            promo.writeMessage(7, browseThumbnails("http://127.0.0.1:8080/proxy/icon/subscriptions-original-2019.png", 200, 200));
         } else {
             promo.writeMessage(7, browseThumbnails("http://127.0.0.1:8080/proxy/icon/subscriptions-2019.png", 200, 200));
         }
@@ -1911,14 +1911,46 @@ final class YoutubeiResponses {
                 .setId(channel.id)
                 .setName(searchRuns(channel.name))
                 .setAvatar(searchThumbnails(avatarOrDefault(channel.avatar), 88, 88))
-                .setAvatar2(searchThumbnails(avatarOrDefault(channel.avatar), 176, 176))
                 .setNavigation(new AndroidSearchProto.BrowseNavigation().addData(
                         new AndroidSearchProto.BrowseNavigation.BrowseData()
                                 .setBrowseId(channel.id)
                                 .setCanonicalBaseUrl("/channel/" + channel.id)));
         String subscribers = subscriberText(channel.subscribers);
-        if (!subscribers.isEmpty()) renderer.setSubCount(searchRuns(subscribers));
-        if (!channel.handle.isEmpty()) renderer.setHandle(searchRuns(channel.handle));
+        if (isClient143853()) {
+            String counts = subscribers;
+            if (!channel.videos.isEmpty()) {
+                String videos = channel.videos.matches("[0-9][0-9, .]*")
+                        ? videoCount(channel.videos) : channel.videos;
+                counts += (counts.isEmpty() ? "" : " · ") + videos;
+            }
+            if (!counts.isEmpty()) renderer.setSubCount(searchRuns(counts));
+            boolean own = YouTubeAuth.signedIn() && channel.id.equals(YouTubeAuth.ownChannel());
+            if (!own) {
+                VideoListProto.SubscribeButtonData.SubContents subscribe =
+                        new VideoListProto.SubscribeButtonData.SubContents()
+                                .setChannelId(channel.id)
+                                .setInt3(YouTubeAuth.signedIn() && AccountActions.isSubscribed(channel.id) ? 1 : 0)
+                                .setInt4(1).setInt6(0).setInt8(0)
+                                .addSubscribeButton(browseRunsBold("SUBSCRIBE"))
+                                .addSubscribedLabel(browseRunsBold("SUBSCRIBED"))
+                                .addSubscribeLabel(browseRunsBold("SUBSCRIBE"))
+                                .addUnsubscribeLabel(browseRunsBold("UNSUBSCRIBE"))
+                                .addAction(new VideoListProto.SubscribeButtonData.SubContents.SubAction().addSubscr1(
+                                        new VideoListProto.SubscribeButtonData.SubContents.SubAction.Sub1()
+                                                .setId(channel.id).setParams("b")))
+                                .addAction(new VideoListProto.SubscribeButtonData.SubContents.SubAction().addSubscr2(
+                                        new VideoListProto.SubscribeButtonData.SubContents.SubAction.Sub2()
+                                                .setId(channel.id).setParams("c")))
+                                .setIdentifier("search-subscribe");
+                renderer.setSubscribeButton(new VideoListProto.SubscribeButtonData()
+                        .addContent(subscribe).toByteArray());
+            }
+            renderer.setMenu(shareMenu("https://www.youtube.com/channel/" + channel.id));
+        } else {
+            if (!subscribers.isEmpty()) renderer.setSubCount(searchRuns(subscribers));
+            if (!channel.handle.isEmpty()) renderer.setHandle(searchRuns(channel.handle));
+            renderer.setMenu(searchThumbnails(avatarOrDefault(channel.avatar), 176, 176).toByteArray());
+        }
         return renderer;
     }
 

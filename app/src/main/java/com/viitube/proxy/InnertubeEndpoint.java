@@ -431,6 +431,7 @@ public class InnertubeEndpoint implements Endpoint {
         String name = "";
         String handle = "";
         String subscribers = "";
+        String videos = "";
         String avatar = "";
     }
 
@@ -672,6 +673,8 @@ public class InnertubeEndpoint implements Endpoint {
                 if (channel.handle.isEmpty()) channel.handle = value;
             } else if (value.toLowerCase(Locale.US).contains("subscriber")) {
                 if (channel.subscribers.isEmpty()) channel.subscribers = value;
+            } else if (value.toLowerCase(Locale.US).contains("video")) {
+                if (channel.videos.isEmpty()) channel.videos = value;
             }
         }
         channel.avatar = absoluteUrl(thumbnail(renderer));

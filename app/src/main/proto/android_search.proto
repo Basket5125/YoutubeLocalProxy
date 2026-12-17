@@ -75,7 +75,9 @@ message channelRenderer {
     optional textRuns handle = 5;
     optional browseNavigation navigation = 6;
     optional textRuns name = 9;
-    optional thumbnails avatar2 = 16;
+    // channelRenderer field 11 is the native subscribe-button union, field 16 the menu union.
+    optional bytes subscribeButton = 11;
+    optional bytes menu = 16;
 }
 // The app asks for the next page when the last result is on screen: it takes the token out of
 // the section list's continuations and sends it back, and expects the answer in

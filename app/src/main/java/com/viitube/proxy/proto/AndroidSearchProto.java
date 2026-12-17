@@ -710,7 +710,10 @@ public final class AndroidSearchProto {
         private AndroidSearchProto.TextRuns mHandle;
         private AndroidSearchProto.BrowseNavigation mNavigation;
         private AndroidSearchProto.TextRuns mName;
-        private AndroidSearchProto.Thumbnails mAvatar2;
+        private byte[] mSubscribeButton = EMPTY_BYTES;
+        private boolean hasSubscribeButton;
+        private byte[] mMenu = EMPTY_BYTES;
+        private boolean hasMenu;
         public ChannelRenderer setId(String value) { mId = value == null ? "" : value; return this; }
         public String getId() { return mId; }
         public ChannelRenderer setAvatar(AndroidSearchProto.Thumbnails value) { mAvatar = value; return this; }
@@ -731,9 +734,12 @@ public final class AndroidSearchProto {
         public ChannelRenderer setName(AndroidSearchProto.TextRuns value) { mName = value; return this; }
         public AndroidSearchProto.TextRuns getName() { return mName; }
         public boolean hasName() { return mName != null; }
-        public ChannelRenderer setAvatar2(AndroidSearchProto.Thumbnails value) { mAvatar2 = value; return this; }
-        public AndroidSearchProto.Thumbnails getAvatar2() { return mAvatar2; }
-        public boolean hasAvatar2() { return mAvatar2 != null; }
+        public ChannelRenderer setSubscribeButton(byte[] value) { mSubscribeButton = value == null ? EMPTY_BYTES : value; hasSubscribeButton = true; return this; }
+        public byte[] getSubscribeButton() { return mSubscribeButton; }
+        public boolean hasSubscribeButton() { return hasSubscribeButton; }
+        public ChannelRenderer setMenu(byte[] value) { mMenu = value == null ? EMPTY_BYTES : value; hasMenu = true; return this; }
+        public byte[] getMenu() { return mMenu; }
+        public boolean hasMenu() { return hasMenu; }
 
         @Override
         public void writeTo(ProtoWriter writer) {
@@ -744,7 +750,8 @@ public final class AndroidSearchProto {
             if (mHandle != null) writer.writeMessage(5, mHandle);
             if (mNavigation != null) writer.writeMessage(6, mNavigation);
             if (mName != null) writer.writeMessage(9, mName);
-            if (mAvatar2 != null) writer.writeMessage(16, mAvatar2);
+            if (hasSubscribeButton) writer.writeBytes(11, mSubscribeButton);
+            if (hasMenu) writer.writeBytes(16, mMenu);
         }
 
         @Override
@@ -786,10 +793,15 @@ public final class AndroidSearchProto {
                         if (mName == null) mName = new AndroidSearchProto.TextRuns();
                         mName.mergeFrom(reader.readMessage());
                         break;
+                    case 11:
+                        if ((tag & 7) != 2) { reader.skip(tag); break; }
+                        mSubscribeButton = reader.readBytes();
+                        hasSubscribeButton = true;
+                        break;
                     case 16:
                         if ((tag & 7) != 2) { reader.skip(tag); break; }
-                        if (mAvatar2 == null) mAvatar2 = new AndroidSearchProto.Thumbnails();
-                        mAvatar2.mergeFrom(reader.readMessage());
+                        mMenu = reader.readBytes();
+                        hasMenu = true;
                         break;
                     default:
                         reader.skip(tag);

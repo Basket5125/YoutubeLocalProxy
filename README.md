@@ -233,7 +233,7 @@ port, with the same data as the GData feeds:
 | --- | --- |
 | `POST /youtubei/v1/browse` `FEwhat_to_watch` | Home. Apps from version 12 get one Home tab and navigate with the bottom bar (below); version 11 gets Home, Trending and Account tabs above the feed, older apps Home and Music. |
 | `browse` `FEtrending`, `FEmusic` | The popular chart and the region's music chart. |
-| `browse` `FEsubscriptions`, `FElibrary`, `FEaccount` | Bottom-bar pages and account feeds. Versions 13+ are sent a sign-in prompt for signed-out subscriptions; sign in through the proxy's Settings first to supply its account session. For 14.38.53, the proxy renders the client's subscription icon at higher resolution. |
+| `browse` `FEsubscriptions`, `FElibrary`, `FEaccount` | Bottom-bar pages and account feeds. Versions 13+ are sent a sign-in prompt for signed-out subscriptions; sign in through the proxy's Settings first to supply its account session. |
 | `browse` `UC...` (or `@handle`) | Channel header (avatar, banner, subscribers), latest uploads, Videos, Community (apps from version 11) and Playlists tabs. |
 | `browse` `VL...` | Playlist header and up to 100 videos. |
 | `POST /youtubei/v1/next` | Watch page: title, views, date, likes, description, channel with avatar and subscribers, related videos, the queue of the playlist the video is played from and what to play when it ends. |
@@ -279,6 +279,8 @@ These apps ignore two of the messages the 2015-2016 apps used, so they are answe
 - **Subscriptions channel bar.** Versions 13+ are sent larger channel pictures with names and
   an ALL button opening the subscriptions list. Older clients keep their existing channel bar.
   These renderer formats were verified against 14.38.53; rendering may differ in other versions.
+- **Search channel cards.** Version 14.38.53 receives subscriber and video counts when available,
+  a subscribe button, and a menu for sharing the channel.
 - **Library playlists.** Versions 13+ receive two-line rows with square, cropped thumbnails and
   the video count below the title; older clients retain their original compact links. Signed-in
   users also get History, My videos (their channel), and Watch later shortcuts above playlists;
