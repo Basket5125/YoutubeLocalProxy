@@ -1504,7 +1504,7 @@ public class YoutubeiEndpoint implements Endpoint {
                 + (plusComments ? "_plus" : "")
                 + (version >= 14 ? "_v14" : "")
                 + (YoutubeiResponses.isClient143853()
-                        ? "_comments19v6_chips2_category1_hashtag3_" + Integer.toHexString(YoutubeiResponses.tr("Related").hashCode()) : "")
+                        ? "_comments19v7_chips2_category1_hashtag3_" + Integer.toHexString(YoutubeiResponses.tr("Related").hashCode()) : "")
                 + (playlistId.isEmpty() ? "" : "_" + playlistId + "_" + playlistIndex);
         // The subscribe button shows the account's real state, so the answer is per version of it.
         AccountActions.refreshSubscriptions(config);

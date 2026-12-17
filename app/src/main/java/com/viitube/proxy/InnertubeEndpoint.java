@@ -1221,8 +1221,8 @@ public class InnertubeEndpoint implements Endpoint {
                     String like = state.optString("likeState", "");
                     thread.put("voteStatus", like.endsWith("_LIKED") ? "LIKE"
                             : like.endsWith("_DISLIKED") ? "DISLIKE" : "INDIFFERENT");
-                    thread.put("creatorHearted", "TOOLBAR_HEART_STATE_HEARTED".equals(
-                            state.optString("heartState", "")));
+                    String heart = state.optString("heartState", "");
+                    thread.put("creatorHearted", heart.endsWith("_HEARTED") && !heart.endsWith("UNHEARTED"));
                 }
             }
         } catch (JSONException e) {
