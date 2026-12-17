@@ -1228,7 +1228,9 @@ public class InnertubeEndpoint implements Endpoint {
                 }
                 // Signed-in responses can omit heartState; the toolbar's creator avatar then marks a heart.
                 if (!thread.has("creatorHearted")
-                        && !thread.optString("creatorThumbnailUrl", "").isEmpty()) {
+                        && (!thread.optString("creatorThumbnailUrl", "").isEmpty()
+                        || !thread.optString("heartActiveTooltip", "").isEmpty()
+                        || thread.optString("heartState", "").endsWith("_HEARTED"))) {
                     thread.put("creatorHearted", true);
                 }
             }
@@ -2766,6 +2768,7 @@ public class InnertubeEndpoint implements Endpoint {
                             .put("author", author == null ? new JSONObject() : author)
                             .put("toolbarStateKey", properties.optString("toolbarStateKey", ""))
                             .put("creatorThumbnailUrl", toolbar == null ? "" : toolbar.optString("creatorThumbnailUrl", ""))
+                            .put("heartState", toolbar == null ? "" : toolbar.optString("heartState", ""))
                             .put("heartActiveTooltip", toolbar == null ? "" : toolbar.optString("heartActiveTooltip", ""))
                             .put("likeCountA11y", toolbar == null ? "" : toolbar.optString("likeCountA11y", ""))
                             .put("likeCount", toolbar == null ? "" : toolbar.optString("likeCountNotliked", ""))

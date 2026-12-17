@@ -71,7 +71,7 @@ class Comments2019Check {
     "    private static AndroidFullNextProto.CommentRenderer commentRenderer(\n"
     "            InnertubeEndpoint.Comment comment, long now, byte[] replyEndpoint,",
     "    private static byte[] commentReplyEndpoint(",
-    "    private static byte[] replyComposerHeader(",
+    "    private static byte[] replyComposer(",
     "    static byte[] repliesPage(",
 )) + "\n" + innertube[innertube.index("    private static String commentCountLabel("):
                       innertube.index("\n    }", innertube.index("    private static String commentCountLabel(")) + len("\n    }")] + """
@@ -188,14 +188,14 @@ class Comments2019Check {
         ProtoReader childButtons = field(field(childRenderer, 10), 66744747);
         check(!has(childButtons, 2), "replies omit message button");
         response = repliesPage(page, java.util.Collections.singletonList(child), 0, "", true);
-        check(!has(field(field(field(field(field(field(field(field(reader(response), 9), 58173949), 1), 58174010), 4), 49399797), 1), 50195462), 5), "signed-out replies have no composer");
-        check(bool(field(field(field(field(field(field(field(field(field(field(reader(response), 9), 58173949), 1), 58174010), 4), 49399797), 1), 50195462), 1), 62285833), 10), "parent thread hides its divider");
+        ProtoReader signedOutParent = field(field(field(field(field(field(field(field(field(field(reader(response), 9), 58173949), 1), 58174010), 4), 49399797), 1), 50195462), 1), 62285833);
+        check(bool(signedOutParent, 10), "signed-out parent hides its divider");
         section = field(field(field(field(field(field(field(field(reader(response), 9), 58173949), 1), 58174010), 4), 49399797), 1), 50195462);
         field(section, 1);
         check(bool(field(field(section, 1), 62285833), 10), "reply thread hides its divider");
         YouTubeAuth.signed = true;
         response = repliesPage(page, java.util.Collections.singletonList(child), 0, "", true);
-        check(has(field(field(field(field(field(field(field(field(field(field(field(field(reader(response), 9), 58173949), 1), 58174010), 4), 49399797), 1), 50195462), 5), 105977417), 2), 93764576), 4), "signed-in replies have a composer");
+        check(has(field(field(field(field(field(field(field(field(field(field(field(reader(response), 9), 58173949), 1), 58174010), 4), 49399797), 1), 50195462), 1), 62285833), 11), 93764576), "signed-in parent has the reply box");
         YouTubeAuth.signed = false;
         c.replyToken = "";
         countButton = field(field(field(field(reader(commentThread(c, 0).toByteArray()), 2),

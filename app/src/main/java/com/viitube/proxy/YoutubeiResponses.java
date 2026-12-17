@@ -2908,14 +2908,12 @@ final class YoutubeiResponses {
                         .addItemSectionContinuation(section)).toByteArray();
     }
 
-    /** "Add a public reply..." with the account's picture, as the section header of the replies. */
-    private static byte[] replyComposerHeader() {
+    /** "Add a public reply..." with the account's picture: the simplebox of the thread's reply union. */
+    private static byte[] replyComposer() {
         com.viitube.proxy.proto.ProtoWriter box = new com.viitube.proxy.proto.ProtoWriter();     // acfi
         box.writeBytes(3, browseThumbnails(avatarOrDefault(YouTubeAuth.accountPhoto()), 88, 88).toByteArray());
         box.writeBytes(4, formattedBytes(tr("Add a public reply...")));
-        com.viitube.proxy.proto.ProtoWriter header = new com.viitube.proxy.proto.ProtoWriter();  // acfr
-        header.writeBytes(2, rawField(93764576, box.toByteArray()));
-        return rawField(105977417, header.toByteArray());
+        return rawField(93764576, box.toByteArray());
     }
 
     /** A native browse tab for the replies engagement panel, or its next page. */
@@ -2923,14 +2921,13 @@ final class YoutubeiResponses {
                               String continuationToken, boolean first) {
         com.viitube.proxy.proto.ProtoWriter section = new com.viitube.proxy.proto.ProtoWriter();
         if (first) {
-            // A repeated field 10 after the stored thread hides its divider line.
+            // The thread's own reply box (Lartg field 11, union with the simplebox 93764576)
+            // sits under the parent; without it the parent hides its divider line.
             com.viitube.proxy.proto.ProtoWriter parent = new com.viitube.proxy.proto.ProtoWriter();
             parent.writeRawBytes(page.parent);
-            parent.writeBool(10, true);
+            if (YouTubeAuth.signedIn()) parent.writeBytes(11, replyComposer());
+            else parent.writeBool(10, true);
             section.writeBytes(1, rawField(62285833, parent.toByteArray()));
-        }
-        if (first && YouTubeAuth.signedIn()) {
-            section.writeBytes(5, replyComposerHeader());
         }
         for (InnertubeEndpoint.Comment reply : replies) {
             AndroidFullNextProto.CommentThreadRenderer thread = new AndroidFullNextProto.CommentThreadRenderer()
