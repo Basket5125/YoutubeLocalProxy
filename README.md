@@ -423,9 +423,11 @@ stop at the lock screen. They keep two lists of formats and read a different one
 playing on screen uses the plain list (`streamingData` field 2), playing in the background the
 adaptive list (field 3), where only itag 139 or 140 is accepted - with an audio file in the plain
 list alone the log says `Audio not supported/available. supportedAudioItags=[139, 140]
-formatStreams=[]`. So the answer names it in both: in the adaptive list with the ranges of its
-header and of its index and with its length (fields 9, 10 and 12), which is what the background
-player reads the file with. The stream is the instance's when an instance is set, otherwise
+formatStreams=[]`. The adaptive list includes the ranges of its header and index and its length
+(fields 9, 10 and 12), which is what the background player reads the file with. For the 2019
+client, audio-only files are omitted from the plain video list unless audio-only mode is selected,
+so they cannot be selected as video. Other clients retain the audio entry in both lists. The stream
+is the instance's when an instance is set, otherwise
 YouTube's own audio stream; if neither has one, the 360p file is named instead, which plays even
 though it brings its video along. The audio is always the original track - an answer lists one
 stream per dubbed language and only the link says which is which (`xtags=acont=original` against

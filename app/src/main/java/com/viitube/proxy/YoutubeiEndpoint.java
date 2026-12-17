@@ -1956,14 +1956,12 @@ public class YoutubeiEndpoint implements Endpoint {
             audio = youtubeAudio == null ? null
                     : adaptiveAudio(youtubeAudio, PlayerLookup.formatUrl(youtubeAudio));
         }
-        // The plain list of the answer gets the sound as well: that is where the apps look when
-        // they play only the audio of a video without going to the background. Without a file of
-        // its own the 360p one is named there, which carries its video along but does play.
+        // The adaptive entry is used for background playback. Do not offer a sound-only file
+        // as a regular video choice to the 2019 app, except in the explicit audio-only mode.
         String audioUrl = audio != null ? audio.url
                 : withInstance && !streams.audioUrl.isEmpty() ? streams.audioUrl
                 : small != null ? small.url : null;
-        if (audioUrl != null) info.formats.add(YoutubeiResponses.audioOnly(audioUrl));
-        if (audio != null) info.formats.add(audio);
+        addPlaybackAudio(info, audio, audioUrl, version, mode);
         if (!playable) {
             JSONObject playability = player.optJSONObject("playabilityStatus");
             String reason = playability == null ? "" : playability.optString("reason", "");
@@ -1973,6 +1971,15 @@ public class YoutubeiEndpoint implements Endpoint {
         }
         populateStoryboard(info, player, videoId, config, version, playable);
         return protobuf(YoutubeiResponses.player(info, version));
+    }
+
+    private static void addPlaybackAudio(YoutubeiResponses.PlayerInfo info,
+                                         YoutubeiResponses.StreamFormat audio, String audioUrl,
+                                         int version, String mode) {
+        if (audioUrl != null && (version != 14 || "audio".equals(mode))) {
+            info.formats.add(YoutubeiResponses.audioOnly(audioUrl));
+        }
+        if (audio != null) info.formats.add(audio);
     }
 
     private static void populateStoryboard(YoutubeiResponses.PlayerInfo info, JSONObject player,
