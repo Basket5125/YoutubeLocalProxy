@@ -458,8 +458,9 @@ that list is the endless one again.
 On 14.38.53, a comment with a YouTube replies continuation, or no replies, can open the native
 Replies panel, including while signed out. The panel loads the parent comment and pages of replies; its
 parent uses the client's alternate background, and reply rows use the native smaller avatar and
-have share menus without a reply button. Threads in the panel hide their divider lines. The native
-"Add a public reply..." box is not yet reliably displayed and cannot post replies.
+have share menus without a reply button. Threads in the panel hide their divider lines. A signed-in
+replies panel includes a native "Add a public reply..." placeholder below the parent comment; it
+cannot post replies. Its appearance on a device has not yet been verified.
 
 Every section is its own entry of the section list. The app reads an entry as a single renderer
 and merges what arrives inside one of them, so sections written into the same entry become one

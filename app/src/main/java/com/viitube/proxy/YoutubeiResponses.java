@@ -2909,28 +2909,32 @@ final class YoutubeiResponses {
                         .addItemSectionContinuation(section)).toByteArray();
     }
 
-    /** "Add a public reply..." with the account's picture: the simplebox of the thread's reply union. */
-    private static byte[] replyComposer() {
+    /** A native comments header containing a non-posting reply simplebox. */
+    private static byte[] replyComposerHeader() {
         com.viitube.proxy.proto.ProtoWriter box = new com.viitube.proxy.proto.ProtoWriter();     // acfi
         box.writeBytes(3, browseThumbnails(avatarOrDefault(YouTubeAuth.accountPhoto()), 88, 88).toByteArray());
         box.writeBytes(4, formattedBytes(tr("Add a public reply...")));
-        return rawField(93764576, box.toByteArray());
+        com.viitube.proxy.proto.ProtoWriter header = new com.viitube.proxy.proto.ProtoWriter();
+        header.writeBytes(2, rawField(93764576, box.toByteArray()));
+        return rawField(105977417, header.toByteArray());
     }
 
     /** A native browse tab for the replies engagement panel, or its next page. */
     static byte[] repliesPage(ReplyPage page, List<InnertubeEndpoint.Comment> replies, long now,
                               String continuationToken, boolean first) {
         com.viitube.proxy.proto.ProtoWriter section = new com.viitube.proxy.proto.ProtoWriter();
+        com.viitube.proxy.proto.ProtoWriter list = new com.viitube.proxy.proto.ProtoWriter();
         if (first) {
             com.viitube.proxy.proto.ProtoWriter parent = new com.viitube.proxy.proto.ProtoWriter();
             parent.writeRawBytes(page.parent);
-            if (YouTubeAuth.signedIn()) {
-                // Lwoh expands field 12's comment composer immediately after the parent.
-                parent.writeBytes(12, rawField(128774566, rawField(1, replyComposer())));
-            } else {
-                parent.writeBool(10, true);
-            }
+            parent.writeBool(10, true);
             section.writeBytes(1, rawField(62285833, parent.toByteArray()));
+            if (YouTubeAuth.signedIn()) {
+                // A section header is drawn before its contents, so give the parent its own section.
+                list.writeBytes(1, rawField(50195462, section.toByteArray()));
+                section = new com.viitube.proxy.proto.ProtoWriter();
+                section.writeBytes(5, replyComposerHeader());
+            }
         }
         for (InnertubeEndpoint.Comment reply : replies) {
             AndroidFullNextProto.CommentThreadRenderer thread = new AndroidFullNextProto.CommentThreadRenderer()
@@ -2939,7 +2943,6 @@ final class YoutubeiResponses {
                             .setComment(commentRenderer(reply, now, null, false, false)));
             section.writeBytes(1, rawField(62285833, thread.toByteArray()));
         }
-        com.viitube.proxy.proto.ProtoWriter list = new com.viitube.proxy.proto.ProtoWriter();
         list.writeBytes(1, rawField(50195462, section.toByteArray()));
         if (continuationToken != null && !continuationToken.isEmpty()) {
             com.viitube.proxy.proto.ProtoWriter token = new com.viitube.proxy.proto.ProtoWriter();
