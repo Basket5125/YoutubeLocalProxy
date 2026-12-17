@@ -2652,7 +2652,6 @@ public final class AndroidFullNextProto {
         private byte[] mMetadataRows;
         private byte[] mTopBadge;
         private String mVideoId = "";
-        private int mLayoutStyle;
         public SlimVideoMetadataRenderer setTitle(AndroidFullNextProto.TextRuns value) { mTitle = value; return this; }
         public AndroidFullNextProto.TextRuns getTitle() { return mTitle; }
         public boolean hasTitle() { return mTitle != null; }
@@ -2678,7 +2677,6 @@ public final class AndroidFullNextProto {
         public boolean hasDescription() { return mDescription != null; }
         public SlimVideoMetadataRenderer setMetadataRows(byte[] value) { mMetadataRows = value; return this; }
         public SlimVideoMetadataRenderer setTopBadge(byte[] value) { mTopBadge = value; return this; }
-        public SlimVideoMetadataRenderer setLayoutStyle(int value) { mLayoutStyle = value; return this; }
         public SlimVideoMetadataRenderer setVideoId(String value) { mVideoId = value == null ? "" : value; return this; }
         public String getVideoId() { return mVideoId; }
 
@@ -2693,7 +2691,6 @@ public final class AndroidFullNextProto {
             if (mMetadataRows != null) writer.writeBytes(10, mMetadataRows);
             if (mTopBadge != null) writer.writeBytes(13, mTopBadge);
             if (mVideoId.length() > 0) writer.writeString(14, mVideoId);
-            if (mLayoutStyle != 0) writer.writeInt32(23, mLayoutStyle);
         }
 
         @Override
@@ -2741,10 +2738,6 @@ public final class AndroidFullNextProto {
                     case 14:
                         if ((tag & 7) != 2) { reader.skip(tag); break; }
                         mVideoId = reader.readString();
-                        break;
-                    case 23:
-                        if ((tag & 7) != 0) { reader.skip(tag); break; }
-                        mLayoutStyle = reader.readInt32();
                         break;
                     default:
                         reader.skip(tag);

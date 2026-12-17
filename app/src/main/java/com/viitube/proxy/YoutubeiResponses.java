@@ -3055,7 +3055,7 @@ final class YoutubeiResponses {
                         .setExpandedSubtitle(nextRuns(expanded))
                         .setVideoId(video.id);
         byte[] hashtagBadge = watchHashtagBadge(video.title, video.description);
-        if (hashtagBadge != null) slim.setTopBadge(hashtagBadge).setLayoutStyle(2);
+        if (hashtagBadge != null) slim.setTopBadge(hashtagBadge);
         if (!description.isEmpty()) slim.setDescription(watchDescription(description));
         slim.setMetadataRows(categoryMetadataRows(video.category));
         long dislikes = parseCount(video.dislikes);

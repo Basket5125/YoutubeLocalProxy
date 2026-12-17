@@ -329,8 +329,6 @@ message slimVideoMetadataRenderer {
     optional videoMetadataRows metadataRows = 10;
     optional topStandaloneBadge topBadge = 13;
     string videoId = 14;
-    /** Layout 2 places the native standalone badge above the title. */
-    optional int32 layoutStyle = 23;
 }
 message compactVideoRenderer {
     string videoId = 1;

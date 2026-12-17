@@ -18,7 +18,8 @@ def extract(signature):
 slim = extract("    private static AndroidFullNextProto.SlimVideoMetadataRenderer slimMetadata(")
 assert ".setTitle(nextRuns(video.title))" in slim
 assert "slim.setDescription(watchDescription(description))" in slim
-assert "slim.setTopBadge(hashtagBadge).setLayoutStyle(2)" in slim
+assert "slim.setTopBadge(hashtagBadge)" in slim
+assert ".setLayoutStyle(" not in slim
 
 java = """
 import com.viitube.proxy.proto.*;
@@ -41,6 +42,7 @@ class WatchHashtagsCheck {
     "    private static void addHashtagRuns(",
     "    private static byte[] watchHashtagBadge(",
     "    private static AndroidFullNextProto.TextRuns watchDescription(",
+    "    private static String descriptionWithPublishedDate(",
     "    private static AndroidFullNextProto.TextRuns nextRuns(",
 )) + """
     static void check(boolean value, String message) {
@@ -75,7 +77,7 @@ class WatchHashtagsCheck {
         byte[] badge = watchHashtagBadge("Video title", description);
         AndroidFullNextProto.SlimVideoMetadataRenderer renderer =
             new AndroidFullNextProto.SlimVideoMetadataRenderer()
-                .setTitle(nextRuns("Video title")).setTopBadge(badge).setLayoutStyle(2);
+                .setTitle(nextRuns("Video title")).setTopBadge(badge);
         byte[] rendererBytes = renderer.toByteArray();
         ProtoReader rendererReader = new ProtoReader(rendererBytes, 0, rendererBytes.length);
         ProtoReader title = field(rendererReader, 3);
@@ -95,11 +97,14 @@ class WatchHashtagsCheck {
         check(labelRuns.get(1).getText().equals(" "), "badge separator");
         tag(labelRuns.get(2), "#日本語");
         tag(labelRuns.get(4), "#third");
-        check(rendererReader.readTag() == (23 << 3) && rendererReader.readInt32() == 2,
-              "native classic layout places badge above title");
+        check(!rendererReader.hasMore(), "no override of the native classic layout");
         check(Arrays.equals(rendererBytes,
             AndroidFullNextProto.SlimVideoMetadataRenderer.parseFrom(rendererBytes).toByteArray()),
-            "badge and native layout survive round trip");
+            "badge and title survive round trip");
+        check(descriptionWithPublishedDate("Body", "Published today")
+                .equals("Published today\\n\\nBody"), "existing description spacing");
+        check(descriptionWithPublishedDate("", "Published today")
+                .equals("Published today"), "date without empty body");
         AndroidFullNextProto.TextRuns body = watchDescription(description);
         check(text(body).equals(description), "description unchanged");
         int tags = 0;
