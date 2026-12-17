@@ -2807,7 +2807,6 @@ final class YoutubeiResponses {
                 renderer.addRawField(39, rawField(127214311, authorBadge.toByteArray()));
             }
             if (comment.creatorHearted) {
-                renderer.setShowCreatorHeart(true);
                 com.viitube.proxy.proto.ProtoWriter heart = new com.viitube.proxy.proto.ProtoWriter();
                 heart.writeMessage(1, nextThumbnails(avatarOrDefault(comment.creatorThumbnail), 48, 48));
                 com.viitube.proxy.proto.ProtoWriter heartPalette = new com.viitube.proxy.proto.ProtoWriter();

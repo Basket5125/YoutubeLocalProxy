@@ -3079,8 +3079,8 @@ public final class AndroidFullNextProto {
         public CommentRenderer setBackgroundStyle(int value) { mBackgroundStyle = value; return this; }
         private int mAvatarSize;
         public CommentRenderer setAvatarSize(int value) { mAvatarSize = value; return this; }
-        private boolean mShowCreatorHeart;
-        public CommentRenderer setShowCreatorHeart(boolean value) { mShowCreatorHeart = value; return this; }
+        private boolean mHideCreatorHeart;
+        public CommentRenderer setHideCreatorHeart(boolean value) { mHideCreatorHeart = value; return this; }
         /** Field 5: the subtitle line under the author (time, and the like/reply counts). */
         private AndroidFullNextProto.TextRuns mSecondary;
         public CommentRenderer setSecondary(AndroidFullNextProto.TextRuns v) { mSecondary = v; return this; }
@@ -3117,7 +3117,7 @@ public final class AndroidFullNextProto {
             if (mPublishedTime != null) writer.writeMessage(28, mPublishedTime);
             if (mAvatarSize != 0) writer.writeInt32(30, mAvatarSize);
             if (mBackgroundStyle != 0) writer.writeInt32(31, mBackgroundStyle);
-            if (mShowCreatorHeart) writer.writeBool(50, true);
+            if (mHideCreatorHeart) writer.writeBool(50, true);
             for (int i = 0; i < mRawFields.size(); i++) {
                 writer.writeBytes((Integer) mRawFields.get(i)[0], (byte[]) mRawFields.get(i)[1]);
             }
@@ -3180,7 +3180,7 @@ public final class AndroidFullNextProto {
                         break;
                     case 50:
                         if ((tag & 7) != 0) { reader.skip(tag); break; }
-                        mShowCreatorHeart = reader.readBool();
+                        mHideCreatorHeart = reader.readBool();
                         break;
                     default:
                         reader.skip(tag);

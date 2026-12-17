@@ -244,12 +244,12 @@ class Comments2019Check {
         heart = field(field(field(field(reader(raw), 10), 66744747), 15), 128905810);
         ProtoReader color = field(field(heart, 3), 118483990);
         check(color.readTag() == 16 && color.readInt32() == 0xffff0000, "red creator heart");
-        check(bool(reader(raw), 50), "heart display flag is enabled");
+        check(!has(reader(raw), 50), "heart is not hidden when signed out");
         YouTubeAuth.signed = true;
         c.likeAction = "like";
         c.dislikeAction = "dislike";
         raw = commentRenderer(c, 0).toByteArray();
-        check(bool(reader(raw), 50), "signed-in heart display flag is enabled");
+        check(!has(reader(raw), 50), "heart is not hidden when signed in");
         like = field(field(field(field(reader(raw), 10), 66744747), 1), 79971800);
         check(string(field(field(like, 7), 65929205), 1).equals("like"), "signed-in action");
         field(field(field(field(field(field(reader(raw), 10), 66744747), 2), 65153809), 9), 141942083);
@@ -258,7 +258,7 @@ class Comments2019Check {
         child.dislikeAction = "dislike";
         raw = commentRenderer(child, 0, null, false, false).toByteArray();
         check(integer(reader(raw), 30) == 2, "replies use the native small avatar");
-        check(!has(reader(raw), 50), "unhearted replies do not enable heart display");
+        check(!has(reader(raw), 50), "unhearted replies do not hide the heart");
         childButtons = field(field(reader(raw), 10), 66744747);
         check(!has(childButtons, 2), "signed-in replies omit message button");
         field(field(field(field(reader(raw), 10), 66744747), 1), 79971800);

@@ -366,7 +366,7 @@ message commentRenderer {
     optional textRuns publishedTime = 28;
     optional int32 avatarSize = 30;
     optional int32 backgroundStyle = 31;
-    optional bool showCreatorHeart = 50;
+    optional bool hideCreatorHeart = 50;
     repeated bytes displayStyle = 59;
 }
 message commentThreadRenderer {
