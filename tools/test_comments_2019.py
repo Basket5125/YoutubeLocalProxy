@@ -1,0 +1,134 @@
+#!/usr/bin/env python3
+"""Check the 2019 native comment layout and actions without Gradle."""
+from pathlib import Path
+import subprocess
+import tempfile
+
+root = Path(__file__).resolve().parents[1]
+source = (root / "app/src/main/java/com/viitube/proxy/YoutubeiResponses.java").read_text()
+innertube = (root / "app/src/main/java/com/viitube/proxy/InnertubeEndpoint.java").read_text()
+proto = root / "app/src/main/java/com/viitube/proxy/proto"
+
+
+def extract(signature):
+    start = source.index(signature)
+    return source[start:source.index("\n    }", start) + len("\n    }")]
+
+
+java = """
+import com.viitube.proxy.proto.*;
+class Comments2019Check {
+    static final int ICON_LIKE = 1, ICON_LIKE_SELECTED = 2, ICON_DISLIKE = 3,
+        ICON_DISLIKE_SELECTED = 4, ICON_COMMENT = 243, ICON_SHARE = 100,
+        PERFORM_COMMENT_ACTION = 65929205;
+    static boolean modern = true;
+    static class YouTubeAuth {
+        static boolean signed;
+        static boolean signedIn() { return signed; }
+    }
+    static class InnertubeEndpoint {
+        static boolean isValidVideoId(String id) { return id.matches("[A-Za-z0-9_-]{11}"); }
+        static class Comment {
+            String id = "Ugz123", videoId = "abcdefghijk", author = "Creator",
+                authorId = "", avatar = "", text = "Hello", published = "1 month ago",
+                likeCount = "766", replyCount = "13", likeAction = "", unlikeAction = "",
+                dislikeAction = "", undislikeAction = "", voteStatus = "", likeCountLiked = "";
+        }
+    }
+    static boolean isClient143853() { return modern; }
+    static String tr(String s) { return s; }
+    static String relativeTime(String s, long now) { return s; }
+    static String avatarOrDefault(String s) { return "avatar"; }
+""" + "\n".join(extract(s) for s in (
+    "    private static byte[] rawField(",
+    "    private static byte[] formattedBytes(",
+    "    private static byte[] iconBytes(",
+    "    private static byte[] shareMenu(",
+    "    private static AndroidFullNextProto.ButtonEndpoint nativeShareEndpoint(",
+    "    private static byte[] actionButtons(",
+    "    private static String bumpCount(",
+    "    private static byte[] postToggle(",
+    "    private static byte[] signedOutCommentButtons(",
+    "    private static byte[] signedOutCommentToggle(",
+    "    private static byte[] commentAction(",
+    "    private static AndroidFullNextProto.TextRuns nextRuns(",
+    "    private static AndroidFullNextProto.Thumbnails nextThumbnails(",
+    "    private static AndroidFullNextProto.BrowseNavigation nextChannelNavigation(",
+    "    private static AndroidFullNextProto.CommentRenderer commentRenderer(",
+)) + "\n" + innertube[innertube.index("    private static String commentCountLabel("):
+                      innertube.index("\n    }", innertube.index("    private static String commentCountLabel(")) + len("\n    }")] + """
+    static void check(boolean value, String message) {
+        if (!value) throw new AssertionError(message);
+    }
+    static ProtoReader reader(byte[] b) { return new ProtoReader(b, 0, b.length); }
+    static ProtoReader field(ProtoReader r, int number) throws Exception {
+        while (r.hasMore()) {
+            int tag = r.readTag();
+            if ((tag >>> 3) == number) return r.readMessage();
+            r.skip(tag);
+        }
+        throw new AssertionError("missing field " + number);
+    }
+    static String string(ProtoReader r, int number) throws Exception {
+        while (r.hasMore()) {
+            int tag = r.readTag();
+            if ((tag >>> 3) == number) return r.readString();
+            r.skip(tag);
+        }
+        throw new AssertionError("missing string " + number);
+    }
+    public static void main(String[] args) throws Exception {
+        check(commentCountLabel("3,149 Comments").equals("3,149"), "full comment count");
+        check(commentCountLabel("Comments 1.2K").equals("1.2K"), "short comment count");
+        check(commentCountLabel("Comments").isEmpty(), "unknown comment count");
+        InnertubeEndpoint.Comment c = new InnertubeEndpoint.Comment();
+        byte[] raw = commentRenderer(c, 0).toByteArray();
+        ProtoReader layout = field(reader(raw), 59);
+        check(layout.readTag() == 8 && layout.readInt32() == 5, "infoline above");
+        check(string(field(field(reader(raw), 1), 1), 1).equals("Creator"), "author");
+        check(string(field(field(reader(raw), 5), 1), 1).equals("1 month ago"), "date");
+        ProtoReader item = field(field(field(reader(raw), 8), 66439850), 1);
+        ProtoReader share = field(item, 66441108);
+        String encoded = string(field(field(share, 3), 85383280), 2);
+        ProtoReader panel = field(field(reader(java.util.Base64.getUrlDecoder().decode(encoded)), 2), 64907033);
+        check(string(panel, 2).equals("https://www.youtube.com/watch?v=abcdefghijk&lc=Ugz123"), "share URL");
+        ProtoReader buttons = field(field(reader(raw), 10), 66744747);
+        ProtoReader like = field(field(buttons, 1), 79971800);
+        field(field(like, 7), 49706687);
+        field(field(field(field(buttons, 7), 79971800), 7), 49706687);
+        check(string(field(field(reader(raw), 28), 1), 1).equals("766"), "signed-out likes");
+        YouTubeAuth.signed = true;
+        c.likeAction = "like";
+        c.dislikeAction = "dislike";
+        raw = commentRenderer(c, 0).toByteArray();
+        like = field(field(field(field(reader(raw), 10), 66744747), 1), 79971800);
+        check(string(field(field(like, 7), 65929205), 1).equals("like"), "signed-in action");
+        modern = false;
+        raw = commentRenderer(c, 0).toByteArray();
+        ProtoReader r = reader(raw);
+        while (r.hasMore()) {
+            int tag = r.readTag();
+            check((tag >>> 3) != 59 && (tag >>> 3) != 8, "old client unchanged");
+            r.skip(tag);
+        }
+    }
+}
+"""
+
+with tempfile.TemporaryDirectory() as tmp:
+    directory = Path(tmp)
+    test = directory / "Comments2019Check.java"
+    test.write_text(java)
+    base64 = directory / "Base64.java"
+    base64.write_text("""package android.util;
+public class Base64 {
+    public static final int URL_SAFE = 8, NO_WRAP = 2;
+    public static String encodeToString(byte[] data, int flags) {
+        return java.util.Base64.getUrlEncoder().encodeToString(data);
+    }
+}
+""")
+    subprocess.run(["javac", "-d", str(directory), *(str(p) for p in proto.glob("*.java")),
+                    str(test), str(base64)], check=True)
+    subprocess.run(["java", "-cp", str(directory), "Comments2019Check"], check=True)
+print("2019 comment checks passed")

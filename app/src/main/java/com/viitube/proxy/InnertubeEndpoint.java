@@ -1040,6 +1040,7 @@ public class InnertubeEndpoint implements Endpoint {
     /** One comment as the feeds and the protobuf answers need it. */
     static final class Comment {
         String id = "";
+        String videoId = "";
         String author = "";
         String authorId = "";
         String avatar = "";
@@ -1059,6 +1060,26 @@ public class InnertubeEndpoint implements Endpoint {
         String voteStatus = "";
         /** The like count with the account's like in it ("likeCountLiked"). */
         String likeCountLiked = "";
+
+        Comment copy() {
+            Comment result = new Comment();
+            result.id = id;
+            result.videoId = videoId;
+            result.author = author;
+            result.authorId = authorId;
+            result.avatar = avatar;
+            result.text = text;
+            result.published = published;
+            result.likeCount = likeCount;
+            result.replyCount = replyCount;
+            result.likeAction = likeAction;
+            result.unlikeAction = unlikeAction;
+            result.dislikeAction = dislikeAction;
+            result.undislikeAction = undislikeAction;
+            result.voteStatus = voteStatus;
+            result.likeCountLiked = likeCountLiked;
+            return result;
+        }
     }
 
     /**
@@ -1151,6 +1172,7 @@ public class InnertubeEndpoint implements Endpoint {
             JSONObject browseEndpoint = authorEndpoint == null ? null : authorEndpoint.optJSONObject("browseEndpoint");
             String authorId = browseEndpoint == null ? "" : browseEndpoint.optString("browseId", "");
             if (authorId.isEmpty() && authorData != null) authorId = authorData.optString("channelId", "");
+            if (authorId.isEmpty() && authorData != null) authorId = findFirst(authorData, "browseId");
             String publishedAt = renderer.optString("publishedAt", "");
             if (publishedAt.isEmpty()) publishedAt = runs(publishedText);
             publishedAt = toAtomDate(publishedAt);
@@ -1206,6 +1228,13 @@ public class InnertubeEndpoint implements Endpoint {
         return commentsEntry(videoId, false).count;
     }
 
+    private static String commentCountLabel(String text) {
+        java.util.regex.Matcher number = java.util.regex.Pattern
+                .compile("[0-9][0-9,.]*(?:\\s*[KMB])?", java.util.regex.Pattern.CASE_INSENSITIVE)
+                .matcher(text);
+        return number.find() ? number.group().trim() : "";
+    }
+
     private static final long COMMENTS_MAX_AGE_MS = 15L * 60 * 1000;
     private static final java.util.Map<String, LoadedComments> COMMENTS =
             new java.util.LinkedHashMap<String, LoadedComments>(8, 0.75f, true) {
@@ -1259,7 +1288,14 @@ public class InnertubeEndpoint implements Endpoint {
                 if (loaded.count.isEmpty()) {
                     List<JSONObject> headers = new ArrayList<JSONObject>(1);
                     collectObjects(response, "commentsHeaderRenderer", headers, 1);
-                    if (!headers.isEmpty()) loaded.count = runs(headers.get(0).optJSONObject("commentsCount"));
+                    if (!headers.isEmpty()) {
+                        JSONObject header = headers.get(0);
+                        String count = commentCountLabel(runs(header.optJSONObject("countText")));
+                        if (count.isEmpty()) {
+                            count = commentCountLabel(runs(header.optJSONObject("commentsCount")));
+                        }
+                        loaded.count = count;
+                    }
                 }
                 addComments(response, loaded, limit + COMMENT_PAGE);
                 String next = findCommentsContinuation(response);
@@ -1267,7 +1303,11 @@ public class InnertubeEndpoint implements Endpoint {
                 loaded.continuation = next.equals(token) || loaded.comments.size() == before ? "" : next;
             }
             List<Comment> out = new ArrayList<Comment>();
-            for (int i = 0; i < loaded.comments.size() && i < limit; i++) out.add(loaded.comments.get(i));
+            for (int i = 0; i < loaded.comments.size() && i < limit; i++) {
+                Comment comment = loaded.comments.get(i).copy();
+                comment.videoId = videoId;
+                out.add(comment);
+            }
             return out;
         }
     }

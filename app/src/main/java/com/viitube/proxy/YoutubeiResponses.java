@@ -1658,6 +1658,27 @@ final class YoutubeiResponses {
         return toggle.toByteArray();
     }
 
+    private static byte[] signedOutCommentButtons(String replies) {
+        com.viitube.proxy.proto.ProtoWriter buttons = new com.viitube.proxy.proto.ProtoWriter();
+        buttons.writeBytes(1, rawField(79971800, signedOutCommentToggle(ICON_LIKE, ICON_LIKE_SELECTED)));
+        com.viitube.proxy.proto.ProtoWriter reply = new com.viitube.proxy.proto.ProtoWriter();
+        if (replies != null && !replies.isEmpty()) reply.writeBytes(5, formattedBytes(replies));
+        reply.writeBytes(8, iconBytes(ICON_COMMENT));
+        buttons.writeBytes(2, rawField(65153809, reply.toByteArray()));
+        buttons.writeBytes(7, rawField(79971800, signedOutCommentToggle(ICON_DISLIKE, ICON_DISLIKE_SELECTED)));
+        return rawField(66744747, buttons.toByteArray());
+    }
+
+    private static byte[] signedOutCommentToggle(int icon, int selectedIcon) {
+        com.viitube.proxy.proto.ProtoWriter toggle = new com.viitube.proxy.proto.ProtoWriter();
+        byte[] signIn = rawField(49706687, new byte[0]);
+        toggle.writeBytes(5, iconBytes(icon));
+        toggle.writeBytes(7, signIn);
+        toggle.writeBytes(8, iconBytes(selectedIcon));
+        toggle.writeBytes(10, signIn);
+        return toggle.toByteArray();
+    }
+
     /**
      * performCommentActionEndpoint aemq {action = 1, actions = 2}. The app reads the first of
      * the actions without checking there is one, so it always carries the count update: acdz
@@ -2671,7 +2692,21 @@ final class YoutubeiResponses {
         // is why the time used to be missing). Keep the time there; the counts go on the buttons.
         String age = relativeTime(comment.published, now);
         if (!age.isEmpty()) renderer.setSecondary(nextRuns(age));
-        if (!comment.likeAction.isEmpty() && !comment.dislikeAction.isEmpty()) {
+        if (isClient143853()) {
+            com.viitube.proxy.proto.ProtoWriter layout = new com.viitube.proxy.proto.ProtoWriter();
+            layout.writeInt32(1, 5);
+            renderer.addRawField(59, layout.toByteArray());
+            if (InnertubeEndpoint.isValidVideoId(comment.videoId)
+                    && !comment.id.equals(comment.authorId)
+                    && comment.id.matches("[A-Za-z0-9_-]+")) {
+                renderer.addRawField(8, shareMenu("https://www.youtube.com/watch?v="
+                        + comment.videoId + "&lc=" + comment.id));
+            }
+        }
+        if (isClient143853() && !YouTubeAuth.signedIn()) {
+            renderer.addRawField(10, signedOutCommentButtons(comment.replyCount));
+            if (!comment.likeCount.isEmpty()) renderer.addRawField(28, formattedBytes(comment.likeCount));
+        } else if (!comment.likeAction.isEmpty() && !comment.dislikeAction.isEmpty()) {
             // Like / dislike / reply row with the counts (commentRenderer fields 10 and 28).
             boolean liked = "LIKE".equals(comment.voteStatus);
             String without = comment.likeCount.isEmpty() ? "0" : comment.likeCount;

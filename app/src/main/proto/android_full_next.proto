@@ -320,14 +320,18 @@ message continuations {
 }
 // Comments, as the 2017 apps read them (renderer ids and field numbers from the app itself:
 // commentThreadRenderer 62285833 holds the comment at 62285947, whose author is field 1, its
-// picture field 2, the text field 4 and the time field 28).
+// picture field 2 and text field 4).
 message commentRenderer {
     optional textRuns author = 1;
     optional thumbnails authorThumbnail = 2;
     optional browseNavigation authorEndpoint = 3;
     optional textRuns content = 4;
+    optional textRuns secondary = 5;
+    optional bytes menu = 8;
     string commentId = 9;
+    optional bytes actionButtons = 10;
     optional textRuns publishedTime = 28;
+    repeated bytes displayStyle = 59;
 }
 message commentThreadRenderer {
     message commentWrapper {

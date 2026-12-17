@@ -1496,7 +1496,7 @@ public class YoutubeiEndpoint implements Endpoint {
                 + (plusComments ? "_plus" : "")
                 + (version >= 14 ? "_v14" : "")
                 + (YoutubeiResponses.isClient143853()
-                        ? "_chips2_" + Integer.toHexString(YoutubeiResponses.tr("Related").hashCode()) : "")
+                        ? "_comments19v1_chips2_" + Integer.toHexString(YoutubeiResponses.tr("Related").hashCode()) : "")
                 + (playlistId.isEmpty() ? "" : "_" + playlistId + "_" + playlistIndex);
         // The subscribe button shows the account's real state, so the answer is per version of it.
         AccountActions.refreshSubscriptions(config);
@@ -1513,13 +1513,16 @@ public class YoutubeiEndpoint implements Endpoint {
         InnertubeEndpoint.WatchPage page = InnertubeEndpoint.watchPage(videoId, PAGE_SIZE, config, context);
         TasteProfile.get(context).rememberWatch(videoId, page.video.channelId);
         List<InnertubeEndpoint.Comment> comments = new ArrayList<InnertubeEndpoint.Comment>();
+        boolean commentsReady = commentTask == null;
         if (commentTask != null) {
             try {
                 comments = commentTask.get(4, TimeUnit.SECONDS);
+                commentsReady = true;
             } catch (Exception e) {
                 android.util.Log.i(TAG, "Comments of " + videoId + " were not ready: " + e);
             }
         }
+        boolean namesReady = !YoutubeiResponses.isClient143853() || resolveCommentNames(comments, config);
         // With comments switched on the token of the list belongs to them from the start, even
         // when the first ones were too slow to arrive: a list that still carried the token of
         // the related videos went on loading those under the comments.
@@ -1534,7 +1537,7 @@ public class YoutubeiEndpoint implements Endpoint {
         byte[] answer = YoutubeiResponses.next(page, System.currentTimeMillis(), version,
                 relatedToken, moreComments, comments, plusComments, queue);
         preload(context, config, videoId, page, queue);
-        if (!page.video.title.isEmpty()) store(context, key, answer);
+        if (!page.video.title.isEmpty() && commentsReady && namesReady) store(context, key, answer);
         return protobuf(answer);
     }
 
@@ -1587,6 +1590,7 @@ public class YoutubeiEndpoint implements Endpoint {
         int offset = tokenOffset(token);
         boolean newest = NEWEST_COMMENTS_TOKEN.equals(token[0]);
         String key = "comments_" + videoId + "_" + offset + "_" + token[0]
+                + (YoutubeiResponses.isClient143853() ? "_2019v1" : "")
                 + (YouTubeAuth.signedIn() ? "_a" : "");
         byte[] cached = cached(context, key, 15L * 60 * 1000);
         if (cached != null) return protobuf(cached);
@@ -1597,6 +1601,7 @@ public class YoutubeiEndpoint implements Endpoint {
         for (int i = offset; i < loaded.size() && page.size() < COMMENT_PAGE; i++) {
             page.add(loaded.get(i));
         }
+        boolean namesReady = !YoutubeiResponses.isClient143853() || resolveCommentNames(page, config);
         // YouTube is asked, not the page that was just read: a page filled to the last comment
         // still has more behind it, and the list would otherwise end there.
         boolean more = InnertubeEndpoint.hasMoreComments(videoId, offset + page.size(), newest);
@@ -1612,7 +1617,7 @@ public class YoutubeiEndpoint implements Endpoint {
                 ? YoutubeiResponses.commentsSection(page, System.currentTimeMillis(), next,
                         reload ? videoId : null, newest)
                 : YoutubeiResponses.commentsContinuation(page, System.currentTimeMillis(), next);
-        if (!page.isEmpty()) store(context, key, answer);
+        if (!page.isEmpty() && namesReady) store(context, key, answer);
         // The page after this one is read while this one is on screen, so the list does not stop
         // to wait for it when it is scrolled on.
         if (!next.isEmpty()) {
@@ -1628,20 +1633,25 @@ public class YoutubeiEndpoint implements Endpoint {
         private final int limit;
         private final boolean newest;
         private final Config config;
+        private final boolean anonymous;
 
         CommentsPrefetch(String videoId, int limit, boolean newest, Config config) {
             this.videoId = videoId;
             this.limit = limit;
             this.newest = newest;
             this.config = config;
+            this.anonymous = !YouTubeAuth.signedIn();
         }
 
         @Override
         public void run() {
             try {
+                YouTubeAuth.setAnonymous(anonymous);
                 InnertubeEndpoint.comments(videoId, limit, config, newest);
             } catch (Exception e) {
                 android.util.Log.i(TAG, "Prefetch of comments of " + videoId + " failed: " + e);
+            } finally {
+                YouTubeAuth.setAnonymous(false);
             }
         }
     }
@@ -1650,18 +1660,69 @@ public class YoutubeiEndpoint implements Endpoint {
         private final String videoId;
         private final int limit;
         private final Config config;
+        private final boolean anonymous;
 
         CommentsTask(String videoId, int limit, Config config) {
             this.videoId = videoId;
             this.limit = limit;
             this.config = config;
+            this.anonymous = !YouTubeAuth.signedIn();
         }
 
         @Override
         public List<InnertubeEndpoint.Comment> call() throws Exception {
-            List<InnertubeEndpoint.Comment> comments = InnertubeEndpoint.comments(videoId, limit, config);
-            return comments;
+            try {
+                YouTubeAuth.setAnonymous(anonymous);
+                return InnertubeEndpoint.comments(videoId, limit, config);
+            } finally {
+                YouTubeAuth.setAnonymous(false);
+            }
         }
+    }
+
+    private static final ExecutorService COMMENT_NAMES =
+            MemoryBudget.pool("comment-names", 4, Thread.NORM_PRIORITY - 1, 128);
+
+    private static boolean resolveCommentNames(List<InnertubeEndpoint.Comment> comments, final Config config) {
+        java.util.Map<String, Future<String>> pending = new java.util.LinkedHashMap<String, Future<String>>();
+        for (InnertubeEndpoint.Comment comment : comments) {
+            if (!comment.author.startsWith("@") || !comment.authorId.matches("UC[A-Za-z0-9_-]{22}")
+                    || pending.containsKey(comment.authorId)) continue;
+            final String id = comment.authorId;
+            pending.put(id, COMMENT_NAMES.submit(new Callable<String>() {
+                @Override public String call() throws Exception {
+                    try {
+                        YouTubeAuth.setAnonymous(true);
+                        return ChannelEndpoint.commentAuthorName(id, config);
+                    } finally {
+                        YouTubeAuth.setAnonymous(false);
+                    }
+                }
+            }));
+        }
+        long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(3);
+        boolean complete = true;
+        for (InnertubeEndpoint.Comment comment : comments) {
+            Future<String> future = pending.get(comment.authorId);
+            if (future == null || !comment.author.startsWith("@")) continue;
+            try {
+                long remaining = Math.max(0, deadline - System.nanoTime());
+                String name = future.get(remaining, TimeUnit.NANOSECONDS);
+                if (!name.isEmpty() && !name.startsWith("@")) comment.author = name;
+                else complete = false;
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                android.util.Log.w(TAG, "Comment author lookup interrupted", e);
+                return false;
+            } catch (java.util.concurrent.ExecutionException e) {
+                android.util.Log.w(TAG, "Could not resolve comment author " + comment.authorId, e);
+                complete = false;
+            } catch (java.util.concurrent.TimeoutException e) {
+                android.util.Log.i(TAG, "Comment author lookup not ready for " + comment.authorId);
+                complete = false;
+            }
+        }
+        return complete;
     }
 
     /** Comments per page; the apps ask for the next ones as the list is scrolled. */
