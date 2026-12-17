@@ -6,6 +6,14 @@ message navigationData {
         string navId = 1;
     }
     optional navData navProperties = 48687757;
+    message searchData {
+        string query = 1;
+    }
+    optional searchData search = 48687709;
+    message urlData {
+        string url = 1;
+    }
+    optional urlData url = 49679253;
 }
 /**
  * A watchEndpoint (48687757). The playlist and the place in it are what make the app keep a
@@ -79,6 +87,7 @@ message textRuns {
         string text = 1;
         /** The app draws the run with a bold typeface. */
         optional int32 bold = 2;
+        optional navigationData navigation = 5;
         /** ARGB text color. */
         optional uint32 color = 8;
     }
@@ -303,6 +312,7 @@ message videoMetadataRows {
     optional container metadataRowContainer = 71271859;
 }
 message slimVideoMetadataRenderer {
+    /** The native title supports colored and clickable runs, including a leading hashtag line. */
     optional textRuns title = 3;
     /** Shown while the panel is collapsed, for example "1.2M views". */
     optional textRuns collapsedSubtitle = 4;
@@ -313,6 +323,8 @@ message slimVideoMetadataRenderer {
     optional textRuns description = 9;
     optional videoMetadataRows metadataRows = 10;
     string videoId = 14;
+    /** Allows the collapsed title to use two lines. */
+    optional bool allowTwoTitleLines = 19;
 }
 message compactVideoRenderer {
     string videoId = 1;

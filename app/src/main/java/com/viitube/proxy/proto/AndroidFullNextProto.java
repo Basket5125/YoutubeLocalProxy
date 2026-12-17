@@ -55,7 +55,9 @@ public final class AndroidFullNextProto {
         private AndroidFullNextProto.NavigationData.NavData mNavProperties;
         /** urlEndpoint (49679253): its field 1 is the address the app opens in the browser. */
         private String mUrl = "";
+        private String mSearchQuery = "";
         public NavigationData setUrl(String value) { mUrl = value == null ? "" : value; return this; }
+        public NavigationData setSearchQuery(String value) { mSearchQuery = value == null ? "" : value; return this; }
         public NavigationData setNavProperties(AndroidFullNextProto.NavigationData.NavData value) { mNavProperties = value; return this; }
         public AndroidFullNextProto.NavigationData.NavData getNavProperties() { return mNavProperties; }
         public boolean hasNavProperties() { return mNavProperties != null; }
@@ -64,6 +66,11 @@ public final class AndroidFullNextProto {
         public void writeTo(ProtoWriter writer) {
             if (mNavProperties != null) writer.writeMessage(48687757, mNavProperties);
             if (mUrl.length() > 0) writer.writeMessage(49679253, new UrlEndpoint(mUrl));
+            if (mSearchQuery.length() > 0) {
+                ProtoWriter search = new ProtoWriter();
+                search.writeString(1, mSearchQuery);
+                writer.writeBytes(48687709, search.toByteArray());
+            }
         }
 
         @Override
@@ -75,6 +82,18 @@ public final class AndroidFullNextProto {
                         if ((tag & 7) != 2) { reader.skip(tag); break; }
                         if (mNavProperties == null) mNavProperties = new AndroidFullNextProto.NavigationData.NavData();
                         mNavProperties.mergeFrom(reader.readMessage());
+                        break;
+                    case 48687709:
+                    case 49679253:
+                        if ((tag & 7) != 2) { reader.skip(tag); break; }
+                        ProtoReader endpoint = reader.readMessage();
+                        while (endpoint.hasMore()) {
+                            int endpointTag = endpoint.readTag();
+                            if (endpointTag == 10) {
+                                if ((tag >>> 3) == 48687709) mSearchQuery = endpoint.readString();
+                                else mUrl = endpoint.readString();
+                            } else endpoint.skip(endpointTag);
+                        }
                         break;
                     default:
                         reader.skip(tag);
@@ -486,9 +505,12 @@ public final class AndroidFullNextProto {
             private String mText = "";
             private int mBold = 0;
             private boolean hasBold;
+            private int mColor;
+            private boolean hasColor;
             public TextRun setText(String value) { mText = value == null ? "" : value; return this; }
             public String getText() { return mText; }
             public TextRun setBold(int value) { mBold = value; hasBold = true; return this; }
+            public TextRun setColor(int value) { mColor = value; hasColor = true; return this; }
             /** Field 5: where tapping this run goes (a link in a description). */
             private AndroidFullNextProto.NavigationData mNavigation;
             public TextRun setNavigation(AndroidFullNextProto.NavigationData value) { mNavigation = value; return this; }
@@ -500,6 +522,7 @@ public final class AndroidFullNextProto {
                 if (mText.length() > 0) writer.writeString(1, mText);
                 if (hasBold) writer.writeInt32(2, mBold);
                 if (mNavigation != null) writer.writeMessage(5, mNavigation);
+                if (hasColor) writer.writeUInt32(8, mColor);
             }
 
             @Override
@@ -515,6 +538,16 @@ public final class AndroidFullNextProto {
                             if ((tag & 7) != 0) { reader.skip(tag); break; }
                             mBold = reader.readInt32();
                             hasBold = true;
+                            break;
+                        case 5:
+                            if ((tag & 7) != 2) { reader.skip(tag); break; }
+                            if (mNavigation == null) mNavigation = new AndroidFullNextProto.NavigationData();
+                            mNavigation.mergeFrom(reader.readMessage());
+                            break;
+                        case 8:
+                            if ((tag & 7) != 0) { reader.skip(tag); break; }
+                            mColor = reader.readInt32();
+                            hasColor = true;
                             break;
                         default:
                             reader.skip(tag);
@@ -2618,6 +2651,7 @@ public final class AndroidFullNextProto {
         private AndroidFullNextProto.TextRuns mDescription;
         private byte[] mMetadataRows;
         private String mVideoId = "";
+        private boolean mAllowTwoTitleLines;
         public SlimVideoMetadataRenderer setTitle(AndroidFullNextProto.TextRuns value) { mTitle = value; return this; }
         public AndroidFullNextProto.TextRuns getTitle() { return mTitle; }
         public boolean hasTitle() { return mTitle != null; }
@@ -2642,6 +2676,7 @@ public final class AndroidFullNextProto {
         public AndroidFullNextProto.TextRuns getDescription() { return mDescription; }
         public boolean hasDescription() { return mDescription != null; }
         public SlimVideoMetadataRenderer setMetadataRows(byte[] value) { mMetadataRows = value; return this; }
+        public SlimVideoMetadataRenderer setAllowTwoTitleLines(boolean value) { mAllowTwoTitleLines = value; return this; }
         public SlimVideoMetadataRenderer setVideoId(String value) { mVideoId = value == null ? "" : value; return this; }
         public String getVideoId() { return mVideoId; }
 
@@ -2655,6 +2690,7 @@ public final class AndroidFullNextProto {
             if (mDescription != null) writer.writeMessage(9, mDescription);
             if (mMetadataRows != null) writer.writeBytes(10, mMetadataRows);
             if (mVideoId.length() > 0) writer.writeString(14, mVideoId);
+            if (mAllowTwoTitleLines) writer.writeBool(19, true);
         }
 
         @Override
@@ -2698,6 +2734,10 @@ public final class AndroidFullNextProto {
                     case 14:
                         if ((tag & 7) != 2) { reader.skip(tag); break; }
                         mVideoId = reader.readString();
+                        break;
+                    case 19:
+                        if ((tag & 7) != 0) { reader.skip(tag); break; }
+                        mAllowTwoTitleLines = reader.readInt32() != 0;
                         break;
                     default:
                         reader.skip(tag);

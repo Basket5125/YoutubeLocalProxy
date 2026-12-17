@@ -2109,6 +2109,9 @@ final class YoutubeiResponses {
     /** Addresses in a description: full links, "www." ones and bare "site.tld/path" ones. */
     private static final java.util.regex.Pattern LINK = java.util.regex.Pattern.compile(
             "(?i)\\b(?:https?://|www\\.)[^\\s<>\"]+|\\b[a-z0-9][a-z0-9.-]*\\.[a-z]{2,6}/[^\\s<>\"]*");
+    private static final java.util.regex.Pattern HASHTAG = java.util.regex.Pattern.compile(
+            "(?<![\\p{L}\\p{M}\\p{N}_#])#[\\p{L}\\p{M}\\p{N}_]+");
+    private static final int HASHTAG_BLUE = 0xff065fd4;
 
     /** A text cut into {piece, address} pairs; the address is null for plain text. */
     private static List<String[]> linkPieces(String text) {
@@ -2144,6 +2147,68 @@ final class YoutubeiResponses {
             if (piece[1] != null) run.setNavigation(new AndroidFullNextProto.NavigationData().setUrl(piece[1]));
             runs.addRun(run);
         }
+        return runs;
+    }
+
+    private static List<String> descriptionHashtags(String text) {
+        List<String> tags = new java.util.ArrayList<String>();
+        java.util.Set<String> seen = new java.util.HashSet<String>();
+        for (String[] piece : linkPieces(text)) {
+            if (piece[1] != null) continue;
+            java.util.regex.Matcher matcher = HASHTAG.matcher(piece[0]);
+            while (matcher.find()) {
+                String tag = matcher.group();
+                if (seen.add(tag.toLowerCase(Locale.US))) tags.add(tag);
+            }
+        }
+        return tags;
+    }
+
+    private static void addHashtagRuns(AndroidFullNextProto.TextRuns runs, String text) {
+        for (String[] piece : linkPieces(text)) {
+            if (piece[1] != null) {
+                runs.addRun(new AndroidFullNextProto.TextRuns.TextRun().setText(piece[0])
+                        .setNavigation(new AndroidFullNextProto.NavigationData().setUrl(piece[1])));
+                continue;
+            }
+            java.util.regex.Matcher matcher = HASHTAG.matcher(piece[0]);
+            int last = 0;
+            while (matcher.find()) {
+                if (matcher.start() > last) {
+                    runs.addRun(new AndroidFullNextProto.TextRuns.TextRun()
+                            .setText(piece[0].substring(last, matcher.start())));
+                }
+                String tag = matcher.group();
+                runs.addRun(new AndroidFullNextProto.TextRuns.TextRun().setText(tag)
+                        .setColor(HASHTAG_BLUE)
+                        .setNavigation(new AndroidFullNextProto.NavigationData().setSearchQuery(tag)));
+                last = matcher.end();
+            }
+            if (last < piece[0].length()) {
+                runs.addRun(new AndroidFullNextProto.TextRuns.TextRun().setText(piece[0].substring(last)));
+            }
+        }
+    }
+
+    private static AndroidFullNextProto.TextRuns watchTitle(String title, String description) {
+        if (!isClient143853()) return nextRuns(title);
+        AndroidFullNextProto.TextRuns runs = new AndroidFullNextProto.TextRuns();
+        if (descriptionHashtags(title).isEmpty()) {
+            List<String> tags = descriptionHashtags(description);
+            for (int i = 0; i < tags.size() && i < 3; i++) {
+                if (i != 0) runs.addRun(new AndroidFullNextProto.TextRuns.TextRun().setText(" "));
+                addHashtagRuns(runs, tags.get(i));
+            }
+            if (!tags.isEmpty()) runs.addRun(new AndroidFullNextProto.TextRuns.TextRun().setText("\n"));
+        }
+        addHashtagRuns(runs, title);
+        return runs;
+    }
+
+    private static AndroidFullNextProto.TextRuns watchDescription(String description) {
+        if (!isClient143853()) return linkedRuns(description);
+        AndroidFullNextProto.TextRuns runs = new AndroidFullNextProto.TextRuns();
+        addHashtagRuns(runs, description);
         return runs;
     }
 
@@ -2986,11 +3051,15 @@ final class YoutubeiResponses {
 
         AndroidFullNextProto.SlimVideoMetadataRenderer slim =
                 new AndroidFullNextProto.SlimVideoMetadataRenderer()
-                        .setTitle(nextRuns(video.title))
+                        .setTitle(watchTitle(video.title, video.description))
                         .setCollapsedSubtitle(nextRuns(shortCount(views, "views")))
                         .setExpandedSubtitle(nextRuns(expanded))
                         .setVideoId(video.id);
-        if (!description.isEmpty()) slim.setDescription(linkedRuns(description));
+        if (isClient143853() && descriptionHashtags(video.title).isEmpty()
+                && !descriptionHashtags(video.description).isEmpty()) {
+            slim.setAllowTwoTitleLines(true);
+        }
+        if (!description.isEmpty()) slim.setDescription(watchDescription(description));
         slim.setMetadataRows(categoryMetadataRows(video.category));
         long dislikes = parseCount(video.dislikes);
         slim.addButtons(likeButton(video.id, true, likes, tr("Like"), "LIKE".equals(page.likeStatus)));
