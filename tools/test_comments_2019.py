@@ -117,6 +117,35 @@ class Comments2019Check {
 
 with tempfile.TemporaryDirectory() as tmp:
     directory = Path(tmp)
+    syntax = directory / "CheckJavaSyntax.java"
+    syntax.write_text("""import javax.tools.*;
+import com.sun.source.util.JavacTask;
+import java.util.Arrays;
+public class CheckJavaSyntax {
+    public static void main(String[] args) throws Exception {
+        JavaCompiler compiler = ToolProvider.getSystemJavaCompiler();
+        DiagnosticCollector<JavaFileObject> diagnostics = new DiagnosticCollector<>();
+        try (StandardJavaFileManager files = compiler.getStandardFileManager(diagnostics, null, null)) {
+            JavacTask task = (JavacTask) compiler.getTask(null, files, diagnostics,
+                    Arrays.asList("-source", "8", "-proc:none"), null,
+                    files.getJavaFileObjects(args));
+            task.parse();
+            for (Diagnostic<?> diagnostic : diagnostics.getDiagnostics()) {
+                if (diagnostic.getKind() == Diagnostic.Kind.ERROR) {
+                    System.err.println(diagnostic);
+                    System.exit(1);
+                }
+            }
+        }
+    }
+}
+""")
+    subprocess.run(["javac", "-d", str(directory), str(syntax)], check=True)
+    proxy = root / "app/src/main/java/com/viitube/proxy"
+    subprocess.run(["java", "-cp", str(directory), "CheckJavaSyntax",
+                    *(str(proxy / name) for name in (
+                        "ChannelEndpoint.java", "InnertubeEndpoint.java",
+                        "YoutubeiEndpoint.java", "YoutubeiResponses.java"))], check=True)
     test = directory / "Comments2019Check.java"
     test.write_text(java)
     base64 = directory / "Base64.java"

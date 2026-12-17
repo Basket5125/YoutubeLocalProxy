@@ -515,34 +515,6 @@ public class ChannelEndpoint implements Endpoint {
             if (cached != null && System.currentTimeMillis() - (Long) cached[1] < 60L * 60 * 1000) {
                 return (ChannelInfo) cached[0];
             }
-
-            /** A lightweight, cached public channel name for comments that only contain a handle. */
-            static String commentAuthorName(String channelId, Config config) throws Exception {
-                synchronized (COMMENT_NAMES) {
-                    String name = COMMENT_NAMES.get(channelId);
-                    if (name != null) return name;
-                }
-                PROFILE_SLOTS.acquire();
-                try {
-                    ChannelInfo info = readChannelInfo(fetchBrowse(channelId, "channel", config), channelId, false);
-                    if (!info.name.isEmpty() && !info.name.startsWith("@")) {
-                        synchronized (COMMENT_NAMES) {
-                            COMMENT_NAMES.put(channelId, info.name);
-                        }
-                    }
-                    return info.name;
-                } finally {
-                    PROFILE_SLOTS.release();
-                }
-            }
-
-            private static final java.util.Map<String, String> COMMENT_NAMES =
-                    new java.util.LinkedHashMap<String, String>(64, 0.75f, true) {
-                        @Override
-                        protected boolean removeEldestEntry(java.util.Map.Entry<String, String> eldest) {
-                            return size() > MemoryBudget.entries(256);
-                        }
-                    };
         }
         synchronized (PROFILE_INFO) {
             Object[] cached = PROFILE_INFO.get(channelId);
@@ -562,6 +534,34 @@ public class ChannelEndpoint implements Endpoint {
             PROFILE_SLOTS.release();
         }
     }
+
+    /** A lightweight, cached public channel name for comments that only contain a handle. */
+    static String commentAuthorName(String channelId, Config config) throws Exception {
+        synchronized (COMMENT_NAMES) {
+            String name = COMMENT_NAMES.get(channelId);
+            if (name != null) return name;
+        }
+        PROFILE_SLOTS.acquire();
+        try {
+            ChannelInfo info = readChannelInfo(fetchBrowse(channelId, "channel", config), channelId, false);
+            if (!info.name.isEmpty() && !info.name.startsWith("@")) {
+                synchronized (COMMENT_NAMES) {
+                    COMMENT_NAMES.put(channelId, info.name);
+                }
+            }
+            return info.name;
+        } finally {
+            PROFILE_SLOTS.release();
+        }
+    }
+
+    private static final java.util.Map<String, String> COMMENT_NAMES =
+            new java.util.LinkedHashMap<String, String>(64, 0.75f, true) {
+                @Override
+                protected boolean removeEldestEntry(java.util.Map.Entry<String, String> eldest) {
+                    return size() > MemoryBudget.entries(256);
+                }
+            };
 
     private static final java.util.concurrent.Semaphore PROFILE_SLOTS =
             new java.util.concurrent.Semaphore(MemoryBudget.SMALL_HEAP ? 2 : 4);
