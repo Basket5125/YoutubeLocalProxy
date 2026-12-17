@@ -2616,6 +2616,7 @@ public final class AndroidFullNextProto {
         private final java.util.List<AndroidFullNextProto.SlimMetadataButton> mButtons = new java.util.ArrayList<AndroidFullNextProto.SlimMetadataButton>();
         private AndroidFullNextProto.SlimOwner mOwner;
         private AndroidFullNextProto.TextRuns mDescription;
+        private byte[] mMetadataRows;
         private String mVideoId = "";
         public SlimVideoMetadataRenderer setTitle(AndroidFullNextProto.TextRuns value) { mTitle = value; return this; }
         public AndroidFullNextProto.TextRuns getTitle() { return mTitle; }
@@ -2640,6 +2641,7 @@ public final class AndroidFullNextProto {
         public SlimVideoMetadataRenderer setDescription(AndroidFullNextProto.TextRuns value) { mDescription = value; return this; }
         public AndroidFullNextProto.TextRuns getDescription() { return mDescription; }
         public boolean hasDescription() { return mDescription != null; }
+        public SlimVideoMetadataRenderer setMetadataRows(byte[] value) { mMetadataRows = value; return this; }
         public SlimVideoMetadataRenderer setVideoId(String value) { mVideoId = value == null ? "" : value; return this; }
         public String getVideoId() { return mVideoId; }
 
@@ -2651,6 +2653,7 @@ public final class AndroidFullNextProto {
             for (int i = 0; i < mButtons.size(); i++) writer.writeMessage(6, mButtons.get(i));
             if (mOwner != null) writer.writeMessage(8, mOwner);
             if (mDescription != null) writer.writeMessage(9, mDescription);
+            if (mMetadataRows != null) writer.writeBytes(10, mMetadataRows);
             if (mVideoId.length() > 0) writer.writeString(14, mVideoId);
         }
 
@@ -2687,6 +2690,10 @@ public final class AndroidFullNextProto {
                         if ((tag & 7) != 2) { reader.skip(tag); break; }
                         if (mDescription == null) mDescription = new AndroidFullNextProto.TextRuns();
                         mDescription.mergeFrom(reader.readMessage());
+                        break;
+                    case 10:
+                        if ((tag & 7) != 2) { reader.skip(tag); break; }
+                        mMetadataRows = reader.readBytes();
                         break;
                     case 14:
                         if ((tag & 7) != 2) { reader.skip(tag); break; }

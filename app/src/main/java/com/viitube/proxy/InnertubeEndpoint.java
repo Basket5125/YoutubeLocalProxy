@@ -852,6 +852,7 @@ public class InnertubeEndpoint implements Endpoint {
         String dateText = "";
         /** The signed-in account's rating of the video: LIKE, DISLIKE or INDIFFERENT ("" signed out). */
         String likeStatus = "";
+        boolean metadataReady;
         final List<Video> related = new ArrayList<Video>();
     }
 
@@ -943,6 +944,7 @@ public class InnertubeEndpoint implements Endpoint {
         // Applied here, on the request thread; a lookup that is too slow keeps filling the cache.
         try {
             metadata.get(4, TimeUnit.SECONDS).run();
+            page.metadataReady = true;
         } catch (Exception e) {
             android.util.Log.w("InnertubeEndpoint", "Watch metadata unavailable for " + videoId + ": " + e);
         }

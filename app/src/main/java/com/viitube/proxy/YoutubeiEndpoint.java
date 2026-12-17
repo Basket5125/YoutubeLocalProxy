@@ -1498,7 +1498,7 @@ public class YoutubeiEndpoint implements Endpoint {
                 + (plusComments ? "_plus" : "")
                 + (version >= 14 ? "_v14" : "")
                 + (YoutubeiResponses.isClient143853()
-                        ? "_comments19v3_chips2_" + Integer.toHexString(YoutubeiResponses.tr("Related").hashCode()) : "")
+                        ? "_comments19v3_chips2_category1_" + Integer.toHexString(YoutubeiResponses.tr("Related").hashCode()) : "")
                 + (playlistId.isEmpty() ? "" : "_" + playlistId + "_" + playlistIndex);
         // The subscribe button shows the account's real state, so the answer is per version of it.
         AccountActions.refreshSubscriptions(config);
@@ -1540,7 +1540,10 @@ public class YoutubeiEndpoint implements Endpoint {
         byte[] answer = YoutubeiResponses.next(page, System.currentTimeMillis(), version,
                 relatedToken, moreComments, comments, plusComments, queue);
         preload(context, config, videoId, page, queue);
-        if (!page.video.title.isEmpty() && commentsReady && namesReady) store(context, key, answer);
+        if (!page.video.title.isEmpty() && commentsReady && namesReady
+                && (!YoutubeiResponses.isClient143853() || page.metadataReady)) {
+            store(context, key, answer);
+        }
         return protobuf(answer);
     }
 

@@ -2961,6 +2961,18 @@ final class YoutubeiResponses {
     /** Apps from this version on draw a Download button in the row under a video. */
     private static final int DOWNLOAD_BUTTON_VERSION = 14;
 
+    private static byte[] categoryMetadataRows(String category) {
+        if (!isClient143853() || category == null || category.trim().isEmpty()) return null;
+        com.viitube.proxy.proto.ProtoWriter valueRun = new com.viitube.proxy.proto.ProtoWriter();
+        valueRun.writeString(1, category.trim());
+        valueRun.writeUInt32(8, 0xff065fd4);
+        com.viitube.proxy.proto.ProtoWriter row = new com.viitube.proxy.proto.ProtoWriter();
+        row.writeBytes(1, formattedBytes(tr("Category")));
+        row.writeBytes(2, rawField(1, valueRun.toByteArray()));
+        byte[] supportedRow = rawField(71300886, row.toByteArray());
+        return rawField(71271859, rawField(1, supportedRow));
+    }
+
     private static AndroidFullNextProto.SlimVideoMetadataRenderer slimMetadata(
             InnertubeEndpoint.WatchPage page,
             AndroidFullNextProto.AuthorRendererData.SubscribeButtonData.SubContents subscribe,
@@ -2979,6 +2991,7 @@ final class YoutubeiResponses {
                         .setExpandedSubtitle(nextRuns(expanded))
                         .setVideoId(video.id);
         if (!description.isEmpty()) slim.setDescription(linkedRuns(description));
+        slim.setMetadataRows(categoryMetadataRows(video.category));
         long dislikes = parseCount(video.dislikes);
         slim.addButtons(likeButton(video.id, true, likes, tr("Like"), "LIKE".equals(page.likeStatus)));
         slim.addButtons(likeButton(video.id, false, dislikes, tr("Dislike"), "DISLIKE".equals(page.likeStatus)));

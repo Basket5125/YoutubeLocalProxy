@@ -79,6 +79,8 @@ message textRuns {
         string text = 1;
         /** The app draws the run with a bold typeface. */
         optional int32 bold = 2;
+        /** ARGB text color. */
+        optional uint32 color = 8;
     }
     repeated textRun run = 1;
 }
@@ -286,6 +288,20 @@ message slimOwner {
     }
     repeated slimOwnerRenderer owner = 119170535;
 }
+// Native metadata rows shown below the expanded description.
+message videoMetadataRows {
+    message container {
+        message supportedRow {
+            message row {
+                optional textRuns title = 1;
+                repeated textRuns contents = 2;
+            }
+            optional row metadataRow = 71300886;
+        }
+        repeated supportedRow rows = 1;
+    }
+    optional container metadataRowContainer = 71271859;
+}
 message slimVideoMetadataRenderer {
     optional textRuns title = 3;
     /** Shown while the panel is collapsed, for example "1.2M views". */
@@ -295,6 +311,7 @@ message slimVideoMetadataRenderer {
     repeated slimMetadataButton buttons = 6;
     optional slimOwner owner = 8;
     optional textRuns description = 9;
+    optional videoMetadataRows metadataRows = 10;
     string videoId = 14;
 }
 message compactVideoRenderer {
