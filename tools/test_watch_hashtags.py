@@ -16,9 +16,9 @@ def extract(signature):
 
 
 slim = extract("    private static AndroidFullNextProto.SlimVideoMetadataRenderer slimMetadata(")
-assert ".setTitle(watchTitle(video.title, video.description))" in slim
+assert ".setTitle(nextRuns(video.title))" in slim
 assert "slim.setDescription(watchDescription(description))" in slim
-assert "slim.setAllowTwoTitleLines(true)" in slim
+assert "slim.setTopBadge(hashtagBadge).setLayoutStyle(2)" in slim
 
 java = """
 import com.viitube.proxy.proto.*;
@@ -34,11 +34,12 @@ class WatchHashtagsCheck {
 """ + "\n".join(extract(s) for s in (
     "    static void setClientVersion(int major, String version) {",
     "    static boolean isClient143853() {",
+    "    private static byte[] rawField(",
     "    private static List<String[]> linkPieces(",
     "    private static AndroidFullNextProto.TextRuns linkedRuns(",
     "    private static List<String> descriptionHashtags(",
     "    private static void addHashtagRuns(",
-    "    private static AndroidFullNextProto.TextRuns watchTitle(",
+    "    private static byte[] watchHashtagBadge(",
     "    private static AndroidFullNextProto.TextRuns watchDescription(",
     "    private static AndroidFullNextProto.TextRuns nextRuns(",
 )) + """
@@ -71,22 +72,34 @@ class WatchHashtagsCheck {
     public static void main(String[] args) throws Exception {
         setClientVersion(14, "14.38.53");
         String description = "See https://example.com/#fragment #Music, #日本語 #music #third #fourth!";
-        AndroidFullNextProto.TextRuns title = watchTitle("Video title", description);
-        check(text(title).equals("#Music #日本語 #third\\nVideo title"), "first three unique tags");
+        byte[] badge = watchHashtagBadge("Video title", description);
         AndroidFullNextProto.SlimVideoMetadataRenderer renderer =
             new AndroidFullNextProto.SlimVideoMetadataRenderer()
-                .setTitle(title).setAllowTwoTitleLines(true);
+                .setTitle(nextRuns("Video title")).setTopBadge(badge).setLayoutStyle(2);
         byte[] rendererBytes = renderer.toByteArray();
         ProtoReader rendererReader = new ProtoReader(rendererBytes, 0, rendererBytes.length);
-        check(field(rendererReader, 3) != null, "native title");
-        check(rendererReader.readTag() == (19 << 3) && rendererReader.readInt32() == 1,
-              "title remains visible when collapsed");
+        ProtoReader title = field(rendererReader, 3);
+        ProtoReader titleRun = field(title, 1);
+        check(titleRun.readTag() == 10 && titleRun.readString().equals("Video title"),
+              "title unchanged");
+        check(!titleRun.hasMore() && !title.hasMore(), "no tags in title");
+        ProtoReader badgeRenderer = field(field(rendererReader, 13), 104416691);
+        ProtoReader label = field(badgeRenderer, 2);
+        List<AndroidFullNextProto.TextRuns.TextRun> labelRuns = new ArrayList<>();
+        while (label.hasMore()) {
+            check(label.readTag() == 10, "badge label run");
+            labelRuns.add(AndroidFullNextProto.TextRuns.TextRun.parseFrom(label.readBytes()));
+        }
+        check(labelRuns.size() == 5, "first three unique tags");
+        tag(labelRuns.get(0), "#Music");
+        check(labelRuns.get(1).getText().equals(" "), "badge separator");
+        tag(labelRuns.get(2), "#日本語");
+        tag(labelRuns.get(4), "#third");
+        check(rendererReader.readTag() == (23 << 3) && rendererReader.readInt32() == 2,
+              "native classic layout places badge above title");
         check(Arrays.equals(rendererBytes,
             AndroidFullNextProto.SlimVideoMetadataRenderer.parseFrom(rendererBytes).toByteArray()),
-            "title and line setting survive round trip");
-        tag(title.getRun(0), "#Music");
-        tag(title.getRun(2), "#日本語");
-        tag(title.getRun(4), "#third");
+            "badge and native layout survive round trip");
         AndroidFullNextProto.TextRuns body = watchDescription(description);
         check(text(body).equals(description), "description unchanged");
         int tags = 0;
@@ -100,12 +113,12 @@ class WatchHashtagsCheck {
         byte[] bytes = body.toByteArray();
         check(Arrays.equals(bytes, AndroidFullNextProto.TextRuns.parseFrom(bytes).toByteArray()),
               "colored links survive round trip");
-        check(text(watchTitle("A #tag", "#other")).equals("A #tag"), "title tags are not duplicated");
-        check(text(watchTitle("Title", "No tags https://example.com/#fragment")).equals("Title"),
+        check(watchHashtagBadge("A #tag", "#other") == null, "title tags are not duplicated");
+        check(watchHashtagBadge("Title", "No tags https://example.com/#fragment") == null,
               "no invented tags");
         check(descriptionHashtags("word#not ##no #yes").equals(Arrays.asList("#yes")), "boundaries");
         setClientVersion(14, "14.38.52");
-        check(text(watchTitle("Title", "#tag")).equals("Title"), "other clients unchanged");
+        check(watchHashtagBadge("Title", "#tag") == null, "other clients unchanged");
         check(watchDescription("#tag").getRunCount() == 1, "other descriptions unchanged");
     }
 }

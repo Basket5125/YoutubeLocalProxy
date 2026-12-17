@@ -2190,19 +2190,18 @@ final class YoutubeiResponses {
         }
     }
 
-    private static AndroidFullNextProto.TextRuns watchTitle(String title, String description) {
-        if (!isClient143853()) return nextRuns(title);
+    private static byte[] watchHashtagBadge(String title, String description) {
+        if (!isClient143853() || !descriptionHashtags(title).isEmpty()) return null;
+        List<String> tags = descriptionHashtags(description);
+        if (tags.isEmpty()) return null;
         AndroidFullNextProto.TextRuns runs = new AndroidFullNextProto.TextRuns();
-        if (descriptionHashtags(title).isEmpty()) {
-            List<String> tags = descriptionHashtags(description);
-            for (int i = 0; i < tags.size() && i < 3; i++) {
-                if (i != 0) runs.addRun(new AndroidFullNextProto.TextRuns.TextRun().setText(" "));
-                addHashtagRuns(runs, tags.get(i));
-            }
-            if (!tags.isEmpty()) runs.addRun(new AndroidFullNextProto.TextRuns.TextRun().setText("\n"));
+        for (int i = 0; i < tags.size() && i < 3; i++) {
+            if (i != 0) runs.addRun(new AndroidFullNextProto.TextRuns.TextRun().setText(" "));
+            addHashtagRuns(runs, tags.get(i));
         }
-        addHashtagRuns(runs, title);
-        return runs;
+        com.viitube.proxy.proto.ProtoWriter badge = new com.viitube.proxy.proto.ProtoWriter();
+        badge.writeMessage(2, runs);
+        return rawField(104416691, badge.toByteArray());
     }
 
     private static AndroidFullNextProto.TextRuns watchDescription(String description) {
@@ -3051,14 +3050,12 @@ final class YoutubeiResponses {
 
         AndroidFullNextProto.SlimVideoMetadataRenderer slim =
                 new AndroidFullNextProto.SlimVideoMetadataRenderer()
-                        .setTitle(watchTitle(video.title, video.description))
+                        .setTitle(nextRuns(video.title))
                         .setCollapsedSubtitle(nextRuns(shortCount(views, "views")))
                         .setExpandedSubtitle(nextRuns(expanded))
                         .setVideoId(video.id);
-        if (isClient143853() && descriptionHashtags(video.title).isEmpty()
-                && !descriptionHashtags(video.description).isEmpty()) {
-            slim.setAllowTwoTitleLines(true);
-        }
+        byte[] hashtagBadge = watchHashtagBadge(video.title, video.description);
+        if (hashtagBadge != null) slim.setTopBadge(hashtagBadge).setLayoutStyle(2);
         if (!description.isEmpty()) slim.setDescription(watchDescription(description));
         slim.setMetadataRows(categoryMetadataRows(video.category));
         long dislikes = parseCount(video.dislikes);

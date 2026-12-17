@@ -311,8 +311,13 @@ message videoMetadataRows {
     }
     optional container metadataRowContainer = 71271859;
 }
+message topStandaloneBadge {
+    message collectionBadge {
+        optional textRuns label = 2;
+    }
+    optional collectionBadge badge = 104416691;
+}
 message slimVideoMetadataRenderer {
-    /** The native title supports colored and clickable runs, including a leading hashtag line. */
     optional textRuns title = 3;
     /** Shown while the panel is collapsed, for example "1.2M views". */
     optional textRuns collapsedSubtitle = 4;
@@ -322,9 +327,10 @@ message slimVideoMetadataRenderer {
     optional slimOwner owner = 8;
     optional textRuns description = 9;
     optional videoMetadataRows metadataRows = 10;
+    optional topStandaloneBadge topBadge = 13;
     string videoId = 14;
-    /** Allows the collapsed title to use two lines. */
-    optional bool allowTwoTitleLines = 19;
+    /** Layout 2 places the native standalone badge above the title. */
+    optional int32 layoutStyle = 23;
 }
 message compactVideoRenderer {
     string videoId = 1;
