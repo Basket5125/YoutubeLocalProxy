@@ -53,7 +53,7 @@ final class ReplyPage {
             }
         }
         if (!InnertubeEndpoint.isValidVideoId(video) || !comment.matches("[A-Za-z0-9_-]+")
-                || token.isEmpty() || parent.length == 0) {
+                || parent.length == 0) {
             throw new IOException("Incomplete replies browse id");
         }
         return new ReplyPage(video, comment, token, parent);

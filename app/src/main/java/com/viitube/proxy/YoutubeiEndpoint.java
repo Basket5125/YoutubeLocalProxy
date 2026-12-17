@@ -1504,7 +1504,7 @@ public class YoutubeiEndpoint implements Endpoint {
                 + (plusComments ? "_plus" : "")
                 + (version >= 14 ? "_v14" : "")
                 + (YoutubeiResponses.isClient143853()
-                        ? "_comments19v5_chips2_category1_hashtag3_" + Integer.toHexString(YoutubeiResponses.tr("Related").hashCode()) : "")
+                        ? "_comments19v6_chips2_category1_hashtag3_" + Integer.toHexString(YoutubeiResponses.tr("Related").hashCode()) : "")
                 + (playlistId.isEmpty() ? "" : "_" + playlistId + "_" + playlistIndex);
         // The subscribe button shows the account's real state, so the answer is per version of it.
         AccountActions.refreshSubscriptions(config);
@@ -1602,7 +1602,7 @@ public class YoutubeiEndpoint implements Endpoint {
         int offset = tokenOffset(token);
         boolean newest = NEWEST_COMMENTS_TOKEN.equals(token[0]);
         String key = "comments_" + videoId + "_" + offset + "_" + token[0]
-                + (YoutubeiResponses.isClient143853() ? "_2019v6" : "")
+                + (YoutubeiResponses.isClient143853() ? "_2019v7" : "")
                 + (YouTubeAuth.signedIn() ? "_a" : "");
         byte[] cached = cached(context, key, 15L * 60 * 1000);
         if (cached != null) return protobuf(cached);
@@ -1613,6 +1613,7 @@ public class YoutubeiEndpoint implements Endpoint {
         for (int i = offset; i < loaded.size() && page.size() < COMMENT_PAGE; i++) {
             page.add(loaded.get(i));
         }
+        InnertubeEndpoint.completeCommentCreatorAvatars(videoId, page);
         boolean namesReady = !YoutubeiResponses.isClient143853() || resolveCommentNames(page, config);
         // YouTube is asked, not the page that was just read: a page filled to the last comment
         // still has more behind it, and the list would otherwise end there.
@@ -1778,6 +1779,12 @@ public class YoutubeiEndpoint implements Endpoint {
 
     private NanoHTTPD.Response repliesPage(String browseId, int offset, Config config) throws Exception {
         ReplyPage page = ReplyPage.parse(browseId);
+        if (page.replyToken.isEmpty()) {
+            if (offset != 0) throw new IOException("Empty replies page cannot be continued");
+            return protobuf(YoutubeiResponses.repliesPage(page,
+                    java.util.Collections.<InnertubeEndpoint.Comment>emptyList(),
+                    System.currentTimeMillis(), "", true));
+        }
         List<InnertubeEndpoint.Comment> loaded = InnertubeEndpoint.replies(
                 page.commentId, page.replyToken, offset + COMMENT_PAGE, config);
         List<InnertubeEndpoint.Comment> replies = new ArrayList<InnertubeEndpoint.Comment>();

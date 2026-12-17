@@ -2822,8 +2822,7 @@ final class YoutubeiResponses {
             }
         }
         if (isClient143853() && (!YouTubeAuth.signedIn()
-                || ((replyEndpoint != null || parent)
-                    && (comment.likeAction.isEmpty() || comment.dislikeAction.isEmpty())))) {
+                || comment.likeAction.isEmpty() || comment.dislikeAction.isEmpty())) {
             renderer.addRawField(10, signedOutCommentButtons(comment.likeCount, comment.replyCount,
                     creatorHeart, replyEndpoint, showReply));
             if (!comment.likeCount.isEmpty()) renderer.addRawField(28, formattedBytes(comment.likeCount));
@@ -2843,7 +2842,9 @@ final class YoutubeiResponses {
     }
 
     private static byte[] commentReplyEndpoint(InnertubeEndpoint.Comment comment, long now) {
-        if (!isClient143853() || comment.replyToken.isEmpty()
+        if (!isClient143853()
+                || (comment.replyToken.isEmpty() && !comment.replyCount.trim().isEmpty()
+                    && !comment.replyCount.trim().equals("0"))
                 || !InnertubeEndpoint.isValidVideoId(comment.videoId)
                 || !comment.id.matches("[A-Za-z0-9_-]+")) return null;
         byte[] parent = new AndroidFullNextProto.CommentThreadRenderer()

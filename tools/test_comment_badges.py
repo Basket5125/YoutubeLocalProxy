@@ -132,6 +132,19 @@ class CommentBadgeCheck {
         check(first.creatorThumbnail.equals("https://example.com/creator.jpg")
                 && first.heartTooltip.equals("Creator hearted this"), "creator heart metadata");
         check(third.creatorHearted, "entity state key works when no view model is present");
+        JSONObject keyedState = new JSONObject().put("payload", new JSONObject().put(
+                "engagementToolbarStateEntityPayload", new JSONObject().put("key", "real-state")
+                        .put("heartState", "TOOLBAR_HEART_STATE_HEARTED")));
+        JSONObject alternateKeys = new JSONObject().put("items", new JSONArray()
+                .put(view("keyed", "missing-state", null)))
+                .put("frameworkUpdates", new JSONObject().put("entityBatchUpdate",
+                        new JSONObject().put("mutations", new JSONArray()
+                                .put(entity("keyed", "real-state", false)).put(keyedState))));
+        List<JSONObject> keyedThreads = new ArrayList<>();
+        collectCommentEntities(alternateKeys, keyedThreads, 20);
+        attachToolbars(alternateKeys, keyedThreads);
+        check(parseComment(keyedThreads.get(0)).creatorHearted,
+                "heart state uses the payload key and falls back to the entity state key");
         check(replacePinnedHandle("Pinned by @creator.name", "Creator Name")
                 .equals("Pinned by Creator Name"), "pinned creator name");
         check(replacePinnedHandle("@name により固定", "Channel").equals("Channel により固定"),

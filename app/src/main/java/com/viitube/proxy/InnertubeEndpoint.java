@@ -1157,6 +1157,11 @@ public class InnertubeEndpoint implements Endpoint {
                 if (payload == null) continue;
                 String key = mutation.optString("entityKey", "");
                 if (!key.isEmpty()) entities.put(key, payload);
+                JSONObject statePayload = payload.optJSONObject("engagementToolbarStateEntityPayload");
+                if (statePayload != null) {
+                    String payloadKey = statePayload.optString("key", "");
+                    if (!payloadKey.isEmpty()) entities.put(payloadKey, payload);
+                }
             }
             List<JSONObject> views = new ArrayList<JSONObject>();
             collectObjects(response, "commentViewModel", views, 500);
@@ -1206,9 +1211,12 @@ public class InnertubeEndpoint implements Endpoint {
                     }
                 }
                 String stateKey = model == null ? "" : model.optString("toolbarStateKey", "");
-                if (stateKey.isEmpty()) stateKey = thread.optString("toolbarStateKey", "");
                 JSONObject state = entities.get(stateKey);
                 state = state == null ? null : state.optJSONObject("engagementToolbarStateEntityPayload");
+                if (state == null) {
+                    state = entities.get(thread.optString("toolbarStateKey", ""));
+                    state = state == null ? null : state.optJSONObject("engagementToolbarStateEntityPayload");
+                }
                 if (state != null) {
                     String like = state.optString("likeState", "");
                     thread.put("voteStatus", like.endsWith("_LIKED") ? "LIKE"

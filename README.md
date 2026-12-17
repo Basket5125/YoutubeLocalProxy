@@ -455,8 +455,8 @@ YouTube rather than guessed from the page just sent. The data is the same lookup
 comment feed uses, which today means YouTube's comment entities rather than the old renderers. With comments switched off the token stays with the related videos and
 that list is the endless one again.
 
-On 14.38.53, a comment with a YouTube replies continuation can open the native Replies panel,
-including while signed out. The panel loads the parent comment and pages of replies; its
+On 14.38.53, a comment with a YouTube replies continuation, or no replies, can open the native
+Replies panel, including while signed out. The panel loads the parent comment and pages of replies; its
 parent uses the client's alternate background, and reply rows have share menus without a reply
 button. The appearance of these changes on a device has not yet been verified.
 

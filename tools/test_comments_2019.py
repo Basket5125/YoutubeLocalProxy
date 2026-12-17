@@ -186,6 +186,19 @@ class Comments2019Check {
         countButton = field(field(field(field(reader(commentThread(c, 0).toByteArray()), 2),
                 65060753), 8), 65153809);
         check(!has(countButton, 9), "missing token does not create an invalid reply endpoint");
+        c.replyCount = "";
+        ReplyPage emptyPage = ReplyPage.parse(string(field(reader(commentReplyEndpoint(c, 0)), 141942083), 1));
+        check(emptyPage.replyToken.isEmpty(), "empty replies can open");
+        response = repliesPage(emptyPage, java.util.Collections.emptyList(), 0, "", true);
+        list = field(field(field(field(field(reader(response), 9), 58173949), 1), 58174010), 4);
+        list = field(list, 49399797);
+        check(!has(reader(response), 10), "empty replies use the first page response");
+        check(!has(list, 2), "empty replies have no continuation");
+        c.replyCount = "0";
+        check(commentReplyEndpoint(c, 0) != null, "explicit zero replies can open");
+        c.replyCount = "unknown";
+        check(commentReplyEndpoint(c, 0) == null, "unknown nonempty counts require a token");
+        c.replyCount = "13";
         c.replyToken = "youtube-replies";
         response = repliesPage(page, java.util.Collections.singletonList(child), 0, "", false);
         field(field(reader(response), 10), 49399797);
@@ -228,6 +241,11 @@ class Comments2019Check {
         childButtons = field(field(reader(raw), 10), 66744747);
         check(!has(childButtons, 2), "signed-in replies omit message button");
         field(field(field(field(reader(raw), 10), 66744747), 1), 79971800);
+        child.likeAction = "";
+        child.creatorHearted = true;
+        raw = commentRenderer(child, 0, null, false, false).toByteArray();
+        field(field(field(field(reader(raw), 10), 66744747), 1), 79971800);
+        field(field(field(field(reader(raw), 10), 66744747), 15), 128905810);
         c.likeAction = "";
         raw = commentRenderer(c, 0).toByteArray();
         field(field(field(field(field(field(reader(raw), 10), 66744747), 2), 65153809), 9), 141942083);
