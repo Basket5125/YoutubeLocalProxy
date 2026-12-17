@@ -433,6 +433,18 @@ public class InnertubeEndpoint implements Endpoint {
         String subscribers = "";
         String videos = "";
         String avatar = "";
+        final List<Video> latest = new ArrayList<Video>();
+
+        SearchChannel copy() {
+            SearchChannel copy = new SearchChannel();
+            copy.id = id;
+            copy.name = name;
+            copy.handle = handle;
+            copy.subscribers = subscribers;
+            copy.videos = videos;
+            copy.avatar = avatar;
+            return copy;
+        }
     }
 
     private static final class LoadedSearch {
@@ -519,7 +531,7 @@ public class InnertubeEndpoint implements Endpoint {
         // The cards YouTube puts between the first results; later pages are videos only.
         if (startIndex <= 1) {
             synchronized (loaded) {
-                page.channels = new ArrayList<SearchChannel>(loaded.channels);
+                for (SearchChannel channel : loaded.channels) page.channels.add(channel.copy());
                 page.playlists = new ArrayList<SearchPlaylist>(loaded.playlists);
             }
         }

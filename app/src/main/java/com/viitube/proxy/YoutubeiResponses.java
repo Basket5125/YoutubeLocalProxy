@@ -105,6 +105,7 @@ final class YoutubeiResponses {
         if ("Purchases".equals(english)) return "Zakupy";
         if ("Popular on YouTube".equals(english)) return "Popularne w YouTube";
         if ("Recommended".equals(english)) return "Polecane";
+        if ("Latest from".equals(english)) return "Najnowsze od";
         if ("My videos".equals(english)) return "Moje filmy";
         if ("Notifications".equals(english)) return "Powiadomienia";
         if ("Inbox".equals(english)) return "Skrzynka odbiorcza";
@@ -1945,7 +1946,7 @@ final class YoutubeiResponses {
                 renderer.setSubscribeButton(new VideoListProto.SubscribeButtonData()
                         .addContent(subscribe).toByteArray());
             }
-            renderer.setMenu(shareMenu("https://www.youtube.com/channel/" + channel.id));
+            renderer.setSearchMenu(shareMenu("https://www.youtube.com/channel/" + channel.id));
         } else {
             if (!subscribers.isEmpty()) renderer.setSubCount(searchRuns(subscribers));
             if (!channel.handle.isEmpty()) renderer.setHandle(searchRuns(channel.handle));
@@ -1989,6 +1990,21 @@ final class YoutubeiResponses {
                 .ItemSectionRender.ItemSectionRenderContents();
     }
 
+    private static byte[] searchLatestShelf(InnertubeEndpoint.SearchChannel channel, long now) {
+        com.viitube.proxy.proto.ProtoWriter list = new com.viitube.proxy.proto.ProtoWriter();
+        for (int i = 0; i < channel.latest.size() && i < SHELF_MAX; i++) {
+            list.writeBytes(1, rawField(SHELF_VIDEO, shelfVideo(channel.latest.get(i), now, true)));
+        }
+        list.writeUInt32(6, 2);
+        com.viitube.proxy.proto.ProtoWriter content = new com.viitube.proxy.proto.ProtoWriter();
+        content.writeBytes(5, rawField(VERTICAL_LIST, list.toByteArray()));
+        return new VideoListProto.ShelfRenderer()
+                .setHeader(new VideoListProto.ShelfRenderer.ShelfHeader().addContent(
+                        new VideoListProto.ShelfRenderer.ShelfHeader.Contents()
+                                .setShelfName(tr("Latest from") + " " + channel.name)))
+                .setRaw(content.toByteArray()).toByteArray();
+    }
+
     /**
      * One page of results: the channels and playlists YouTube found first, then the videos. The
      * token is what the app sends back when the last result is on screen; it is empty on the
@@ -2020,10 +2036,19 @@ final class YoutubeiResponses {
             List<InnertubeEndpoint.SearchChannel> channels,
             List<InnertubeEndpoint.SearchPlaylist> playlists,
             long now, String continuationToken) {
+        AndroidSearchProto.Root.Contents.SearchResults results =
+                new AndroidSearchProto.Root.Contents.SearchResults();
         AndroidSearchProto.Root.Contents.SearchResults.SearchResultsContents.ItemSectionRender section =
                 new AndroidSearchProto.Root.Contents.SearchResults.SearchResultsContents.ItemSectionRender();
         for (InnertubeEndpoint.SearchChannel channel : channels) {
             section.addContent(searchItem().addChannel(searchChannel(channel)));
+            if (isClient143853() && !channel.latest.isEmpty()) {
+                results.addContent(new AndroidSearchProto.Root.Contents.SearchResults.SearchResultsContents()
+                        .addSection(section));
+                results.addContent(new AndroidSearchProto.Root.Contents.SearchResults.SearchResultsContents()
+                        .setShelf(searchLatestShelf(channel, now)));
+                section = new AndroidSearchProto.Root.Contents.SearchResults.SearchResultsContents.ItemSectionRender();
+            }
         }
         for (InnertubeEndpoint.SearchPlaylist playlist : playlists) {
             section.addContent(searchItem().addPlaylist(searchPlaylist(playlist)));
@@ -2031,10 +2056,10 @@ final class YoutubeiResponses {
         for (InnertubeEndpoint.Video video : videos) {
             section.addContent(searchItem().addVideo(searchVideo(video, now)));
         }
-        AndroidSearchProto.Root.Contents.SearchResults results =
-                new AndroidSearchProto.Root.Contents.SearchResults().addContent(
-                        new AndroidSearchProto.Root.Contents.SearchResults.SearchResultsContents()
-                                .addSection(section));
+        if (section.getContentCount() > 0 || results.getContentCount() == 0) {
+            results.addContent(new AndroidSearchProto.Root.Contents.SearchResults.SearchResultsContents()
+                    .addSection(section));
+        }
         if (continuationToken != null && !continuationToken.isEmpty()) {
             results.addContinuation(searchContinuations(continuationToken));
         }
