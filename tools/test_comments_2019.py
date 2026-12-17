@@ -159,6 +159,7 @@ class Comments2019Check {
         check(string(parent, 9).equals("Ugz123"), "parent comment is included");
         parent = field(field(reader(page.parent), 1), 62285947);
         check(integer(parent, 31) == 2, "parent uses native highlighted background");
+        check(!has(field(field(reader(page.parent), 1), 62285947), 30), "parent uses normal avatar size");
         parent = field(field(reader(page.parent), 1), 62285947);
         field(field(field(field(parent, 10), 66744747), 2), 65153809);
         InnertubeEndpoint.Comment child = new InnertubeEndpoint.Comment();
@@ -190,12 +191,19 @@ class Comments2019Check {
         response = repliesPage(page, java.util.Collections.singletonList(child), 0, "", true);
         ProtoReader signedOutParent = field(field(field(field(field(field(field(field(field(field(reader(response), 9), 58173949), 1), 58174010), 4), 49399797), 1), 50195462), 1), 62285833);
         check(bool(signedOutParent, 10), "signed-out parent hides its divider");
+        signedOutParent = field(field(field(field(field(field(field(field(field(field(reader(response), 9), 58173949), 1), 58174010), 4), 49399797), 1), 50195462), 1), 62285833);
+        check(!has(signedOutParent, 12), "signed-out parent has no composer");
         section = field(field(field(field(field(field(field(field(reader(response), 9), 58173949), 1), 58174010), 4), 49399797), 1), 50195462);
         field(section, 1);
         check(bool(field(field(section, 1), 62285833), 10), "reply thread hides its divider");
         YouTubeAuth.signed = true;
         response = repliesPage(page, java.util.Collections.singletonList(child), 0, "", true);
-        check(has(field(field(field(field(field(field(field(field(field(field(field(reader(response), 9), 58173949), 1), 58174010), 4), 49399797), 1), 50195462), 1), 62285833), 11), 93764576), "signed-in parent has the reply box");
+        ProtoReader parentThread = field(field(field(field(field(field(field(field(field(field(reader(response), 9), 58173949), 1), 58174010), 4), 49399797), 1), 50195462), 1), 62285833);
+        ProtoReader composer = field(field(field(field(parentThread, 12), 128774566), 1), 93764576);
+        check(has(composer, 3), "native reply composer has account avatar");
+        parentThread = field(field(field(field(field(field(field(field(field(field(reader(response), 9), 58173949), 1), 58174010), 4), 49399797), 1), 50195462), 1), 62285833);
+        composer = field(field(field(field(parentThread, 12), 128774566), 1), 93764576);
+        check(string(field(field(composer, 4), 1), 1).equals("Add a public reply..."), "reply prompt");
         YouTubeAuth.signed = false;
         c.replyToken = "";
         countButton = field(field(field(field(reader(commentThread(c, 0).toByteArray()), 2),
@@ -236,16 +244,12 @@ class Comments2019Check {
         heart = field(field(field(field(reader(raw), 10), 66744747), 15), 128905810);
         ProtoReader color = field(field(heart, 3), 118483990);
         check(color.readTag() == 16 && color.readInt32() == 0xffff0000, "red creator heart");
-        ProtoReader r = reader(raw);
-        while (r.hasMore()) {
-            int tag = r.readTag();
-            check((tag >>> 3) != 50, "heart row must not be hidden");
-            r.skip(tag);
-        }
+        check(bool(reader(raw), 50), "heart display flag is enabled");
         YouTubeAuth.signed = true;
         c.likeAction = "like";
         c.dislikeAction = "dislike";
         raw = commentRenderer(c, 0).toByteArray();
+        check(bool(reader(raw), 50), "signed-in heart display flag is enabled");
         like = field(field(field(field(reader(raw), 10), 66744747), 1), 79971800);
         check(string(field(field(like, 7), 65929205), 1).equals("like"), "signed-in action");
         field(field(field(field(field(field(reader(raw), 10), 66744747), 2), 65153809), 9), 141942083);
@@ -253,6 +257,8 @@ class Comments2019Check {
         child.likeAction = "like";
         child.dislikeAction = "dislike";
         raw = commentRenderer(child, 0, null, false, false).toByteArray();
+        check(integer(reader(raw), 30) == 2, "replies use the native small avatar");
+        check(!has(reader(raw), 50), "unhearted replies do not enable heart display");
         childButtons = field(field(reader(raw), 10), 66744747);
         check(!has(childButtons, 2), "signed-in replies omit message button");
         field(field(field(field(reader(raw), 10), 66744747), 1), 79971800);
@@ -270,7 +276,7 @@ class Comments2019Check {
         c.likeAction = "like";
         modern = false;
         raw = commentRenderer(c, 0).toByteArray();
-        r = reader(raw);
+        ProtoReader r = reader(raw);
         while (r.hasMore()) {
             int tag = r.readTag();
             check((tag >>> 3) != 59 && (tag >>> 3) != 8 && (tag >>> 3) != 33

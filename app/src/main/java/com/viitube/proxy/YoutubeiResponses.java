@@ -2786,6 +2786,7 @@ final class YoutubeiResponses {
         if (isClient143853()) {
             // Style 2 uses the client's default comment background instead of the grey one.
             if (parent) renderer.setBackgroundStyle(2);
+            if (!showReply) renderer.setAvatarSize(2);
             com.viitube.proxy.proto.ProtoWriter layout = new com.viitube.proxy.proto.ProtoWriter();
             layout.writeInt32(1, 5);
             renderer.addRawField(59, layout.toByteArray());
@@ -2806,6 +2807,7 @@ final class YoutubeiResponses {
                 renderer.addRawField(39, rawField(127214311, authorBadge.toByteArray()));
             }
             if (comment.creatorHearted) {
+                renderer.setShowCreatorHeart(true);
                 com.viitube.proxy.proto.ProtoWriter heart = new com.viitube.proxy.proto.ProtoWriter();
                 heart.writeMessage(1, nextThumbnails(avatarOrDefault(comment.creatorThumbnail), 48, 48));
                 com.viitube.proxy.proto.ProtoWriter heartPalette = new com.viitube.proxy.proto.ProtoWriter();
@@ -2921,12 +2923,14 @@ final class YoutubeiResponses {
                               String continuationToken, boolean first) {
         com.viitube.proxy.proto.ProtoWriter section = new com.viitube.proxy.proto.ProtoWriter();
         if (first) {
-            // The thread's own reply box (Lartg field 11, union with the simplebox 93764576)
-            // sits under the parent; without it the parent hides its divider line.
             com.viitube.proxy.proto.ProtoWriter parent = new com.viitube.proxy.proto.ProtoWriter();
             parent.writeRawBytes(page.parent);
-            if (YouTubeAuth.signedIn()) parent.writeBytes(11, replyComposer());
-            else parent.writeBool(10, true);
+            if (YouTubeAuth.signedIn()) {
+                // Lwoh expands field 12's comment composer immediately after the parent.
+                parent.writeBytes(12, rawField(128774566, rawField(1, replyComposer())));
+            } else {
+                parent.writeBool(10, true);
+            }
             section.writeBytes(1, rawField(62285833, parent.toByteArray()));
         }
         for (InnertubeEndpoint.Comment reply : replies) {
