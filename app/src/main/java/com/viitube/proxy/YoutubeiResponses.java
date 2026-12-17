@@ -1672,25 +1672,27 @@ final class YoutubeiResponses {
         return toggle.toByteArray();
     }
 
-    private static byte[] signedOutCommentButtons(String replies, byte[] creatorHeart) {
+    private static byte[] signedOutCommentButtons(String likes, String replies, byte[] creatorHeart) {
         com.viitube.proxy.proto.ProtoWriter buttons = new com.viitube.proxy.proto.ProtoWriter();
-        buttons.writeBytes(1, rawField(79971800, signedOutCommentToggle(ICON_LIKE, ICON_LIKE_SELECTED)));
+        buttons.writeBytes(1, rawField(79971800, signedOutCommentToggle(ICON_LIKE, ICON_LIKE_SELECTED, likes)));
         com.viitube.proxy.proto.ProtoWriter reply = new com.viitube.proxy.proto.ProtoWriter();
         if (replies != null && !replies.isEmpty()) reply.writeBytes(5, formattedBytes(replies));
         reply.writeBytes(8, iconBytes(ICON_COMMENT));
         buttons.writeBytes(2, rawField(65153809, reply.toByteArray()));
-        buttons.writeBytes(7, rawField(79971800, signedOutCommentToggle(ICON_DISLIKE, ICON_DISLIKE_SELECTED)));
+        buttons.writeBytes(7, rawField(79971800, signedOutCommentToggle(ICON_DISLIKE, ICON_DISLIKE_SELECTED, "")));
         if (creatorHeart != null) buttons.writeBytes(15, creatorHeart);
         return rawField(66744747, buttons.toByteArray());
     }
 
-    private static byte[] signedOutCommentToggle(int icon, int selectedIcon) {
+    private static byte[] signedOutCommentToggle(int icon, int selectedIcon, String count) {
         com.viitube.proxy.proto.ProtoWriter toggle = new com.viitube.proxy.proto.ProtoWriter();
         byte[] signIn = rawField(49706687, new byte[0]);
         toggle.writeBytes(5, iconBytes(icon));
+        if (count != null && !count.isEmpty()) toggle.writeBytes(6, formattedBytes(count));
         toggle.writeBytes(7, signIn);
         toggle.writeBytes(8, iconBytes(selectedIcon));
         toggle.writeBytes(10, signIn);
+        toggle.writeBytes(17, signIn);
         return toggle.toByteArray();
     }
 
@@ -2731,6 +2733,9 @@ final class YoutubeiResponses {
             if (comment.creatorHearted) {
                 com.viitube.proxy.proto.ProtoWriter heart = new com.viitube.proxy.proto.ProtoWriter();
                 heart.writeMessage(1, nextThumbnails(avatarOrDefault(comment.creatorThumbnail), 48, 48));
+                com.viitube.proxy.proto.ProtoWriter heartPalette = new com.viitube.proxy.proto.ProtoWriter();
+                heartPalette.writeUInt32(2, 0xffff0000);
+                heart.writeBytes(3, rawField(118483990, heartPalette.toByteArray()));
                 if (!comment.heartTooltip.isEmpty()) heart.writeString(4, comment.heartTooltip);
                 heart.writeBool(5, true);
                 creatorHeart = rawField(128905810, heart.toByteArray());
@@ -2743,7 +2748,7 @@ final class YoutubeiResponses {
             }
         }
         if (isClient143853() && !YouTubeAuth.signedIn()) {
-            renderer.addRawField(10, signedOutCommentButtons(comment.replyCount, creatorHeart));
+            renderer.addRawField(10, signedOutCommentButtons(comment.likeCount, comment.replyCount, creatorHeart));
             if (!comment.likeCount.isEmpty()) renderer.addRawField(28, formattedBytes(comment.likeCount));
         } else if (!comment.likeAction.isEmpty() && !comment.dislikeAction.isEmpty()) {
             // Like / dislike / reply row with the counts (commentRenderer fields 10 and 28).

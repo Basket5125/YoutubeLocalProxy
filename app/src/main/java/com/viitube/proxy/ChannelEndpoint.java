@@ -127,6 +127,12 @@ public class ChannelEndpoint implements Endpoint {
         synchronized (PROFILE_INFO) {
             PROFILE_INFO.clear();
         }
+        synchronized (COMMENT_NAMES) {
+            COMMENT_NAMES.clear();
+        }
+        synchronized (COMMENT_HANDLE_IDS) {
+            COMMENT_HANDLE_IDS.clear();
+        }
     }
 
     static final class Uploads {
@@ -554,6 +560,31 @@ public class ChannelEndpoint implements Endpoint {
             PROFILE_SLOTS.release();
         }
     }
+
+    static String commentAuthorNameForHandle(String handle, Config config) throws Exception {
+        String id;
+        synchronized (COMMENT_HANDLE_IDS) {
+            Object[] cached = COMMENT_HANDLE_IDS.get(handle);
+            id = cached != null && System.currentTimeMillis() - (Long) cached[1] < 60L * 60 * 1000
+                    ? (String) cached[0] : null;
+        }
+        if (id == null) {
+            id = resolveChannelId(handle, config);
+            if (!isChannelId(id)) return "";
+            synchronized (COMMENT_HANDLE_IDS) {
+                COMMENT_HANDLE_IDS.put(handle, new Object[]{id, System.currentTimeMillis()});
+            }
+        }
+        return commentAuthorName(id, config);
+    }
+
+    private static final java.util.Map<String, Object[]> COMMENT_HANDLE_IDS =
+            new java.util.LinkedHashMap<String, Object[]>(16, 0.75f, true) {
+                @Override
+                protected boolean removeEldestEntry(java.util.Map.Entry<String, Object[]> eldest) {
+                    return size() > MemoryBudget.entries(256);
+                }
+            };
 
     private static final java.util.Map<String, String> COMMENT_NAMES =
             new java.util.LinkedHashMap<String, String>(64, 0.75f, true) {

@@ -105,6 +105,13 @@ class Comments2019Check {
         ProtoReader buttons = field(field(reader(raw), 10), 66744747);
         ProtoReader like = field(field(buttons, 1), 79971800);
         field(field(like, 7), 49706687);
+        like = field(field(field(reader(raw), 10), 66744747), 1);
+        like = field(like, 79971800);
+        check(string(field(field(like, 6), 1), 1).equals("766"), "signed-out like button count");
+        like = field(field(field(field(reader(raw), 10), 66744747), 1), 79971800);
+        field(field(like, 17), 49706687);
+        ProtoReader reply = field(field(field(field(reader(raw), 10), 66744747), 2), 65153809);
+        check(string(field(field(reply, 5), 1), 1).equals("13"), "signed-out reply count");
         field(field(field(field(buttons, 7), 79971800), 7), 49706687);
         check(string(field(field(reader(raw), 28), 1), 1).equals("766"), "signed-out likes");
         c.pinnedText = "Pinned by Creator";
@@ -121,6 +128,9 @@ class Comments2019Check {
         check(string(heart, 4).equals("Creator hearted this"), "heart tooltip");
         heart = field(field(field(field(reader(raw), 10), 66744747), 15), 128905810);
         check(bool(heart, 5), "heart state");
+        heart = field(field(field(field(reader(raw), 10), 66744747), 15), 128905810);
+        ProtoReader color = field(field(heart, 3), 118483990);
+        check(color.readTag() == 16 && color.readInt32() == 0xffff0000, "red creator heart");
         ProtoReader r = reader(raw);
         while (r.hasMore()) {
             int tag = r.readTag();

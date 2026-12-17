@@ -16,6 +16,7 @@ def extract(signature):
 java = """
 import java.util.*;
 class CommentBadgeCheck {
+    static final Map<String, String[]> COMMENT_CREATORS = new HashMap<>();
     static class JSONException extends Exception {}
     static class JSONObject {
         Map<String, Object> values = new LinkedHashMap<>();
@@ -61,6 +62,10 @@ class CommentBadgeCheck {
     "    private static String runs(",
     "    private static String thumbnail(",
     "    private static String findFirst(",
+    "    private static String commentCountLabel(",
+    "    static String pinnedHandle(",
+    "    static String replacePinnedHandle(",
+    "    static void completeCommentCreatorAvatars(",
 )) + """
     static JSONObject entity(String id, String state, boolean creator) throws Exception {
         JSONObject properties = new JSONObject().put("commentId", id)
@@ -68,7 +73,7 @@ class CommentBadgeCheck {
                 .put("toolbarStateKey", state);
         JSONObject author = new JSONObject().put("displayName", id).put("isCreator", creator);
         JSONObject toolbar = new JSONObject().put("creatorThumbnailUrl", "https://example.com/creator.jpg")
-                .put("heartActiveTooltip", "Creator hearted this");
+                .put("heartActiveTooltip", "Creator hearted this").put("likeCountA11y", "766 likes");
         return new JSONObject().put("payload", new JSONObject().put("commentEntityPayload",
                 new JSONObject().put("properties", properties).put("author", author).put("toolbar", toolbar)));
     }
@@ -94,7 +99,12 @@ class CommentBadgeCheck {
                 .put(entity("third", "s1", false));
         JSONObject response = new JSONObject()
                 .put("items", new JSONArray().put(view("first", "s1", "Pinned by Creator"))
-                        .put(view("second", "s2", null)))
+                        .put(new JSONObject().put("commentThreadRenderer", new JSONObject()
+                                .put("commentViewModel", view("second", "s2", null).optJSONObject("commentViewModel"))
+                                .put("replies", new JSONObject().put("commentRepliesRenderer",
+                                        new JSONObject().put("viewReplies", new JSONObject()
+                                                .put("buttonRenderer", new JSONObject().put("text",
+                                                        new JSONObject().put("simpleText", "View 13 replies")))))))))
                 .put("frameworkUpdates", new JSONObject().put("entityBatchUpdate",
                         new JSONObject().put("mutations", mutations)));
         List<JSONObject> threads = new ArrayList<>();
@@ -105,11 +115,35 @@ class CommentBadgeCheck {
         Comment third = parseComment(threads.get(2));
         check(second.pinnedText.isEmpty() && !second.creatorHearted && !second.authorIsCreator,
                 "unhearted comment must not inherit another badge");
+        check(second.likeCount.equals("766") && second.replyCount.equals("13"), "count fallbacks");
         check(first.pinnedText.equals("Pinned by Creator") && first.creatorHearted && first.authorIsCreator,
                 "view and state must be joined by comment id and state key");
         check(first.creatorThumbnail.equals("https://example.com/creator.jpg")
                 && first.heartTooltip.equals("Creator hearted this"), "creator heart metadata");
         check(third.creatorHearted, "entity state key works when no view model is present");
+        check(replacePinnedHandle("Pinned by @creator.name", "Creator Name")
+                .equals("Pinned by Creator Name"), "pinned creator name");
+        check(replacePinnedHandle("@name により固定", "Channel").equals("Channel により固定"),
+                "localized pinned label");
+        check(replacePinnedHandle("Pinned by @name.", "Channel").equals("Pinned by Channel."),
+                "pinned label punctuation");
+        check(replacePinnedHandle("Pinned by @name", "@name").equals("Pinned by @name"),
+                "do not replace handle with another handle");
+        first.pinnedText = "Pinned by @creator";
+        first.creatorThumbnail = "";
+        COMMENT_CREATORS.put("video", new String[]{"creator-avatar", "Creator Name"});
+        completeCommentCreatorAvatars("video", Arrays.asList(first));
+        check(first.pinnedText.equals("Pinned by Creator Name")
+                && first.creatorThumbnail.equals("creator-avatar"), "watch creator details");
+        JSONObject pinOnly = new JSONObject().put("items", new JSONArray()
+                .put(view("pinned", "", "Pinned by @creator")))
+                .put("frameworkUpdates", new JSONObject().put("entityBatchUpdate",
+                        new JSONObject().put("mutations", new JSONArray().put(entity("pinned", "", false)))));
+        List<JSONObject> pinThreads = new ArrayList<>();
+        collectCommentEntities(pinOnly, pinThreads, 20);
+        attachToolbars(pinOnly, pinThreads);
+        check(parseComment(pinThreads.get(0)).pinnedText.equals("Pinned by @creator"),
+                "pin retained without keyed toolbar entities");
         JSONObject classic = new JSONObject().put("commentId", "old").put("authorIsChannelOwner", true)
                 .put("pinnedCommentBadge", new JSONObject().put("pinnedCommentBadgeRenderer",
                         new JSONObject().put("label", new JSONObject().put("simpleText", "Pinned"))))

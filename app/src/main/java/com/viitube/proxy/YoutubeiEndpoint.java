@@ -1498,7 +1498,7 @@ public class YoutubeiEndpoint implements Endpoint {
                 + (plusComments ? "_plus" : "")
                 + (version >= 14 ? "_v14" : "")
                 + (YoutubeiResponses.isClient143853()
-                        ? "_comments19v2_chips2_" + Integer.toHexString(YoutubeiResponses.tr("Related").hashCode()) : "")
+                        ? "_comments19v3_chips2_" + Integer.toHexString(YoutubeiResponses.tr("Related").hashCode()) : "")
                 + (playlistId.isEmpty() ? "" : "_" + playlistId + "_" + playlistIndex);
         // The subscribe button shows the account's real state, so the answer is per version of it.
         AccountActions.refreshSubscriptions(config);
@@ -1593,7 +1593,7 @@ public class YoutubeiEndpoint implements Endpoint {
         int offset = tokenOffset(token);
         boolean newest = NEWEST_COMMENTS_TOKEN.equals(token[0]);
         String key = "comments_" + videoId + "_" + offset + "_" + token[0]
-                + (YoutubeiResponses.isClient143853() ? "_2019v3" : "")
+                + (YoutubeiResponses.isClient143853() ? "_2019v4" : "")
                 + (YouTubeAuth.signedIn() ? "_a" : "");
         byte[] cached = cached(context, key, 15L * 60 * 1000);
         if (cached != null) return protobuf(cached);
@@ -1688,7 +1688,21 @@ public class YoutubeiEndpoint implements Endpoint {
 
     private static boolean resolveCommentNames(List<InnertubeEndpoint.Comment> comments, final Config config) {
         java.util.Map<String, Future<String>> pending = new java.util.LinkedHashMap<String, Future<String>>();
+        java.util.Map<String, Future<String>> pinned = new java.util.LinkedHashMap<String, Future<String>>();
         for (InnertubeEndpoint.Comment comment : comments) {
+            final String handle = InnertubeEndpoint.pinnedHandle(comment.pinnedText);
+            if (!handle.isEmpty() && !pinned.containsKey(handle)) {
+                pinned.put(handle, COMMENT_NAMES.submit(new Callable<String>() {
+                    @Override public String call() throws Exception {
+                        try {
+                            YouTubeAuth.setAnonymous(true);
+                            return ChannelEndpoint.commentAuthorNameForHandle(handle, config);
+                        } finally {
+                            YouTubeAuth.setAnonymous(false);
+                        }
+                    }
+                }));
+            }
             if (!comment.author.startsWith("@") || !comment.authorId.matches("UC[A-Za-z0-9_-]{22}")
                     || pending.containsKey(comment.authorId)) continue;
             final String id = comment.authorId;
@@ -1722,6 +1736,28 @@ public class YoutubeiEndpoint implements Endpoint {
                 complete = false;
             } catch (java.util.concurrent.TimeoutException e) {
                 android.util.Log.i(TAG, "Comment author lookup not ready for " + comment.authorId);
+                complete = false;
+            }
+        }
+        for (InnertubeEndpoint.Comment comment : comments) {
+            String handle = InnertubeEndpoint.pinnedHandle(comment.pinnedText);
+            Future<String> future = pinned.get(handle);
+            if (future == null) continue;
+            try {
+                long remaining = Math.max(0, deadline - System.nanoTime());
+                String name = future.get(remaining, TimeUnit.NANOSECONDS);
+                if (!name.isEmpty() && !name.startsWith("@")) {
+                    comment.pinnedText = InnertubeEndpoint.replacePinnedHandle(comment.pinnedText, name);
+                } else complete = false;
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                android.util.Log.w(TAG, "Pinned creator lookup interrupted", e);
+                return false;
+            } catch (java.util.concurrent.ExecutionException e) {
+                android.util.Log.w(TAG, "Could not resolve pinned creator " + handle, e);
+                complete = false;
+            } catch (java.util.concurrent.TimeoutException e) {
+                android.util.Log.i(TAG, "Pinned creator lookup not ready for " + handle);
                 complete = false;
             }
         }
