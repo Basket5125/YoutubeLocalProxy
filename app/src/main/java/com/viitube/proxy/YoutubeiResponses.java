@@ -1629,7 +1629,7 @@ final class YoutubeiResponses {
         String base = post.likes.isEmpty() ? "0" : post.likes;
         return actionButtons(post.voteStatus, post.likeAction, post.unlikeAction, post.dislikeAction,
                 post.undislikeAction, liked ? base : bumpCount(base, 1),
-                liked ? bumpCount(base, -1) : base, post.comments, null, null);
+                liked ? bumpCount(base, -1) : base, post.comments, null, null, true);
     }
 
     /**
@@ -1640,15 +1640,17 @@ final class YoutubeiResponses {
     private static byte[] actionButtons(String voteStatus, String likeAction, String unlikeAction,
                                         String dislikeAction, String undislikeAction,
                                         String withLike, String withoutLike, String replies,
-                                        byte[] creatorHeart, byte[] replyEndpoint) {
+                                        byte[] creatorHeart, byte[] replyEndpoint, boolean showReply) {
         com.viitube.proxy.proto.ProtoWriter buttons = new com.viitube.proxy.proto.ProtoWriter(); // aceb
         buttons.writeBytes(1, rawField(79971800, postToggle("LIKE".equals(voteStatus), ICON_LIKE,
                 ICON_LIKE_SELECTED, likeAction, withLike, unlikeAction, withoutLike)));
-        com.viitube.proxy.proto.ProtoWriter reply = new com.viitube.proxy.proto.ProtoWriter();   // abxa
-        if (replies != null && !replies.isEmpty()) reply.writeBytes(5, formattedBytes(replies));
-        reply.writeBytes(8, iconBytes(ICON_COMMENT));
-        if (replyEndpoint != null) reply.writeBytes(9, replyEndpoint);
-        buttons.writeBytes(2, rawField(65153809, reply.toByteArray()));
+        if (showReply) {
+            com.viitube.proxy.proto.ProtoWriter reply = new com.viitube.proxy.proto.ProtoWriter();
+            if (replies != null && !replies.isEmpty()) reply.writeBytes(5, formattedBytes(replies));
+            reply.writeBytes(8, iconBytes(ICON_COMMENT));
+            if (replyEndpoint != null) reply.writeBytes(9, replyEndpoint);
+            buttons.writeBytes(2, rawField(65153809, reply.toByteArray()));
+        }
         buttons.writeBytes(7, rawField(79971800, postToggle("DISLIKE".equals(voteStatus),
                 ICON_DISLIKE, ICON_DISLIKE_SELECTED, dislikeAction, withoutLike,
                 undislikeAction, withoutLike)));
@@ -1674,14 +1676,16 @@ final class YoutubeiResponses {
     }
 
     private static byte[] signedOutCommentButtons(String likes, String replies, byte[] creatorHeart,
-                                                  byte[] replyEndpoint) {
+                                                  byte[] replyEndpoint, boolean showReply) {
         com.viitube.proxy.proto.ProtoWriter buttons = new com.viitube.proxy.proto.ProtoWriter();
         buttons.writeBytes(1, rawField(79971800, signedOutCommentToggle(ICON_LIKE, ICON_LIKE_SELECTED, likes)));
-        com.viitube.proxy.proto.ProtoWriter reply = new com.viitube.proxy.proto.ProtoWriter();
-        if (replies != null && !replies.isEmpty()) reply.writeBytes(5, formattedBytes(replies));
-        reply.writeBytes(8, iconBytes(ICON_COMMENT));
-        if (replyEndpoint != null) reply.writeBytes(9, replyEndpoint);
-        buttons.writeBytes(2, rawField(65153809, reply.toByteArray()));
+        if (showReply) {
+            com.viitube.proxy.proto.ProtoWriter reply = new com.viitube.proxy.proto.ProtoWriter();
+            if (replies != null && !replies.isEmpty()) reply.writeBytes(5, formattedBytes(replies));
+            reply.writeBytes(8, iconBytes(ICON_COMMENT));
+            if (replyEndpoint != null) reply.writeBytes(9, replyEndpoint);
+            buttons.writeBytes(2, rawField(65153809, reply.toByteArray()));
+        }
         buttons.writeBytes(7, rawField(79971800, signedOutCommentToggle(ICON_DISLIKE, ICON_DISLIKE_SELECTED, "")));
         if (creatorHeart != null) buttons.writeBytes(15, creatorHeart);
         return rawField(66744747, buttons.toByteArray());
@@ -2736,17 +2740,17 @@ final class YoutubeiResponses {
     /** One comment, as the apps of 2015-2017 draw it, with a "View N replies" line under it. */
     private static AndroidFullNextProto.CommentThreadRenderer commentThread(
             InnertubeEndpoint.Comment comment, long now) {
+        byte[] replyEndpoint = commentReplyEndpoint(comment, now);
         AndroidFullNextProto.CommentThreadRenderer thread = new AndroidFullNextProto.CommentThreadRenderer()
                 .setComment(new AndroidFullNextProto.CommentThreadRenderer.CommentWrapper()
-                        .setComment(commentRenderer(comment, now)));
+                        .setComment(commentRenderer(comment, now, replyEndpoint, false, true)));
         long replies = parseCount(comment.replyCount);
         if (replies > 0) {
             // commentRepliesRenderer acez (thread field 2, union acfd 65060753): its button
-            // (field 8, a buttonRenderer abxa {text = 5}) is the "View N replies" line the thread
-            // view (rbg -> rba) draws under the comment. It opens nothing yet: the app's replies
-            // panel (showEngagementPanel) is not served.
+            // Field 8 is the button drawn under the comment; the 2019 client executes field 9.
             com.viitube.proxy.proto.ProtoWriter button = new com.viitube.proxy.proto.ProtoWriter(); // abxa
             button.writeBytes(5, formattedBytes(viewReplies(comment.replyCount, replies)));
+            if (replyEndpoint != null) button.writeBytes(9, replyEndpoint);
             com.viitube.proxy.proto.ProtoWriter renderer = new com.viitube.proxy.proto.ProtoWriter(); // acez
             renderer.writeBytes(8, rawField(65153809, button.toByteArray()));
             thread.setRawReplies(rawField(65060753, renderer.toByteArray()));
@@ -2763,12 +2767,8 @@ final class YoutubeiResponses {
     }
 
     private static AndroidFullNextProto.CommentRenderer commentRenderer(
-            InnertubeEndpoint.Comment comment, long now) {
-        return commentRenderer(comment, now, true);
-    }
-
-    private static AndroidFullNextProto.CommentRenderer commentRenderer(
-            InnertubeEndpoint.Comment comment, long now, boolean enableReplies) {
+            InnertubeEndpoint.Comment comment, long now, byte[] replyEndpoint,
+            boolean parent, boolean showReply) {
         AndroidFullNextProto.CommentRenderer renderer = new AndroidFullNextProto.CommentRenderer()
                 .setCommentId(comment.id)
                 .setAuthor(nextRuns(comment.author))
@@ -2783,6 +2783,8 @@ final class YoutubeiResponses {
         if (!age.isEmpty()) renderer.setSecondary(nextRuns(age));
         byte[] creatorHeart = null;
         if (isClient143853()) {
+            // Style 2 uses the client's default comment background instead of the grey one.
+            if (parent) renderer.setBackgroundStyle(2);
             com.viitube.proxy.proto.ProtoWriter layout = new com.viitube.proxy.proto.ProtoWriter();
             layout.writeInt32(1, 5);
             renderer.addRawField(59, layout.toByteArray());
@@ -2814,29 +2816,16 @@ final class YoutubeiResponses {
             }
             if (InnertubeEndpoint.isValidVideoId(comment.videoId)
                     && !comment.id.equals(comment.authorId)
-                    && comment.id.matches("[A-Za-z0-9_-]+")) {
+                    && comment.id.matches("[A-Za-z0-9_.-]+")) {
                 renderer.addRawField(8, shareMenu("https://www.youtube.com/watch?v="
                         + comment.videoId + "&lc=" + comment.id));
             }
         }
-        byte[] replyEndpoint = null;
-        if (enableReplies && isClient143853() && !comment.replyToken.isEmpty()
-                && InnertubeEndpoint.isValidVideoId(comment.videoId)
-                && comment.id.matches("[A-Za-z0-9_-]+")) {
-            byte[] parent = new AndroidFullNextProto.CommentThreadRenderer()
-                    .setComment(new AndroidFullNextProto.CommentThreadRenderer.CommentWrapper()
-                            .setComment(commentRenderer(comment, now, false))).toByteArray();
-            String id = new ReplyPage(comment.videoId, comment.id, comment.replyToken, parent).browseId();
-            com.viitube.proxy.proto.ProtoWriter command = new com.viitube.proxy.proto.ProtoWriter();
-            command.writeString(1, id);
-            command.writeBytes(3, formattedBytes(tr("Replies")));
-            replyEndpoint = rawField(141942083, command.toByteArray());
-        }
         if (isClient143853() && (!YouTubeAuth.signedIn()
-                || (replyEndpoint != null
+                || ((replyEndpoint != null || parent)
                     && (comment.likeAction.isEmpty() || comment.dislikeAction.isEmpty())))) {
             renderer.addRawField(10, signedOutCommentButtons(comment.likeCount, comment.replyCount,
-                    creatorHeart, replyEndpoint));
+                    creatorHeart, replyEndpoint, showReply));
             if (!comment.likeCount.isEmpty()) renderer.addRawField(28, formattedBytes(comment.likeCount));
         } else if (!comment.likeAction.isEmpty() && !comment.dislikeAction.isEmpty()) {
             // Like / dislike / reply row with the counts (commentRenderer fields 10 and 28).
@@ -2845,12 +2834,26 @@ final class YoutubeiResponses {
             String with = comment.likeCountLiked.isEmpty() ? bumpCount(without, 1) : comment.likeCountLiked;
             renderer.addRawField(10, actionButtons(comment.voteStatus, comment.likeAction,
                     comment.unlikeAction, comment.dislikeAction, comment.undislikeAction, with,
-                    without, comment.replyCount, creatorHeart, replyEndpoint));
+                    without, comment.replyCount, creatorHeart, replyEndpoint, showReply));
             renderer.addRawField(28, formattedBytes(liked ? with : without));
         } else if (creatorHeart != null) {
             renderer.addRawField(10, rawField(66744747, rawField(15, creatorHeart)));
         }
         return renderer;
+    }
+
+    private static byte[] commentReplyEndpoint(InnertubeEndpoint.Comment comment, long now) {
+        if (!isClient143853() || comment.replyToken.isEmpty()
+                || !InnertubeEndpoint.isValidVideoId(comment.videoId)
+                || !comment.id.matches("[A-Za-z0-9_-]+")) return null;
+        byte[] parent = new AndroidFullNextProto.CommentThreadRenderer()
+                .setComment(new AndroidFullNextProto.CommentThreadRenderer.CommentWrapper()
+                        .setComment(commentRenderer(comment, now, null, true, true))).toByteArray();
+        String id = new ReplyPage(comment.videoId, comment.id, comment.replyToken, parent).browseId();
+        com.viitube.proxy.proto.ProtoWriter command = new com.viitube.proxy.proto.ProtoWriter();
+        command.writeString(1, id);
+        command.writeBytes(3, formattedBytes(tr("Replies")));
+        return rawField(141942083, command.toByteArray());
     }
 
     /**
@@ -2909,7 +2912,10 @@ final class YoutubeiResponses {
         com.viitube.proxy.proto.ProtoWriter section = new com.viitube.proxy.proto.ProtoWriter();
         if (first) section.writeBytes(1, rawField(62285833, page.parent));
         for (InnertubeEndpoint.Comment reply : replies) {
-            section.writeBytes(1, rawField(62285833, commentThread(reply, now).toByteArray()));
+            AndroidFullNextProto.CommentThreadRenderer thread = new AndroidFullNextProto.CommentThreadRenderer()
+                    .setComment(new AndroidFullNextProto.CommentThreadRenderer.CommentWrapper()
+                            .setComment(commentRenderer(reply, now, null, false, false)));
+            section.writeBytes(1, rawField(62285833, thread.toByteArray()));
         }
         com.viitube.proxy.proto.ProtoWriter list = new com.viitube.proxy.proto.ProtoWriter();
         list.writeBytes(1, rawField(50195462, section.toByteArray()));

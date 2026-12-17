@@ -457,7 +457,8 @@ that list is the endless one again.
 
 On 14.38.53, a comment with a YouTube replies continuation can open the native Replies panel,
 including while signed out. The panel loads the parent comment and pages of replies; its
-availability and appearance on a device have not yet been verified.
+parent uses the client's alternate background, and reply rows have share menus without a reply
+button. The appearance of these changes on a device has not yet been verified.
 
 Every section is its own entry of the section list. The app reads an entry as a single renderer
 and merges what arrives inside one of them, so sections written into the same entry become one

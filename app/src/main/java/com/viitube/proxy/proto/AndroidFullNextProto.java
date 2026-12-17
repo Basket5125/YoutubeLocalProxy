@@ -3075,6 +3075,8 @@ public final class AndroidFullNextProto {
         private AndroidFullNextProto.TextRuns mContent;
         private String mCommentId = "";
         private AndroidFullNextProto.TextRuns mPublishedTime;
+        private int mBackgroundStyle;
+        public CommentRenderer setBackgroundStyle(int value) { mBackgroundStyle = value; return this; }
         /** Field 5: the subtitle line under the author (time, and the like/reply counts). */
         private AndroidFullNextProto.TextRuns mSecondary;
         public CommentRenderer setSecondary(AndroidFullNextProto.TextRuns v) { mSecondary = v; return this; }
@@ -3109,6 +3111,7 @@ public final class AndroidFullNextProto {
             // which one shows the like count vs the reply count is checked on the device.
             if (mSecondary != null) writer.writeMessage(5, mSecondary);
             if (mPublishedTime != null) writer.writeMessage(28, mPublishedTime);
+            if (mBackgroundStyle != 0) writer.writeInt32(31, mBackgroundStyle);
             for (int i = 0; i < mRawFields.size(); i++) {
                 writer.writeBytes((Integer) mRawFields.get(i)[0], (byte[]) mRawFields.get(i)[1]);
             }
@@ -3160,6 +3163,10 @@ public final class AndroidFullNextProto {
                         if ((tag & 7) != 2) { reader.skip(tag); break; }
                         if (mPublishedTime == null) mPublishedTime = new AndroidFullNextProto.TextRuns();
                         mPublishedTime.mergeFrom(reader.readMessage());
+                        break;
+                    case 31:
+                        if ((tag & 7) != 0) { reader.skip(tag); break; }
+                        mBackgroundStyle = reader.readInt32();
                         break;
                     default:
                         reader.skip(tag);

@@ -40,12 +40,12 @@ class Comments2019Check {
     }
     static boolean isClient143853() { return modern; }
     static String tr(String s) { return s; }
+    static boolean isPolish() { return false; }
+    static long parseCount(String value) { return value.isEmpty() ? 0 : Long.parseLong(value); }
     static String relativeTime(String s, long now) { return s; }
     static String avatarOrDefault(String s) { return s.isEmpty() ? "avatar" : s; }
-    static AndroidFullNextProto.CommentThreadRenderer commentThread(InnertubeEndpoint.Comment comment, long now) {
-        return new AndroidFullNextProto.CommentThreadRenderer().setComment(
-                new AndroidFullNextProto.CommentThreadRenderer.CommentWrapper()
-                        .setComment(commentRenderer(comment, now)));
+    static AndroidFullNextProto.CommentRenderer commentRenderer(InnertubeEndpoint.Comment comment, long now) {
+        return commentRenderer(comment, now, commentReplyEndpoint(comment, now), false, true);
     }
 """ + "\n".join(extract(s) for s in (
     "    private static byte[] rawField(",
@@ -62,10 +62,11 @@ class Comments2019Check {
     "    private static AndroidFullNextProto.TextRuns nextRuns(",
     "    private static AndroidFullNextProto.Thumbnails nextThumbnails(",
     "    private static AndroidFullNextProto.BrowseNavigation nextChannelNavigation(",
+    "    private static AndroidFullNextProto.CommentThreadRenderer commentThread(",
+    "    private static String viewReplies(",
     "    private static AndroidFullNextProto.CommentRenderer commentRenderer(\n"
-    "            InnertubeEndpoint.Comment comment, long now) {",
-    "    private static AndroidFullNextProto.CommentRenderer commentRenderer(\n"
-    "            InnertubeEndpoint.Comment comment, long now, boolean enableReplies) {",
+    "            InnertubeEndpoint.Comment comment, long now, byte[] replyEndpoint,",
+    "    private static byte[] commentReplyEndpoint(",
     "    static byte[] repliesPage(",
 )) + "\n" + innertube[innertube.index("    private static String commentCountLabel("):
                       innertube.index("\n    }", innertube.index("    private static String commentCountLabel(")) + len("\n    }")] + """
@@ -97,12 +98,29 @@ class Comments2019Check {
         }
         throw new AssertionError("missing boolean " + number);
     }
+    static boolean has(ProtoReader r, int number) throws Exception {
+        while (r.hasMore()) {
+            int tag = r.readTag();
+            if ((tag >>> 3) == number) return true;
+            r.skip(tag);
+        }
+        return false;
+    }
+    static int integer(ProtoReader r, int number) throws Exception {
+        while (r.hasMore()) {
+            int tag = r.readTag();
+            if ((tag >>> 3) == number) return r.readInt32();
+            r.skip(tag);
+        }
+        throw new AssertionError("missing integer " + number);
+    }
     public static void main(String[] args) throws Exception {
         check(commentCountLabel("3,149 Comments").equals("3,149"), "full comment count");
         check(commentCountLabel("Comments 1.2K").equals("1.2K"), "short comment count");
         check(commentCountLabel("Comments").isEmpty(), "unknown comment count");
         InnertubeEndpoint.Comment c = new InnertubeEndpoint.Comment();
         byte[] raw = commentRenderer(c, 0).toByteArray();
+        check(!has(reader(raw), 31), "regular comment keeps its background");
         ProtoReader layout = field(reader(raw), 59);
         check(layout.readTag() == 8 && layout.readInt32() == 5, "infoline above");
         check(string(field(field(reader(raw), 1), 1), 1).equals("Creator"), "author");
@@ -128,15 +146,48 @@ class Comments2019Check {
         ReplyPage page = ReplyPage.parse(replyId);
         check(page.videoId.equals("abcdefghijk") && page.commentId.equals("Ugz123")
                 && page.replyToken.equals("youtube-replies"), "reply browse data");
+        ProtoReader countButton = field(field(field(field(reader(commentThread(c, 0).toByteArray()), 2),
+                65060753), 8), 65153809);
+        check(string(field(field(countButton, 9), 141942083), 1).equals(replyId),
+                "view replies opens the same panel as the message button");
         ProtoReader parent = field(field(reader(page.parent), 1), 62285947);
         check(string(parent, 9).equals("Ugz123"), "parent comment is included");
-        byte[] response = repliesPage(page, java.util.Collections.singletonList(c), 0, "next", true);
+        parent = field(field(reader(page.parent), 1), 62285947);
+        check(integer(parent, 31) == 2, "parent uses native highlighted background");
+        parent = field(field(reader(page.parent), 1), 62285947);
+        field(field(field(field(parent, 10), 66744747), 2), 65153809);
+        InnertubeEndpoint.Comment child = new InnertubeEndpoint.Comment();
+        child.id = "Ugz123.abc.def";
+        byte[] response = repliesPage(page, java.util.Collections.singletonList(child), 0, "next", true);
         ProtoReader tab = field(field(field(field(reader(response), 9), 58173949), 1), 58174010);
         ProtoReader list = field(field(tab, 4), 49399797);
         ProtoReader section = field(field(list, 1), 50195462);
         check(string(field(field(field(field(section, 1), 62285833), 1), 62285947), 9)
                 .equals("Ugz123"), "reply page contains parent");
-        response = repliesPage(page, java.util.Collections.singletonList(c), 0, "", false);
+        ProtoReader childRenderer = field(field(field(field(section, 1), 62285833), 1), 62285947);
+        check(string(childRenderer, 9).equals(child.id), "reply included");
+        section = field(field(field(field(field(field(reader(response), 9), 58173949), 1), 58174010), 4), 49399797);
+        section = field(field(section, 1), 50195462);
+        field(section, 1);
+        childRenderer = field(field(field(field(section, 1), 62285833), 1), 62285947);
+        item = field(field(field(childRenderer, 8), 66439850), 1);
+        share = field(item, 66441108);
+        encoded = string(field(field(share, 3), 85383280), 2);
+        panel = field(field(reader(java.util.Base64.getUrlDecoder().decode(encoded)), 2), 64907033);
+        check(string(panel, 2).equals("https://www.youtube.com/watch?v=abcdefghijk&lc=Ugz123.abc.def"),
+                "reply menu shares the reply");
+        section = field(field(field(field(field(field(reader(response), 9), 58173949), 1), 58174010), 4), 49399797);
+        section = field(field(section, 1), 50195462);
+        field(section, 1);
+        childRenderer = field(field(field(field(section, 1), 62285833), 1), 62285947);
+        ProtoReader childButtons = field(field(childRenderer, 10), 66744747);
+        check(!has(childButtons, 2), "replies omit message button");
+        c.replyToken = "";
+        countButton = field(field(field(field(reader(commentThread(c, 0).toByteArray()), 2),
+                65060753), 8), 65153809);
+        check(!has(countButton, 9), "missing token does not create an invalid reply endpoint");
+        c.replyToken = "youtube-replies";
+        response = repliesPage(page, java.util.Collections.singletonList(child), 0, "", false);
         field(field(reader(response), 10), 49399797);
         field(field(field(field(buttons, 7), 79971800), 7), 49706687);
         check(string(field(field(reader(raw), 28), 1), 1).equals("766"), "signed-out likes");
@@ -171,10 +222,18 @@ class Comments2019Check {
         check(string(field(field(like, 7), 65929205), 1).equals("like"), "signed-in action");
         field(field(field(field(field(field(reader(raw), 10), 66744747), 2), 65153809), 9), 141942083);
         field(field(field(field(reader(raw), 10), 66744747), 15), 128905810);
+        child.likeAction = "like";
+        child.dislikeAction = "dislike";
+        raw = commentRenderer(child, 0, null, false, false).toByteArray();
+        childButtons = field(field(reader(raw), 10), 66744747);
+        check(!has(childButtons, 2), "signed-in replies omit message button");
+        field(field(field(field(reader(raw), 10), 66744747), 1), 79971800);
         c.likeAction = "";
         raw = commentRenderer(c, 0).toByteArray();
         field(field(field(field(field(field(reader(raw), 10), 66744747), 2), 65153809), 9), 141942083);
         field(field(field(field(reader(raw), 10), 66744747), 15), 128905810);
+        raw = commentRenderer(c, 0, null, true, true).toByteArray();
+        field(field(field(field(reader(raw), 10), 66744747), 2), 65153809);
         c.likeAction = "like";
         modern = false;
         raw = commentRenderer(c, 0).toByteArray();
