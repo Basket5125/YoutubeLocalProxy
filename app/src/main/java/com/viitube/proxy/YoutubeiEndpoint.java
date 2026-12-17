@@ -1498,7 +1498,7 @@ public class YoutubeiEndpoint implements Endpoint {
                 + (plusComments ? "_plus" : "")
                 + (version >= 14 ? "_v14" : "")
                 + (YoutubeiResponses.isClient143853()
-                        ? "_comments19v1_chips2_" + Integer.toHexString(YoutubeiResponses.tr("Related").hashCode()) : "")
+                        ? "_comments19v2_chips2_" + Integer.toHexString(YoutubeiResponses.tr("Related").hashCode()) : "")
                 + (playlistId.isEmpty() ? "" : "_" + playlistId + "_" + playlistIndex);
         // The subscribe button shows the account's real state, so the answer is per version of it.
         AccountActions.refreshSubscriptions(config);
@@ -1519,6 +1519,7 @@ public class YoutubeiEndpoint implements Endpoint {
         if (commentTask != null) {
             try {
                 comments = commentTask.get(4, TimeUnit.SECONDS);
+                InnertubeEndpoint.completeCommentCreatorAvatars(videoId, comments);
                 commentsReady = true;
             } catch (Exception e) {
                 android.util.Log.i(TAG, "Comments of " + videoId + " were not ready: " + e);
@@ -1592,7 +1593,7 @@ public class YoutubeiEndpoint implements Endpoint {
         int offset = tokenOffset(token);
         boolean newest = NEWEST_COMMENTS_TOKEN.equals(token[0]);
         String key = "comments_" + videoId + "_" + offset + "_" + token[0]
-                + (YoutubeiResponses.isClient143853() ? "_2019v2" : "")
+                + (YoutubeiResponses.isClient143853() ? "_2019v3" : "")
                 + (YouTubeAuth.signedIn() ? "_a" : "");
         byte[] cached = cached(context, key, 15L * 60 * 1000);
         if (cached != null) return protobuf(cached);

@@ -32,13 +32,15 @@ class Comments2019Check {
             String id = "Ugz123", videoId = "abcdefghijk", author = "Creator",
                 authorId = "", avatar = "", text = "Hello", published = "1 month ago",
                 likeCount = "766", replyCount = "13", likeAction = "", unlikeAction = "",
-                dislikeAction = "", undislikeAction = "", voteStatus = "", likeCountLiked = "", pinnedText = "";
+                dislikeAction = "", undislikeAction = "", voteStatus = "", likeCountLiked = "", pinnedText = "",
+                creatorThumbnail = "https://example.com/creator.jpg", heartTooltip = "Creator hearted this";
+            boolean creatorHearted, authorIsCreator;
         }
     }
     static boolean isClient143853() { return modern; }
     static String tr(String s) { return s; }
     static String relativeTime(String s, long now) { return s; }
-    static String avatarOrDefault(String s) { return "avatar"; }
+    static String avatarOrDefault(String s) { return s.isEmpty() ? "avatar" : s; }
 """ + "\n".join(extract(s) for s in (
     "    private static byte[] rawField(",
     "    private static byte[] formattedBytes(",
@@ -77,6 +79,14 @@ class Comments2019Check {
         }
         throw new AssertionError("missing string " + number);
     }
+    static boolean bool(ProtoReader r, int number) throws Exception {
+        while (r.hasMore()) {
+            int tag = r.readTag();
+            if ((tag >>> 3) == number) return r.readBool();
+            r.skip(tag);
+        }
+        throw new AssertionError("missing boolean " + number);
+    }
     public static void main(String[] args) throws Exception {
         check(commentCountLabel("3,149 Comments").equals("3,149"), "full comment count");
         check(commentCountLabel("Comments 1.2K").equals("1.2K"), "short comment count");
@@ -97,18 +107,44 @@ class Comments2019Check {
         field(field(like, 7), 49706687);
         field(field(field(field(buttons, 7), 79971800), 7), 49706687);
         check(string(field(field(reader(raw), 28), 1), 1).equals("766"), "signed-out likes");
+        c.pinnedText = "Pinned by Creator";
+        c.creatorHearted = true;
+        c.authorIsCreator = true;
+        raw = commentRenderer(c, 0).toByteArray();
+        check(string(field(field(field(field(reader(raw), 33), 126313810), 2), 1), 1)
+                .equals("Pinned by Creator"), "pinned label");
+        ProtoReader authorBadge = field(field(reader(raw), 39), 127214311);
+        field(field(authorBadge, 2), 118483990);
+        ProtoReader heart = field(field(field(field(reader(raw), 10), 66744747), 15), 128905810);
+        check(string(field(field(heart, 1), 1), 1).equals("https://example.com/creator.jpg"), "heart avatar");
+        heart = field(field(field(field(reader(raw), 10), 66744747), 15), 128905810);
+        check(string(heart, 4).equals("Creator hearted this"), "heart tooltip");
+        heart = field(field(field(field(reader(raw), 10), 66744747), 15), 128905810);
+        check(bool(heart, 5), "heart state");
+        ProtoReader r = reader(raw);
+        while (r.hasMore()) {
+            int tag = r.readTag();
+            check((tag >>> 3) != 50, "heart row must not be hidden");
+            r.skip(tag);
+        }
         YouTubeAuth.signed = true;
         c.likeAction = "like";
         c.dislikeAction = "dislike";
         raw = commentRenderer(c, 0).toByteArray();
         like = field(field(field(field(reader(raw), 10), 66744747), 1), 79971800);
         check(string(field(field(like, 7), 65929205), 1).equals("like"), "signed-in action");
+        field(field(field(field(reader(raw), 10), 66744747), 15), 128905810);
+        c.likeAction = "";
+        raw = commentRenderer(c, 0).toByteArray();
+        field(field(field(field(reader(raw), 10), 66744747), 15), 128905810);
+        c.likeAction = "like";
         modern = false;
         raw = commentRenderer(c, 0).toByteArray();
-        ProtoReader r = reader(raw);
+        r = reader(raw);
         while (r.hasMore()) {
             int tag = r.readTag();
-            check((tag >>> 3) != 59 && (tag >>> 3) != 8, "old client unchanged");
+            check((tag >>> 3) != 59 && (tag >>> 3) != 8 && (tag >>> 3) != 33
+                    && (tag >>> 3) != 39 && (tag >>> 3) != 50, "old client unchanged");
             r.skip(tag);
         }
     }

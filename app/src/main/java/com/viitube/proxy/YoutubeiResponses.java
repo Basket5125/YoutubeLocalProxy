@@ -1629,7 +1629,7 @@ final class YoutubeiResponses {
         String base = post.likes.isEmpty() ? "0" : post.likes;
         return actionButtons(post.voteStatus, post.likeAction, post.unlikeAction, post.dislikeAction,
                 post.undislikeAction, liked ? base : bumpCount(base, 1),
-                liked ? bumpCount(base, -1) : base, post.comments);
+                liked ? bumpCount(base, -1) : base, post.comments, null);
     }
 
     /**
@@ -1639,7 +1639,8 @@ final class YoutubeiResponses {
      */
     private static byte[] actionButtons(String voteStatus, String likeAction, String unlikeAction,
                                         String dislikeAction, String undislikeAction,
-                                        String withLike, String withoutLike, String replies) {
+                                        String withLike, String withoutLike, String replies,
+                                        byte[] creatorHeart) {
         com.viitube.proxy.proto.ProtoWriter buttons = new com.viitube.proxy.proto.ProtoWriter(); // aceb
         buttons.writeBytes(1, rawField(79971800, postToggle("LIKE".equals(voteStatus), ICON_LIKE,
                 ICON_LIKE_SELECTED, likeAction, withLike, unlikeAction, withoutLike)));
@@ -1650,6 +1651,7 @@ final class YoutubeiResponses {
         buttons.writeBytes(7, rawField(79971800, postToggle("DISLIKE".equals(voteStatus),
                 ICON_DISLIKE, ICON_DISLIKE_SELECTED, dislikeAction, withoutLike,
                 undislikeAction, withoutLike)));
+        if (creatorHeart != null) buttons.writeBytes(15, creatorHeart);
         return rawField(66744747, buttons.toByteArray());                            // acec
     }
 
@@ -1670,7 +1672,7 @@ final class YoutubeiResponses {
         return toggle.toByteArray();
     }
 
-    private static byte[] signedOutCommentButtons(String replies) {
+    private static byte[] signedOutCommentButtons(String replies, byte[] creatorHeart) {
         com.viitube.proxy.proto.ProtoWriter buttons = new com.viitube.proxy.proto.ProtoWriter();
         buttons.writeBytes(1, rawField(79971800, signedOutCommentToggle(ICON_LIKE, ICON_LIKE_SELECTED)));
         com.viitube.proxy.proto.ProtoWriter reply = new com.viitube.proxy.proto.ProtoWriter();
@@ -1678,6 +1680,7 @@ final class YoutubeiResponses {
         reply.writeBytes(8, iconBytes(ICON_COMMENT));
         buttons.writeBytes(2, rawField(65153809, reply.toByteArray()));
         buttons.writeBytes(7, rawField(79971800, signedOutCommentToggle(ICON_DISLIKE, ICON_DISLIKE_SELECTED)));
+        if (creatorHeart != null) buttons.writeBytes(15, creatorHeart);
         return rawField(66744747, buttons.toByteArray());
     }
 
@@ -2704,6 +2707,7 @@ final class YoutubeiResponses {
         // is why the time used to be missing). Keep the time there; the counts go on the buttons.
         String age = relativeTime(comment.published, now);
         if (!age.isEmpty()) renderer.setSecondary(nextRuns(age));
+        byte[] creatorHeart = null;
         if (isClient143853()) {
             com.viitube.proxy.proto.ProtoWriter layout = new com.viitube.proxy.proto.ProtoWriter();
             layout.writeInt32(1, 5);
@@ -2716,6 +2720,21 @@ final class YoutubeiResponses {
                 badge.writeBytes(126313810, pinned.toByteArray());
                 renderer.addRawField(33, badge.toByteArray());
             }
+            if (comment.authorIsCreator) {
+                com.viitube.proxy.proto.ProtoWriter palette = new com.viitube.proxy.proto.ProtoWriter();
+                palette.writeUInt32(1, 0xff606060);
+                palette.writeUInt32(2, 0xffffffff);
+                com.viitube.proxy.proto.ProtoWriter authorBadge = new com.viitube.proxy.proto.ProtoWriter();
+                authorBadge.writeBytes(2, rawField(118483990, palette.toByteArray()));
+                renderer.addRawField(39, rawField(127214311, authorBadge.toByteArray()));
+            }
+            if (comment.creatorHearted) {
+                com.viitube.proxy.proto.ProtoWriter heart = new com.viitube.proxy.proto.ProtoWriter();
+                heart.writeMessage(1, nextThumbnails(avatarOrDefault(comment.creatorThumbnail), 48, 48));
+                if (!comment.heartTooltip.isEmpty()) heart.writeString(4, comment.heartTooltip);
+                heart.writeBool(5, true);
+                creatorHeart = rawField(128905810, heart.toByteArray());
+            }
             if (InnertubeEndpoint.isValidVideoId(comment.videoId)
                     && !comment.id.equals(comment.authorId)
                     && comment.id.matches("[A-Za-z0-9_-]+")) {
@@ -2724,7 +2743,7 @@ final class YoutubeiResponses {
             }
         }
         if (isClient143853() && !YouTubeAuth.signedIn()) {
-            renderer.addRawField(10, signedOutCommentButtons(comment.replyCount));
+            renderer.addRawField(10, signedOutCommentButtons(comment.replyCount, creatorHeart));
             if (!comment.likeCount.isEmpty()) renderer.addRawField(28, formattedBytes(comment.likeCount));
         } else if (!comment.likeAction.isEmpty() && !comment.dislikeAction.isEmpty()) {
             // Like / dislike / reply row with the counts (commentRenderer fields 10 and 28).
@@ -2733,8 +2752,10 @@ final class YoutubeiResponses {
             String with = comment.likeCountLiked.isEmpty() ? bumpCount(without, 1) : comment.likeCountLiked;
             renderer.addRawField(10, actionButtons(comment.voteStatus, comment.likeAction,
                     comment.unlikeAction, comment.dislikeAction, comment.undislikeAction, with,
-                    without, comment.replyCount));
+                    without, comment.replyCount, creatorHeart));
             renderer.addRawField(28, formattedBytes(liked ? with : without));
+        } else if (creatorHeart != null) {
+            renderer.addRawField(10, rawField(66744747, rawField(15, creatorHeart)));
         }
         return renderer;
     }
