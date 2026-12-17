@@ -206,10 +206,6 @@ final class InvidiousLookup {
             return pair(720) != null;
         }
 
-        boolean hasVideo() {
-            return !progressive.isEmpty() || (!heights.isEmpty() && !audioUrl.isEmpty());
-        }
-
         /**
          * Bytes per second of the muxed file at {@code height}: the H.264 video stream's bitrate
          * plus the audio's, as the instance reports them; 0 when it does not say.
@@ -452,7 +448,7 @@ final class InvidiousLookup {
         for (int itag : WANTED_ITAGS) {
             for (int i = 0; i < formats.length(); i++) {
                 JSONObject format = formats.optJSONObject(i);
-                if (!isMuxedVideo(format)) continue;
+                if (format == null) continue;
                 // Invidious writes the itag as a string, forks of it as a number.
                 if (String.valueOf(itag).equals(format.optString("itag", "").trim())
                         || itag == format.optInt("itag", -1)) {
@@ -463,17 +459,10 @@ final class InvidiousLookup {
         }
         for (int i = 0; i < formats.length(); i++) {
             JSONObject format = formats.optJSONObject(i);
-            if (!isMuxedVideo(format)) continue;
-            String url = format.optString("url", "");
+            String url = format == null ? "" : format.optString("url", "");
             if (!url.isEmpty()) return url;
         }
         return null;
-    }
-
-    private static boolean isMuxedVideo(JSONObject format) {
-        if (format == null || format.optString("url", "").isEmpty()) return false;
-        String type = format.optString("type", "").toLowerCase(java.util.Locale.US);
-        return type.startsWith("video/mp4") && type.contains("avc1") && type.contains("mp4a");
     }
 
     /** The best entry of a kind, not above {@code maxHeight} when one is given. */

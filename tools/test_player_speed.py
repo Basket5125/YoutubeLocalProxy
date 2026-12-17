@@ -9,17 +9,12 @@ import tempfile
 root = Path(__file__).resolve().parents[1]
 proto_dir = root / "app/src/main/java/com/viitube/proxy/proto"
 source = (root / "app/src/main/java/com/viitube/proxy/YoutubeiResponses.java").read_text()
-endpoint = (root / "app/src/main/java/com/viitube/proxy/YoutubeiEndpoint.java").read_text()
 
 
 def extract(signature):
     start = source.index(signature)
     return source[start:source.index("\n    }", start) + len("\n    }")]
 
-
-audio_start = endpoint.index("    private static void addPlaybackAudio(")
-audio_helper = endpoint[audio_start:endpoint.index("\n    }", audio_start) + len("\n    }")]
-audio_helper = audio_helper.replace("YoutubeiResponses.", "")
 
 java = """
 import com.viitube.proxy.proto.*;
@@ -29,11 +24,9 @@ class PlayerSpeedCheck {
     "    static final class PlayerInfo {",
     "    static final class CaptionTrack {",
     "    static final class StreamFormat {",
-    "    static StreamFormat audioOnly(",
-    "    static StreamFormat adaptiveAudio(",
     "    static boolean validStoryboardSpec(String spec) {",
     "    static byte[] player(PlayerInfo info, int clientMajorVersion) {",
-)) + "\n" + audio_helper + """
+)) + """
     static void check(boolean value, String message) {
         if (!value) throw new AssertionError(message);
     }
@@ -125,35 +118,6 @@ class PlayerSpeedCheck {
         info.formats.clear();
         check(!hasSpeed(player(info, 14)), "missing streams");
         check(AndroidPlayerProto.Root.parseFrom(player(info, 14)).getStoryboardCount() == 0, "missing stream storyboard");
-
-        PlayerInfo playback = new PlayerInfo();
-        playback.videoId = "video";
-        playback.formats.add(new StreamFormat(18, "https://example.com/video", 640, 360,
-                "medium", "360p", "video/mp4"));
-        StreamFormat sound = adaptiveAudio(140, "https://example.com/audio", "", 128000,
-                1000, new int[] {0, 100}, new int[] {101, 200});
-        addPlaybackAudio(playback, sound, sound.url, 14, "select");
-        parsed = AndroidPlayerProto.Root.parseFrom(player(playback, 14));
-        check(parsed.getFormats(0).getNondashFormatCount() == 1
-                && parsed.getFormats(0).getNondashFormat(0).getFormatId() == 18,
-                "2019 video choices must not contain audio-only streams");
-        check(parsed.getFormats(0).getDashFormatCount() == 1
-                && parsed.getFormats(0).getDashFormat(0).getFormatId() == 140,
-                "2019 background audio remains available");
-        playback.formats.clear();
-        addPlaybackAudio(playback, sound, sound.url, 14, "audio");
-        parsed = AndroidPlayerProto.Root.parseFrom(player(playback, 14));
-        check(parsed.getFormats(0).getNondashFormatCount() == 1,
-                "explicit audio-only mode retains its plain audio stream");
-        playback.formats.clear();
-        addPlaybackAudio(playback, sound, sound.url, 12, "select");
-        parsed = AndroidPlayerProto.Root.parseFrom(player(playback, 12));
-        check(parsed.getFormats(0).getNondashFormatCount() == 1
-                && parsed.getFormats(0).getDashFormatCount() == 1,
-                "other clients retain both audio entries");
-        playback.formats.clear();
-        addPlaybackAudio(playback, null, null, 14, "select");
-        check(playback.formats.isEmpty(), "missing audio must not create a format");
     }
 }
 """

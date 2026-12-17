@@ -310,20 +310,7 @@ public class VideoRedirectEndpoint implements Endpoint {
         if ("mux1080".equals(mode) && wanted == 720) appCapsAt720 = true;
         if ("select".equals(mode) && wanted > 0) lastSelected = wanted;
         if (wanted == 360) {
-            // Use an instance's muxed file when configured; it can work for videos that
-            // YouTube no longer serves as a progressive 360p download.
-            InvidiousLookup.Streams instance = InvidiousLookup.streams(videoId, config);
-            if (instance != null && instance.hasVideo() && !instance.progressive.isEmpty()) {
-                return redirectTo(instance.progressive);
-            }
-            if (instance != null && instance.pair(360) != null) {
-                try {
-                    return muxed(session, videoId, config, 360);
-                } catch (Exception e) {
-                    android.util.Log.w("VideoRedirect", "Invidious 360p mux failed for "
-                            + videoId + "; trying YouTube: " + e);
-                }
-            }
+            // 360p plays straight from YouTube, with no instance in between.
             JSONObject direct = PlayerLookup.fetchPlaybackPlayer(videoId, config, "360p");
             String url360 = PlayerLookup.findProgressive360pUrl(direct);
             if (url360 != null) return redirectTo(url360);

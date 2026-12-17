@@ -1823,7 +1823,10 @@ public class YoutubeiEndpoint implements Endpoint {
         return best;
     }
 
-    /** Video details and stream URLs, preferring configured instance streams when usable. */
+    /**
+     * Video details and stream URLs. The 360p file is linked directly on googlevideo.com, like
+     * the real API did; the experimental 720p mode adds the stream muxed by this proxy.
+     */
     private NanoHTTPD.Response player(BareAndroidRequestProto.Root request, NanoHTTPD.IHTTPSession session,
                                       Config config) throws Exception {
         String videoId = request.getBrowseId();
@@ -1840,9 +1843,9 @@ public class YoutubeiEndpoint implements Endpoint {
         try {
             player = PlayerLookup.fetchPlaybackPlayer(videoId, config, "360p");
         } catch (Exception e) {
-            android.util.Log.w(TAG, "No YouTube player response for " + videoId
-                    + "; trying the configured instance: " + e);
-            player = new JSONObject();
+            android.util.Log.w(TAG, "No player response for " + videoId + ": " + e);
+            info.error = "YouTube did not answer; try again";
+            return protobuf(YoutubeiResponses.player(info, version));
         }
         JSONObject details = player.optJSONObject("videoDetails");
         if (details == null) {
@@ -1875,15 +1878,17 @@ public class YoutubeiEndpoint implements Endpoint {
         // is made ready here, while the video is still being asked for.
         AudioWarmup.prepare(videoId, config, player);
         String url = PlayerLookup.findProgressive360pUrl(player);
-        // Prefer a muxed instance stream for 360p, then fall back to YouTube's progressive file.
-        // Higher qualities are muxed by this proxy out of the instance streams when available.
+        // Which qualities the app offers and which one it starts with. 360p comes straight from
+        // YouTube; everything above it is muxed by this proxy out of the streams of the Invidious
+        // instance, so those exist only when an instance is set. The app plays the first format
+        // in the list, so the playback format of the settings decides the order.
         String mode = config.getString("playback_mode", "360p");
         InvidiousLookup.Streams streams = InvidiousLookup.streams(videoId, config);
-        boolean withInstance = streams != null && streams.hasVideo();
+        boolean withInstance = streams != null;
         String proxy = "http://" + host(session) + "/video/" + videoId;
-        YoutubeiResponses.StreamFormat small = withInstance && !streams.progressive.isEmpty()
+        YoutubeiResponses.StreamFormat small = url != null ? YoutubeiResponses.progressive360p(url)
+                : withInstance && !streams.progressive.isEmpty()
                         ? YoutubeiResponses.progressive360p(streams.progressive) : null;
-        if (small == null && url != null) small = YoutubeiResponses.progressive360p(url);
         // A muxed file has to read the header of every fragment before its first byte can go out
         // (about 17 fragments a minute, a few seconds each over the phone's link). Past
         // MUX_MAX_SECONDS that takes longer than the app waits: it freezes on the spinner and
@@ -1895,7 +1900,7 @@ public class YoutubeiEndpoint implements Endpoint {
         } else if (withInstance && "select".equals(mode)) {
             // Every quality the instance has, climbing from 144p. The apps sort the formats and
             // then drop each one whose quality is lower than the entry before it, so a falling
-            // list leaves a single item and no menu at all. 360p stays a direct stream.
+            // list leaves a single item and no menu at all. 360p stays the direct YouTube link.
             List<Integer> heights = new ArrayList<Integer>(streams.heights);
             java.util.Collections.sort(heights);
             boolean has360 = false;
@@ -1939,8 +1944,6 @@ public class YoutubeiEndpoint implements Endpoint {
             }
         } else if (small != null) {
             info.formats.add(small);
-        } else if (withInstance && streams.pair(360) != null) {
-            info.formats.add(YoutubeiResponses.muxedQuality(360, proxy + "?q=360"));
         }
         // Whether the video can be watched at all; the sound added below does not make it so.
         boolean playable = !info.formats.isEmpty();
@@ -1949,19 +1952,21 @@ public class YoutubeiEndpoint implements Endpoint {
         // out of the adaptive list of the answer and wants itag 139 or 140 there, so the file
         // is listed with the ranges of its header and of its index. The instance has one; with
         // no instance the audio stream of YouTube itself is used.
-        YoutubeiResponses.StreamFormat audio = streams != null
+        YoutubeiResponses.StreamFormat audio = withInstance
                 ? adaptiveAudio(streams.audio, streams.audioUrl) : null;
         if (audio == null) {
             JSONObject youtubeAudio = PlayerLookup.findAudioFormat(player);
             audio = youtubeAudio == null ? null
                     : adaptiveAudio(youtubeAudio, PlayerLookup.formatUrl(youtubeAudio));
         }
-        // The adaptive entry is used for background playback. Do not offer a sound-only file
-        // as a regular video choice to the 2019 app, except in the explicit audio-only mode.
+        // The plain list of the answer gets the sound as well: that is where the apps look when
+        // they play only the audio of a video without going to the background. Without a file of
+        // its own the 360p one is named there, which carries its video along but does play.
         String audioUrl = audio != null ? audio.url
                 : withInstance && !streams.audioUrl.isEmpty() ? streams.audioUrl
                 : small != null ? small.url : null;
-        addPlaybackAudio(info, audio, audioUrl, version, mode);
+        if (audioUrl != null) info.formats.add(YoutubeiResponses.audioOnly(audioUrl));
+        if (audio != null) info.formats.add(audio);
         if (!playable) {
             JSONObject playability = player.optJSONObject("playabilityStatus");
             String reason = playability == null ? "" : playability.optString("reason", "");
@@ -1971,15 +1976,6 @@ public class YoutubeiEndpoint implements Endpoint {
         }
         populateStoryboard(info, player, videoId, config, version, playable);
         return protobuf(YoutubeiResponses.player(info, version));
-    }
-
-    private static void addPlaybackAudio(YoutubeiResponses.PlayerInfo info,
-                                         YoutubeiResponses.StreamFormat audio, String audioUrl,
-                                         int version, String mode) {
-        if (audioUrl != null && (version != 14 || "audio".equals(mode))) {
-            info.formats.add(YoutubeiResponses.audioOnly(audioUrl));
-        }
-        if (audio != null) info.formats.add(audio);
     }
 
     private static void populateStoryboard(YoutubeiResponses.PlayerInfo info, JSONObject player,
