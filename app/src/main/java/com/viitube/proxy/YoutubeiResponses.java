@@ -2708,6 +2708,14 @@ final class YoutubeiResponses {
             com.viitube.proxy.proto.ProtoWriter layout = new com.viitube.proxy.proto.ProtoWriter();
             layout.writeInt32(1, 5);
             renderer.addRawField(59, layout.toByteArray());
+            if (!comment.pinnedText.isEmpty()) {
+                // Field 33 is the "pinned" badge: a badge union (126313810) holding its text (2).
+                com.viitube.proxy.proto.ProtoWriter pinned = new com.viitube.proxy.proto.ProtoWriter();
+                pinned.writeBytes(2, formattedBytes(comment.pinnedText));
+                com.viitube.proxy.proto.ProtoWriter badge = new com.viitube.proxy.proto.ProtoWriter();
+                badge.writeBytes(126313810, pinned.toByteArray());
+                renderer.addRawField(33, badge.toByteArray());
+            }
             if (InnertubeEndpoint.isValidVideoId(comment.videoId)
                     && !comment.id.equals(comment.authorId)
                     && comment.id.matches("[A-Za-z0-9_-]+")) {

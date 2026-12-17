@@ -32,7 +32,7 @@ class Comments2019Check {
             String id = "Ugz123", videoId = "abcdefghijk", author = "Creator",
                 authorId = "", avatar = "", text = "Hello", published = "1 month ago",
                 likeCount = "766", replyCount = "13", likeAction = "", unlikeAction = "",
-                dislikeAction = "", undislikeAction = "", voteStatus = "", likeCountLiked = "";
+                dislikeAction = "", undislikeAction = "", voteStatus = "", likeCountLiked = "", pinnedText = "";
         }
     }
     static boolean isClient143853() { return modern; }

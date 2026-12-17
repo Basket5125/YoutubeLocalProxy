@@ -1060,6 +1060,8 @@ public class InnertubeEndpoint implements Endpoint {
         String voteStatus = "";
         /** The like count with the account's like in it ("likeCountLiked"). */
         String likeCountLiked = "";
+        /** "Pinned by Creator" when the creator pinned the comment, else empty. */
+        String pinnedText = "";
 
         Comment copy() {
             Comment result = new Comment();
@@ -1078,6 +1080,7 @@ public class InnertubeEndpoint implements Endpoint {
             result.undislikeAction = undislikeAction;
             result.voteStatus = voteStatus;
             result.likeCountLiked = likeCountLiked;
+            result.pinnedText = pinnedText;
             return result;
         }
     }
@@ -1140,6 +1143,12 @@ public class InnertubeEndpoint implements Endpoint {
         return endpoint == null ? "" : endpoint.optString("action", "");
     }
 
+    private static JSONObject findLabel(JSONObject badge) {
+        JSONObject inner = badge.optJSONObject("pinnedCommentBadgeRenderer");
+        JSONObject label = inner == null ? null : inner.optJSONObject("label");
+        return label;
+    }
+
     /** The fields of one thread, whichever of the three shapes YouTube used for it. */
     private static Comment parseComment(JSONObject thread) {
         Comment comment = new Comment();
@@ -1200,6 +1209,12 @@ public class InnertubeEndpoint implements Endpoint {
         comment.undislikeAction = renderer.optString("undislikeAction", "");
         comment.voteStatus = renderer.optString("voteStatus", "");
         comment.likeCountLiked = renderer.optString("likeCountLiked", "");
+        comment.pinnedText = renderer.optString("pinnedText", "");
+        if (comment.pinnedText.isEmpty()) {
+            JSONObject badge = renderer.optJSONObject("pinnedCommentBadge");
+            comment.pinnedText = badge == null ? findFirst(renderer, "pinnedText")
+                    : runs(findLabel(badge));
+        }
         comment.replyCount = renderer.optString("replyCount", "");
         if (comment.replyCount.isEmpty()) {
             JSONObject replies = thread.optJSONObject("replies");
