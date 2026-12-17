@@ -1,149 +1,120 @@
 #!/usr/bin/env python3
-"""Exercise loading the patched client's subscription drawable without an Android SDK."""
+"""Render the signed-out subscription icon on a desktop JVM without Gradle."""
 
 from pathlib import Path
 import subprocess
 import tempfile
-import xml.etree.ElementTree as ET
 
 root = Path(__file__).resolve().parents[1]
 source = (root / "app/src/main/java/com/viitube/proxy/IconEndpoint.java").read_text()
-start = source.index("    private static byte[] nativeSubscriptions(")
+start = source.index("    private static byte[] drawNativeSubscriptions()")
 method = source[start:source.index("\n    }", start) + len("\n    }")]
-manifest = ET.parse(root / "app/src/main/AndroidManifest.xml")
-android_name = "{http://schemas.android.com/apk/res/android}name"
-assert any(p.get(android_name) == "com.google.android.youtubelocal"
-           for p in manifest.findall("./queries/package"))
 
 java = """
-import android.content.Context;
-import android.content.pm.PackageManager;
-import android.content.res.Resources;
-import android.graphics.Bitmap;
-import android.graphics.Canvas;
-import android.graphics.PorterDuff;
-import android.graphics.drawable.Drawable;
-import android.util.Log;
+import android.graphics.*;
 import java.io.ByteArrayOutputStream;
-class IconEndpoint {
-    static byte[] drawSubscriptions() { return new byte[] { 0 }; }
+import java.io.ByteArrayInputStream;
+import javax.imageio.ImageIO;
+import java.awt.image.BufferedImage;
+class IconCheck {
 """ + method + """
-    public static void main(String[] args) {
-        Context context = new Context();
-        if (nativeSubscriptions(context)[0] != 1) throw new AssertionError("native drawable");
-        Drawable drawable = context.manager.resources.drawable;
-        if (!drawable.drawn || drawable.color != 0xff757575
-                || drawable.left != 40 || drawable.right != 160)
-            throw new AssertionError("drawable should be tinted and drawn");
-        context.manager.resources.id = 0;
-        if (nativeSubscriptions(context)[0] != 0) throw new AssertionError("missing drawable");
-        context.manager.resources.id = 1;
-        context.manager.resources.fail = true;
-        if (nativeSubscriptions(context)[0] != 0) throw new AssertionError("unavailable drawable");
-        context.manager.fail = true;
-        if (nativeSubscriptions(context)[0] != 0) throw new AssertionError("missing client");
+    static int pixel(BufferedImage image, int x, int y) {
+        return image.getRGB(Math.round(x * 512f / 200), Math.round(y * 512f / 200));
+    }
+    public static void main(String[] args) throws Exception {
+        BufferedImage image = ImageIO.read(new ByteArrayInputStream(drawNativeSubscriptions()));
+        if (image == null || image.getWidth() != 512 || image.getHeight() != 512)
+            throw new AssertionError("icon must be a 512x512 PNG");
+        if (pixel(image, 100, 55) != 0xff757575 || pixel(image, 55, 110) != 0xff757575)
+            throw new AssertionError("subscription bars and body");
+        if (pixel(image, 100, 120) != 0xffffffff)
+            throw new AssertionError("play triangle");
+        if (pixel(image, 20, 20) != 0 || pixel(image, 65, 55) != 0)
+            throw new AssertionError("transparent padding");
     }
 }
 """
 
 stubs = {
-    "android/content/Context.java": """package android.content;
-import android.content.pm.PackageManager;
-public class Context {
-    public PackageManager manager = new PackageManager();
-    public PackageManager getPackageManager() { return manager; }
-}
-""",
-    "android/content/pm/PackageManager.java": """package android.content.pm;
-import android.content.res.Resources;
-public class PackageManager {
-    public static class NameNotFoundException extends Exception {}
-    public Resources resources = new Resources();
-    public boolean fail;
-    public Resources getResourcesForApplication(String name) throws NameNotFoundException {
-        if (!name.equals("com.google.android.youtubelocal")) throw new AssertionError(name);
-        if (fail) throw new NameNotFoundException();
-        return resources;
-    }
-}
-""",
-    "android/content/res/Resources.java": """package android.content.res;
-import android.graphics.drawable.Drawable;
-public class Resources {
-    public static class NotFoundException extends RuntimeException {}
-    public Drawable drawable = new Drawable();
-    public int id = 1;
-    public boolean fail;
-    public int getIdentifier(String name, String type, String pkg) {
-        if (!name.equals("ic_subscriptions") || !type.equals("drawable"))
-            throw new AssertionError(name);
-        return id;
-    }
-    public Drawable getDrawable(int id) {
-        if (fail) throw new NotFoundException();
-        return drawable;
-    }
-}
-""",
-    "android/graphics/Bitmap.java": """package android.graphics;
+    "Bitmap.java": """package android.graphics;
+import java.awt.image.BufferedImage;
 import java.io.OutputStream;
+import javax.imageio.ImageIO;
 public class Bitmap {
     public enum Config { ARGB_8888 }
     public enum CompressFormat { PNG }
-    public static Bitmap createBitmap(int width, int height, Config config) {
-        if (width != 200 || height != 200) throw new AssertionError();
-        return new Bitmap();
-    }
+    final BufferedImage image;
+    Bitmap(int w, int h) { image = new BufferedImage(w, h, BufferedImage.TYPE_INT_ARGB); }
+    public static Bitmap createBitmap(int w, int h, Config config) { return new Bitmap(w, h); }
     public boolean compress(CompressFormat format, int quality, OutputStream output) {
-        try { output.write(1); } catch (java.io.IOException e) { throw new RuntimeException(e); }
-        return true;
+        try { return ImageIO.write(image, "png", output); }
+        catch (java.io.IOException e) { throw new RuntimeException(e); }
     }
     public void recycle() {}
 }
 """,
-    "android/graphics/Canvas.java": """package android.graphics;
-public class Canvas { public Canvas(Bitmap bitmap) {} }
-""",
-    "android/graphics/PorterDuff.java": """package android.graphics;
-public class PorterDuff { public enum Mode { SRC_IN } }
-""",
-    "android/graphics/drawable/Drawable.java": """package android.graphics.drawable;
-import android.graphics.Canvas;
-import android.graphics.PorterDuff;
-public class Drawable {
-    public boolean drawn;
-    public int color, left, right;
-    public void setBounds(int left, int top, int right, int bottom) {
-        this.left = left;
-        this.right = right;
-        if (top != 40 || bottom != 160) throw new AssertionError();
+    "Canvas.java": """package android.graphics;
+import java.awt.Graphics2D;
+import java.awt.RenderingHints;
+import java.awt.geom.Rectangle2D;
+import java.awt.geom.RoundRectangle2D;
+public class Canvas {
+    final Graphics2D g;
+    public Canvas(Bitmap bitmap) {
+        g = bitmap.image.createGraphics();
+        g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
     }
-    public void setColorFilter(int color, PorterDuff.Mode mode) {
-        this.color = color;
-        if (mode != PorterDuff.Mode.SRC_IN) throw new AssertionError();
+    public void scale(float x, float y) { g.scale(x, y); }
+    public void translate(float x, float y) { g.translate(x, y); }
+    public void drawRect(float l, float t, float r, float b, Paint p) {
+        g.setColor(p.color); g.fill(new Rectangle2D.Float(l, t, r - l, b - t));
     }
-    public void draw(Canvas canvas) { drawn = true; }
+    public void drawRoundRect(RectF r, float x, float y, Paint p) {
+        g.setColor(p.color);
+        g.fill(new RoundRectangle2D.Float(r.l, r.t, r.r-r.l, r.b-r.t, x*2, y*2));
+    }
+    public void drawPath(Path path, Paint p) { g.setColor(p.color); g.fill(path.path); }
 }
 """,
-    "android/util/Log.java": """package android.util;
-public class Log {
-    public static int w(String tag, String message) { return 0; }
-    public static int w(String tag, String message, Throwable error) { return 0; }
+    "Paint.java": """package android.graphics;
+public class Paint {
+    public static final int ANTI_ALIAS_FLAG = 1;
+    java.awt.Color color;
+    public Paint(int flags) {}
+    public void setColor(int value) { color = new java.awt.Color(value, true); }
+}
+""",
+    "Path.java": """package android.graphics;
+public class Path {
+    final java.awt.geom.Path2D.Float path = new java.awt.geom.Path2D.Float();
+    public void moveTo(float x, float y) { path.moveTo(x, y); }
+    public void lineTo(float x, float y) { path.lineTo(x, y); }
+    public void close() { path.closePath(); }
+}
+""",
+    "RectF.java": """package android.graphics;
+public class RectF {
+    final float l, t, r, b;
+    public RectF(float l, float t, float r, float b) {
+        this.l = l; this.t = t; this.r = r; this.b = b;
+    }
 }
 """,
 }
 
 with tempfile.TemporaryDirectory() as directory:
     directory = Path(directory)
-    test = directory / "IconEndpoint.java"
+    test = directory / "IconCheck.java"
     test.write_text(java)
+    graphics = directory / "android/graphics"
+    graphics.mkdir(parents=True)
     files = [test]
     for name, contents in stubs.items():
-        path = directory / name
-        path.parent.mkdir(parents=True, exist_ok=True)
+        path = graphics / name
         path.write_text(contents)
         files.append(path)
     subprocess.run(["javac", "--release", "8", "-d", str(directory), *(str(p) for p in files)],
                    check=True)
-    subprocess.run(["java", "-cp", str(directory), "IconEndpoint"], check=True)
-print("Native subscription icon checks passed")
+    subprocess.run(["java", "-Djava.awt.headless=true", "-cp", str(directory), "IconCheck"],
+                   check=True)
+print("High-resolution subscription icon checks passed")

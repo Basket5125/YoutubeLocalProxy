@@ -233,7 +233,7 @@ port, with the same data as the GData feeds:
 | --- | --- |
 | `POST /youtubei/v1/browse` `FEwhat_to_watch` | Home. Apps from version 12 get one Home tab and navigate with the bottom bar (below); version 11 gets Home, Trending and Account tabs above the feed, older apps Home and Music. |
 | `browse` `FEtrending`, `FEmusic` | The popular chart and the region's music chart. |
-| `browse` `FEsubscriptions`, `FElibrary`, `FEaccount` | Bottom-bar pages and account feeds. Versions 13+ are sent a sign-in prompt for signed-out subscriptions; sign in through the proxy's Settings first to supply its account session. For 14.38.53, the proxy uses the patched client's subscription drawable when available. |
+| `browse` `FEsubscriptions`, `FElibrary`, `FEaccount` | Bottom-bar pages and account feeds. Versions 13+ are sent a sign-in prompt for signed-out subscriptions; sign in through the proxy's Settings first to supply its account session. For 14.38.53, the proxy renders the client's subscription icon at higher resolution. |
 | `browse` `UC...` (or `@handle`) | Channel header (avatar, banner, subscribers), latest uploads, Videos, Community (apps from version 11) and Playlists tabs. |
 | `browse` `VL...` | Playlist header and up to 100 videos. |
 | `POST /youtubei/v1/next` | Watch page: title, views, date, likes, description, channel with avatar and subscribers, related videos, the queue of the playlist the video is played from and what to play when it ends. |

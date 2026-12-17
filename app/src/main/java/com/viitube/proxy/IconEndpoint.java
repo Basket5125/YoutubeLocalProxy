@@ -1,14 +1,9 @@
 package com.viitube.proxy;
 
 import android.content.Context;
-import android.content.pm.PackageManager;
-import android.content.res.Resources;
 import android.graphics.Bitmap;
 import android.graphics.Canvas;
 import android.graphics.Paint;
-import android.graphics.PorterDuff;
-import android.graphics.drawable.Drawable;
-import android.util.Log;
 
 import fi.iki.elonen.NanoHTTPD;
 
@@ -41,7 +36,10 @@ public class IconEndpoint implements Endpoint {
             if (add == null) add = drawPlus();
             png = add;
         } else if (name.equals("subscriptions-native-2019.png")) {
-            if (nativeSubscriptions == null) nativeSubscriptions = nativeSubscriptions(context);
+            if (nativeSubscriptions == null) nativeSubscriptions = drawNativeSubscriptions();
+            png = nativeSubscriptions;
+        } else if (name.equals("subscriptions-sharp-2019.png")) {
+            if (nativeSubscriptions == null) nativeSubscriptions = drawNativeSubscriptions();
             png = nativeSubscriptions;
         } else if (name.equals("subscriptions.png") || name.equals("subscriptions-2019.png")) {
             if (subscriptions == null) subscriptions = drawSubscriptions();
@@ -168,32 +166,29 @@ public class IconEndpoint implements Endpoint {
         return out.toByteArray();
     }
 
-    private static byte[] nativeSubscriptions(Context context) {
-        String clientPackage = "com.google.android.youtubelocal";
-        try {
-            Resources resources = context.getPackageManager().getResourcesForApplication(clientPackage);
-            int id = resources.getIdentifier("ic_subscriptions", "drawable", clientPackage);
-            if (id == 0) {
-                Log.w("IconEndpoint", "YouTube subscription drawable not found; using fallback");
-                return drawSubscriptions();
-            }
-            Drawable drawable = resources.getDrawable(id);
-            Bitmap bitmap = Bitmap.createBitmap(200, 200, Bitmap.Config.ARGB_8888);
-            Canvas canvas = new Canvas(bitmap);
-            drawable.setBounds(40, 40, 160, 160);
-            drawable.setColorFilter(0xFF757575, PorterDuff.Mode.SRC_IN);
-            drawable.draw(canvas);
-            ByteArrayOutputStream out = new ByteArrayOutputStream();
-            bitmap.compress(Bitmap.CompressFormat.PNG, 100, out);
-            bitmap.recycle();
-            return out.toByteArray();
-        } catch (PackageManager.NameNotFoundException e) {
-            Log.w("IconEndpoint", "YouTube client not found; using subscription fallback", e);
-            return drawSubscriptions();
-        } catch (Resources.NotFoundException e) {
-            Log.w("IconEndpoint", "YouTube subscription drawable unavailable; using fallback", e);
-            return drawSubscriptions();
-        }
+    private static byte[] drawNativeSubscriptions() {
+        Bitmap bitmap = Bitmap.createBitmap(512, 512, Bitmap.Config.ARGB_8888);
+        Canvas canvas = new Canvas(bitmap);
+        canvas.scale(512f / 200f, 512f / 200f);
+        canvas.translate(40, 40);
+        canvas.scale(5, 5);
+        Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        paint.setColor(0xFF757575);
+        // The 14.38.53 APK's ic_shortcut_subscriptions_foreground vector, without its padding.
+        canvas.drawRect(4, 6, 20, 8, paint);
+        canvas.drawRect(6, 2, 18, 4, paint);
+        canvas.drawRoundRect(new android.graphics.RectF(2, 10, 22, 22), 2, 2, paint);
+        paint.setColor(0xFFFFFFFF);
+        android.graphics.Path play = new android.graphics.Path();
+        play.moveTo(16, 16);
+        play.lineTo(10, 12.73f);
+        play.lineTo(10, 19.26f);
+        play.close();
+        canvas.drawPath(play, paint);
+        ByteArrayOutputStream out = new ByteArrayOutputStream();
+        bitmap.compress(Bitmap.CompressFormat.PNG, 100, out);
+        bitmap.recycle();
+        return out.toByteArray();
     }
 
     private static byte[] drawSubscriptions() {
