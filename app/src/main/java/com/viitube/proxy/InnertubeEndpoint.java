@@ -1408,7 +1408,15 @@ public class InnertubeEndpoint implements Endpoint {
     /** With {@code newest} the comments come newest first, as youtube.com's "Newest" sorts them. */
     static List<Comment> comments(String videoId, int limit, Config config, boolean newest)
             throws Exception {
+        return comments(videoId, limit, config, newest, false);
+    }
+
+    static List<Comment> comments(String videoId, int limit, Config config, boolean newest,
+                                  boolean anonymousHearts)
+            throws Exception {
+        boolean signedIn = anonymousHearts && YouTubeAuth.signedIn();
         LoadedComments loaded = commentsEntry(videoId, newest);
+        List<Comment> out = new ArrayList<Comment>();
         synchronized (loaded) {
             JSONObject requestContext = commentRequestContext(config, videoId).getJSONObject("context");
             for (int request = 0; request < COMMENT_REQUESTS && loaded.comments.size() < limit; request++) {
@@ -1437,14 +1445,40 @@ public class InnertubeEndpoint implements Endpoint {
                 // A page that brings nothing new, or points at itself, is the end of the list.
                 loaded.continuation = next.equals(token) || loaded.comments.size() == before ? "" : next;
             }
-            List<Comment> out = new ArrayList<Comment>();
             for (int i = 0; i < loaded.comments.size() && i < limit; i++) {
                 Comment comment = loaded.comments.get(i).copy();
                 comment.videoId = videoId;
                 out.add(comment);
             }
-            completeCommentCreatorAvatars(videoId, out);
-            return out;
+        }
+        if (signedIn && !out.isEmpty()) {
+            try {
+                YouTubeAuth.setAnonymous(true);
+                mergeCreatorHearts(out, comments(videoId, limit, config, newest));
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                throw e;
+            } catch (Exception e) {
+                android.util.Log.w("InnertubeEndpoint", "Could not load anonymous creator hearts", e);
+            } finally {
+                YouTubeAuth.setAnonymous(false);
+            }
+        }
+        completeCommentCreatorAvatars(videoId, out);
+        return out;
+    }
+
+    private static void mergeCreatorHearts(List<Comment> signed, List<Comment> anonymous) {
+        java.util.Map<String, Comment> hearts = new java.util.HashMap<String, Comment>();
+        for (Comment comment : anonymous) {
+            if (comment.creatorHearted && !comment.id.isEmpty()) hearts.put(comment.id, comment);
+        }
+        for (Comment comment : signed) {
+            Comment heart = hearts.get(comment.id);
+            if (heart == null) continue;
+            comment.creatorHearted = true;
+            if (comment.creatorThumbnail.isEmpty()) comment.creatorThumbnail = heart.creatorThumbnail;
+            if (comment.heartTooltip.isEmpty()) comment.heartTooltip = heart.heartTooltip;
         }
     }
 
@@ -1495,7 +1529,7 @@ public class InnertubeEndpoint implements Endpoint {
             String token = replyContinuation(renderer);
             if (!token.isEmpty()) {
                 synchronized (REPLY_TOKENS) {
-                    REPLY_TOKENS.put(id, token);
+                    REPLY_TOKENS.put(replyCacheKey(id), token);
                 }
             }
         }
@@ -1533,8 +1567,12 @@ public class InnertubeEndpoint implements Endpoint {
     /** Whether the comment has replies this tweak can read (its comments page was read first). */
     static boolean hasReplies(String commentId) {
         synchronized (REPLY_TOKENS) {
-            return REPLY_TOKENS.containsKey(commentId);
+            return REPLY_TOKENS.containsKey(replyCacheKey(commentId));
         }
+    }
+
+    private static String replyCacheKey(String commentId) {
+        return commentId + (YouTubeAuth.signedIn() ? "_a" : "_anonymous");
     }
 
     /** Up to {@code limit} replies of a comment, oldest first, as youtube.com lists them. */
@@ -1546,20 +1584,20 @@ public class InnertubeEndpoint implements Endpoint {
             throws Exception {
         String first;
         synchronized (REPLY_TOKENS) {
-            first = REPLY_TOKENS.get(commentId);
+            first = REPLY_TOKENS.get(replyCacheKey(commentId));
             if ((first == null || first.isEmpty()) && !replyToken.isEmpty()) {
                 first = replyToken;
-                REPLY_TOKENS.put(commentId, first);
+                REPLY_TOKENS.put(replyCacheKey(commentId), first);
             }
         }
         List<Comment> out = new ArrayList<Comment>();
         if (first == null) return out;
         LoadedReplies loaded;
         synchronized (REPLIES) {
-            loaded = REPLIES.get(commentId);
+            loaded = REPLIES.get(replyCacheKey(commentId));
             if (loaded == null || System.currentTimeMillis() - loaded.loadedAt > COMMENTS_MAX_AGE_MS) {
                 loaded = new LoadedReplies();
-                REPLIES.put(commentId, loaded);
+                REPLIES.put(replyCacheKey(commentId), loaded);
             }
         }
         synchronized (loaded) {
@@ -1594,7 +1632,7 @@ public class InnertubeEndpoint implements Endpoint {
     static boolean hasMoreReplies(String commentId, int shown) {
         LoadedReplies loaded;
         synchronized (REPLIES) {
-            loaded = REPLIES.get(commentId);
+            loaded = REPLIES.get(replyCacheKey(commentId));
         }
         if (loaded == null) return hasReplies(commentId);
         synchronized (loaded) {
@@ -1615,7 +1653,7 @@ public class InnertubeEndpoint implements Endpoint {
             Comment comment = parseComment(thread);
             if (comment.text.isEmpty() && comment.author.isEmpty()) continue;
             synchronized (REPLY_TOKENS) {
-                String token = REPLY_TOKENS.get(comment.id);
+                String token = REPLY_TOKENS.get(replyCacheKey(comment.id));
                 if (token != null) comment.replyToken = token;
             }
             boolean known = false;

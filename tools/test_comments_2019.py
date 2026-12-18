@@ -213,6 +213,7 @@ class Comments2019Check {
         section = field(field(list, 1), 50195462);
         composer = field(field(field(field(section, 5), 105977417), 2), 93764576);
         check(string(field(field(composer, 4), 1), 1).equals("Add a public reply..."), "reply prompt");
+        check(integer(composer, 12) == 1, "native normal-size composer avatar");
         check(!has(composer, 5), "dummy composer has no submission endpoint");
         check(string(field(field(field(field(section, 1), 62285833), 1), 62285947), 9)
                 .equals(child.id), "replies follow the composer");

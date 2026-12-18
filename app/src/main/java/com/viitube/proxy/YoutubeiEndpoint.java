@@ -1399,7 +1399,7 @@ public class YoutubeiEndpoint implements Endpoint {
         AccountActions.refreshSubscriptions(config);
         boolean own = YouTubeAuth.signedIn() && channelId.equals(ownChannel(config));
         String key = "channel4_" + channelId + (withCommunity ? "_c" : "")
-                + (YoutubeiResponses.isClient143853() ? "_bell1" : "")
+                + (YoutubeiResponses.isClient143853() ? "_bell1_featured2" : "")
                 + (sort >= 0 ? "_sort" + sort : "")
                 + (YouTubeAuth.signedIn() ? "_s" + AccountActions.subscriptionsVersion() : "")
                 + (own ? "_owner1" : "")
@@ -1456,10 +1456,70 @@ public class YoutubeiEndpoint implements Endpoint {
                 : nextToken(COMMUNITY_TOKEN, 0, posts.size(), true, channelId);
         String playlistsToken = playlists.isEmpty() ? ""
                 : nextToken(PLAYLISTS_TOKEN, 0, playlists.size(), true, channelId);
+        java.util.Map<String, String> featuredCounts = YoutubeiResponses.isClient143853()
+                ? featuredVideoCounts(info, config) : java.util.Collections.<String, String>emptyMap();
         byte[] answer = YoutubeiResponses.channel(info, uploads.videos, playlists, now, uploadsToken,
-                posts, clientMajorVersion, communityToken, playlistsToken, sort);
-        if (!uploads.videos.isEmpty() && info.homeLoaded) store(context, key, answer);
+                posts, clientMajorVersion, communityToken, playlistsToken, sort, featuredCounts);
+        if (!uploads.videos.isEmpty() && info.homeLoaded && !featuredCounts.containsValue(""))
+            store(context, key, answer);
         return answer;
+    }
+
+    private static java.util.Map<String, String> featuredVideoCounts(ChannelEndpoint.ChannelInfo info,
+                                                                       final Config config) {
+        java.util.Map<String, Future<ChannelEndpoint.ChannelInfo>> pending =
+                new java.util.LinkedHashMap<String, Future<ChannelEndpoint.ChannelInfo>>();
+        java.util.Map<String, String> counts = new java.util.HashMap<String, String>();
+        long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(3);
+        for (ChannelEndpoint.HomeShelf shelf : info.shelves) {
+            for (String[] channel : shelf.channels) {
+                if ((channel.length > 4 && !channel[4].isEmpty())
+                        || pending.containsKey(channel[0]) || counts.containsKey(channel[0])) continue;
+                final String id = channel[0];
+                if (System.nanoTime() >= deadline) {
+                    counts.put(id, "");
+                    continue;
+                }
+                pending.put(id, LOADERS.submit(new Callable<ChannelEndpoint.ChannelInfo>() {
+                    @Override public ChannelEndpoint.ChannelInfo call() throws Exception {
+                        boolean wasAnonymous = YouTubeAuth.isAnonymousRequest();
+                        try {
+                            YouTubeAuth.setAnonymous(true);
+                            return ChannelEndpoint.fetchProfileInfo(id, config);
+                        } finally {
+                            YouTubeAuth.setAnonymous(wasAnonymous);
+                        }
+                    }
+                }));
+                if (pending.size() == 4) {
+                    readFeaturedVideoCounts(pending, counts, deadline);
+                    pending.clear();
+                }
+            }
+        }
+        readFeaturedVideoCounts(pending, counts, deadline);
+        return counts;
+    }
+
+    private static void readFeaturedVideoCounts(
+            java.util.Map<String, Future<ChannelEndpoint.ChannelInfo>> pending,
+            java.util.Map<String, String> counts, long deadline) {
+        for (java.util.Map.Entry<String, Future<ChannelEndpoint.ChannelInfo>> entry : pending.entrySet()) {
+            try {
+                long remaining = Math.max(0, deadline - System.nanoTime());
+                counts.put(entry.getKey(), entry.getValue().get(remaining, TimeUnit.NANOSECONDS).uploads);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                android.util.Log.w(TAG, "Featured channel counts interrupted", e);
+                counts.put(entry.getKey(), "");
+            } catch (java.util.concurrent.ExecutionException e) {
+                android.util.Log.w(TAG, "Could not load featured channel count " + entry.getKey(), e);
+                counts.put(entry.getKey(), "");
+            } catch (java.util.concurrent.TimeoutException e) {
+                android.util.Log.i(TAG, "Featured channel count not ready for " + entry.getKey());
+                counts.put(entry.getKey(), "");
+            }
+        }
     }
 
     // ------------------------------------------------------------------ next, player, search
@@ -1505,7 +1565,7 @@ public class YoutubeiEndpoint implements Endpoint {
                 + (plusComments ? "_plus" : "")
                 + (version >= 14 ? "_v14" : "")
                 + (YoutubeiResponses.isClient143853()
-                        ? "_comments19v11_chips2_category1_hashtag3_bell1_" + Integer.toHexString(YoutubeiResponses.tr("Related").hashCode()) : "")
+                        ? "_comments19v12_chips2_category1_hashtag3_bell1_" + Integer.toHexString(YoutubeiResponses.tr("Related").hashCode()) : "")
                 + (playlistId.isEmpty() ? "" : "_" + playlistId + "_" + playlistIndex);
         // The subscribe button shows the account's real state, so the answer is per version of it.
         AccountActions.refreshSubscriptions(config);
@@ -1603,13 +1663,13 @@ public class YoutubeiEndpoint implements Endpoint {
         int offset = tokenOffset(token);
         boolean newest = NEWEST_COMMENTS_TOKEN.equals(token[0]);
         String key = "comments_" + videoId + "_" + offset + "_" + token[0]
-                + (YoutubeiResponses.isClient143853() ? "_2019v10" : "")
+                + (YoutubeiResponses.isClient143853() ? "_2019v11" : "")
                 + (YouTubeAuth.signedIn() ? "_a" : "");
         byte[] cached = cached(context, key, 15L * 60 * 1000);
         if (cached != null) return protobuf(cached);
         android.util.Log.i(TAG, "comments of " + videoId + " from " + offset);
         List<InnertubeEndpoint.Comment> loaded = InnertubeEndpoint.comments(videoId,
-                offset + COMMENT_PAGE, config, newest);
+                offset + COMMENT_PAGE, config, newest, YoutubeiResponses.isClient143853());
         List<InnertubeEndpoint.Comment> page = new ArrayList<InnertubeEndpoint.Comment>();
         for (int i = offset; i < loaded.size() && page.size() < COMMENT_PAGE; i++) {
             page.add(loaded.get(i));
@@ -1648,6 +1708,7 @@ public class YoutubeiEndpoint implements Endpoint {
         private final boolean newest;
         private final Config config;
         private final boolean anonymous;
+        private final boolean anonymousHearts;
 
         CommentsPrefetch(String videoId, int limit, boolean newest, Config config) {
             this.videoId = videoId;
@@ -1655,13 +1716,14 @@ public class YoutubeiEndpoint implements Endpoint {
             this.newest = newest;
             this.config = config;
             this.anonymous = !YouTubeAuth.signedIn();
+            this.anonymousHearts = YoutubeiResponses.isClient143853();
         }
 
         @Override
         public void run() {
             try {
                 YouTubeAuth.setAnonymous(anonymous);
-                InnertubeEndpoint.comments(videoId, limit, config, newest);
+                InnertubeEndpoint.comments(videoId, limit, config, newest, anonymousHearts);
             } catch (Exception e) {
                 android.util.Log.i(TAG, "Prefetch of comments of " + videoId + " failed: " + e);
             } finally {
@@ -1675,19 +1737,21 @@ public class YoutubeiEndpoint implements Endpoint {
         private final int limit;
         private final Config config;
         private final boolean anonymous;
+        private final boolean anonymousHearts;
 
         CommentsTask(String videoId, int limit, Config config) {
             this.videoId = videoId;
             this.limit = limit;
             this.config = config;
             this.anonymous = !YouTubeAuth.signedIn();
+            this.anonymousHearts = YoutubeiResponses.isClient143853();
         }
 
         @Override
         public List<InnertubeEndpoint.Comment> call() throws Exception {
             try {
                 YouTubeAuth.setAnonymous(anonymous);
-                return InnertubeEndpoint.comments(videoId, limit, config);
+                return InnertubeEndpoint.comments(videoId, limit, config, false, anonymousHearts);
             } finally {
                 YouTubeAuth.setAnonymous(false);
             }

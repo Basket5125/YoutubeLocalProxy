@@ -395,7 +395,7 @@ public class ChannelEndpoint implements Endpoint {
         String title = "";
         final List<InnertubeEndpoint.Video> videos = new ArrayList<InnertubeEndpoint.Video>();
         final List<PlaylistSummary> playlists = new ArrayList<PlaylistSummary>();
-        /** {channel id, name, avatar, subscribers}. */
+        /** {channel id, name, avatar, subscribers, videos}. */
         final List<String[]> channels = new ArrayList<String[]>();
 
         boolean isEmpty() {
@@ -475,7 +475,8 @@ public class ChannelEndpoint implements Endpoint {
                         .optString("url", ""));
             }
             String subscribers = text(channel.optJSONObject("subscriberCountText"));
-            result.channels.add(new String[]{id, text(channel.optJSONObject("title")), avatar, subscribers});
+            String videos = text(channel.optJSONObject("videoCountText"));
+            result.channels.add(new String[]{id, text(channel.optJSONObject("title")), avatar, subscribers, videos});
         }
         if (!result.channels.isEmpty()) return result;
         collectPlaylists(content, result.playlists);

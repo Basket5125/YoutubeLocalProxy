@@ -130,6 +130,7 @@ message channelRenderer {
     optional textRuns handle = 5;
     optional browseNavigation navigation = 6;
     optional textRuns name2 = 9;
+    optional bytes subscribeButton = 11;
     optional thumbnails avatar2 = 16;
 }
 message shelfRenderer {

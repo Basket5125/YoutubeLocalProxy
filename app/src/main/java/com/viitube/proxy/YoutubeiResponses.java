@@ -1317,7 +1317,7 @@ final class YoutubeiResponses {
                           String uploadsToken, List<ChannelEndpoint.Post> posts,
                           int clientMajorVersion, String communityToken, String playlistsToken) {
         return channel(info, uploads, playlists, now, uploadsToken, posts, clientMajorVersion,
-                communityToken, playlistsToken, -1);
+                communityToken, playlistsToken, -1, java.util.Collections.<String, String>emptyMap());
     }
 
     /** With {@code videosSort} 0-2 the Videos tab opens selected, sorted as the menu says. */
@@ -1325,7 +1325,7 @@ final class YoutubeiResponses {
                           List<ChannelEndpoint.PlaylistSummary> playlists, long now,
                           String uploadsToken, List<ChannelEndpoint.Post> posts,
                           int clientMajorVersion, String communityToken, String playlistsToken,
-                          int videosSort) {
+                          int videosSort, java.util.Map<String, String> featuredVideoCounts) {
         String channelId = info.id;
         String name = info.name.isEmpty() ? channelId : info.name;
         VideoListProto.Root root = browseRoot();
@@ -1398,7 +1398,12 @@ final class YoutubeiResponses {
                                 playlist.count, playlist.firstVideoId, playlist.thumbnail)));
             }
             for (String[] channel : shelf.channels) {
-                featuredChannels.add(channel);
+                String videos = featuredVideoCounts.get(channel[0]);
+                if (videos != null && !videos.isEmpty() && (channel.length < 5 || channel[4].isEmpty())) {
+                    featuredChannels.add(new String[]{channel[0], channel[1], channel[2], channel[3], videos});
+                } else {
+                    featuredChannels.add(channel);
+                }
                 shelfContents.addContent(new VideoListProto.ShelfRenderer.Contents.ShelfContents.ShelfContentsContents()
                         .addChannel(browseChannel(channel)));
             }
@@ -1488,7 +1493,7 @@ final class YoutubeiResponses {
         for (String[] channel : channels) {
             if (!seen.add(channel[0])) continue;
             section.addIcsContent(new VideoListProto.ItemSectionRenderer.IcsContents()
-                    .addChannel(browseChannel(channel)));
+                    .addChannel(featuredChannel(channel)));
         }
         if (seen.isEmpty()) {
             String message = homeLoaded ? "This channel doesn't feature any other channels."
@@ -1558,6 +1563,22 @@ final class YoutubeiResponses {
                 .setNavigation(browseNavigation(channel[0], null, "/channel/" + channel[0]));
         String subscribers = subscriberText(channel[3]);
         if (!subscribers.isEmpty()) renderer.setSubCount(browseRuns(subscribers));
+        return renderer;
+    }
+
+    private static VideoListProto.ChannelRenderer featuredChannel(String[] channel) {
+        VideoListProto.ChannelRenderer renderer = browseChannel(channel);
+        if (!isClient143853()) return renderer;
+        String counts = subscriberText(channel[3]);
+        String videos = channel.length > 4 ? channel[4] : "";
+        if (!videos.isEmpty()) {
+            if (videos.matches("[0-9][0-9, .]*")) videos = videoCount(videos);
+            counts += (counts.isEmpty() ? "" : " · ") + videos;
+        }
+        renderer.setName(null).setAvatar2(null).setSubCount(counts.isEmpty() ? null : browseRuns(counts));
+        if (!(YouTubeAuth.signedIn() && channel[0].equals(YouTubeAuth.ownChannel()))) {
+            renderer.setSubscribeButton(browseSubscribeButton(channel[0], "featured-subscribe").toByteArray());
+        }
         return renderer;
     }
 
@@ -1974,25 +1995,7 @@ final class YoutubeiResponses {
             if (!counts.isEmpty()) renderer.setSubCount(searchRuns(counts));
             boolean own = YouTubeAuth.signedIn() && channel.id.equals(YouTubeAuth.ownChannel());
             if (!own) {
-                VideoListProto.SubscribeButtonData.SubContents subscribe =
-                        new VideoListProto.SubscribeButtonData.SubContents()
-                                .setChannelId(channel.id)
-                                .setInt3(YouTubeAuth.signedIn() && AccountActions.isSubscribed(channel.id) ? 1 : 0)
-                                .setInt4(1).setInt6(0).setInt8(0)
-                                .addSubscribeButton(browseRunsBold("SUBSCRIBE"))
-                                .addSubscribedLabel(browseRunsBold("SUBSCRIBED"))
-                                .addSubscribeLabel(browseRunsBold("SUBSCRIBE"))
-                                .addUnsubscribeLabel(browseRunsBold("UNSUBSCRIBE"))
-                                .addAction(new VideoListProto.SubscribeButtonData.SubContents.SubAction().addSubscr1(
-                                        new VideoListProto.SubscribeButtonData.SubContents.SubAction.Sub1()
-                                                .setId(channel.id).setParams("b")))
-                                .addAction(new VideoListProto.SubscribeButtonData.SubContents.SubAction().addSubscr2(
-                                        new VideoListProto.SubscribeButtonData.SubContents.SubAction.Sub2()
-                                                .setId(channel.id).setParams("c")))
-                                .setIdentifier("search-subscribe");
-                channelNotificationBell(subscribe);
-                renderer.setSubscribeButton(new VideoListProto.SubscribeButtonData()
-                        .addContent(subscribe).toByteArray());
+                renderer.setSubscribeButton(browseSubscribeButton(channel.id, "search-subscribe").toByteArray());
             }
             renderer.setSearchMenu(shareMenu("https://www.youtube.com/channel/" + channel.id));
         } else {
@@ -2001,6 +2004,27 @@ final class YoutubeiResponses {
             renderer.setMenu(searchThumbnails(avatarOrDefault(channel.avatar), 176, 176).toByteArray());
         }
         return renderer;
+    }
+
+    private static VideoListProto.SubscribeButtonData browseSubscribeButton(String channelId, String identifier) {
+        VideoListProto.SubscribeButtonData.SubContents subscribe =
+                new VideoListProto.SubscribeButtonData.SubContents()
+                        .setChannelId(channelId)
+                        .setInt3(YouTubeAuth.signedIn() && AccountActions.isSubscribed(channelId) ? 1 : 0)
+                        .setInt4(1).setInt6(0).setInt8(0)
+                        .addSubscribeButton(browseRunsBold("SUBSCRIBE"))
+                        .addSubscribedLabel(browseRunsBold("SUBSCRIBED"))
+                        .addSubscribeLabel(browseRunsBold("SUBSCRIBE"))
+                        .addUnsubscribeLabel(browseRunsBold("UNSUBSCRIBE"))
+                        .addAction(new VideoListProto.SubscribeButtonData.SubContents.SubAction().addSubscr1(
+                                new VideoListProto.SubscribeButtonData.SubContents.SubAction.Sub1()
+                                        .setId(channelId).setParams("b")))
+                        .addAction(new VideoListProto.SubscribeButtonData.SubContents.SubAction().addSubscr2(
+                                new VideoListProto.SubscribeButtonData.SubContents.SubAction.Sub2()
+                                        .setId(channelId).setParams("c")))
+                        .setIdentifier(identifier);
+        channelNotificationBell(subscribe);
+        return new VideoListProto.SubscribeButtonData().addContent(subscribe);
     }
 
     /** The playlist cards; tapping one opens the playlist with browse VL<id>. */
@@ -2916,6 +2940,8 @@ final class YoutubeiResponses {
         com.viitube.proxy.proto.ProtoWriter box = new com.viitube.proxy.proto.ProtoWriter();     // acfi
         box.writeBytes(3, browseThumbnails(avatarOrDefault(YouTubeAuth.accountPhoto()), 88, 88).toByteArray());
         box.writeBytes(4, formattedBytes(tr("Add a public reply...")));
+        // The native simplebox's normal avatar size (the same resource as a parent comment).
+        box.writeInt32(12, 1);
         com.viitube.proxy.proto.ProtoWriter header = new com.viitube.proxy.proto.ProtoWriter();
         header.writeBytes(2, rawField(93764576, box.toByteArray()));
         return rawField(105977417, header.toByteArray());

@@ -26,11 +26,34 @@ import com.viitube.proxy.proto.*;
 import java.util.*;
 class FeaturedChannelsCheck {
     static String tr(String s) { return s; }
+    static boolean modern = true;
+    static boolean isClient143853() { return modern; }
+    static String subscriberText(String s) { return s.isEmpty() ? "" : s + " subscribers"; }
+    static String videoCount(String s) { return s + " videos"; }
+    static class YouTubeAuth {
+        static boolean signed;
+        static String own = "";
+        static boolean signedIn() { return signed; }
+        static String ownChannel() { return own; }
+    }
+    static class AccountActions {
+        static boolean subscribed;
+        static boolean isSubscribed(String id) { return subscribed; }
+    }
+    static VideoListProto.TextRuns browseRunsBold(String s) { return browseRuns(s); }
     static VideoListProto.ChannelRenderer browseChannel(String[] channel) {
-        return new VideoListProto.ChannelRenderer().setId(channel[0]);
+        return new VideoListProto.ChannelRenderer().setId(channel[0])
+                .setName(browseRuns(channel[1])).setName2(browseRuns(channel[1]))
+                .setAvatar2(new VideoListProto.Thumbnails());
     }
 """ + "\n".join((
     extract("    private static VideoListProto.TextRuns browseRuns("),
+    extract("    private static byte[] rawField("),
+    extract("    private static byte[] iconBytes("),
+    extract("    private static byte[] notificationBell("),
+    extract("    private static void channelNotificationBell("),
+    extract("    private static VideoListProto.SubscribeButtonData browseSubscribeButton("),
+    extract("    private static VideoListProto.ChannelRenderer featuredChannel("),
     extract(tab_signature, first_tab),
     extract(tab_signature, second_tab),
     extract("    private static VideoListProto.Root.ResponseBody.SingleColumnBrowseResultsRenderer.Tabs.TabRenderer.ContentEntry.ContentData sectionList("),
@@ -64,7 +87,7 @@ class FeaturedChannelsCheck {
         check(message.readTag() == 10, "message text field");
         check(section(channels, false).getIcsContent(0).getMessage(0).getText().getRun(0)
                 .getText().equals("Couldn't load featured channels."), "unavailable state");
-        channels.add(new String[]{"UC1", "First", "", ""});
+        channels.add(new String[]{"UC1", "First", "", "8", "3"});
         channels.add(new String[]{"UC1", "Duplicate", "", ""});
         channels.add(new String[]{"UC2", "Second", "", ""});
         VideoListProto.ItemSectionRenderer populated = section(channels, true);
@@ -72,6 +95,23 @@ class FeaturedChannelsCheck {
         check(populated.getIcsContent(0).getChannel(0).getId().equals("UC1"), "first channel");
         check(populated.getIcsContent(1).getChannel(0).getId().equals("UC2"), "second channel");
         check(populated.getIcsContent(0).getMessageCount() == 0, "no empty message");
+        VideoListProto.ChannelRenderer card = populated.getIcsContent(0).getChannel(0);
+        check(card.getSubCount().getRun(0).getText().equals("8 subscribers · 3 videos"), "combined counts");
+        check(!card.hasName() && !card.hasAvatar2()
+                && card.getName2().getRun(0).getText().equals("First"), "native title without old menu");
+        VideoListProto.SubscribeButtonData.SubContents button =
+                VideoListProto.SubscribeButtonData.parseFrom(card.getSubscribeButton()).getContent(0);
+        check(button.getInt3() == 0 && button.getActionCount() == 2, "signed-out subscribe actions");
+        check(button.hasNotificationPreferenceButton(), "native bell available after subscribing");
+        YouTubeAuth.signed = true;
+        AccountActions.subscribed = true;
+        card = section(channels, true).getIcsContent(0).getChannel(0);
+        check(VideoListProto.SubscribeButtonData.parseFrom(card.getSubscribeButton())
+                .getContent(0).getInt3() == 1, "signed-in subscription");
+        YouTubeAuth.own = "UC1";
+        check(!section(channels, true).getIcsContent(0).getChannel(0).hasSubscribeButton(), "own channel");
+        modern = false;
+        check(!section(channels, true).getIcsContent(0).getChannel(0).hasSubscribeButton(), "older client");
     }
 }
 """

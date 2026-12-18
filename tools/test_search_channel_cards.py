@@ -79,6 +79,7 @@ class SearchChannelCardCheck {
     "    private static byte[] iconBytes(",
     "    private static byte[] notificationBell(",
     "    private static void channelNotificationBell(",
+    "    private static VideoListProto.SubscribeButtonData browseSubscribeButton(",
     "    private static byte[] shareMenu(",
     "    private static AndroidFullNextProto.ButtonEndpoint nativeShareEndpoint(",
     "    private static AndroidSearchProto.TextRuns searchRuns(",

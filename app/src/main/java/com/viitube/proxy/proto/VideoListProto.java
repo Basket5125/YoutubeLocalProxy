@@ -1371,6 +1371,8 @@ public final class VideoListProto {
         private VideoListProto.TextRuns mHandle;
         private VideoListProto.BrowseNavigation mNavigation;
         private VideoListProto.TextRuns mName2;
+        private byte[] mSubscribeButton = EMPTY_BYTES;
+        private boolean hasSubscribeButton;
         private VideoListProto.Thumbnails mAvatar2;
         public ChannelRenderer setId(String value) { mId = value == null ? "" : value; return this; }
         public String getId() { return mId; }
@@ -1392,6 +1394,9 @@ public final class VideoListProto {
         public ChannelRenderer setName2(VideoListProto.TextRuns value) { mName2 = value; return this; }
         public VideoListProto.TextRuns getName2() { return mName2; }
         public boolean hasName2() { return mName2 != null; }
+        public ChannelRenderer setSubscribeButton(byte[] value) { mSubscribeButton = value == null ? EMPTY_BYTES : value; hasSubscribeButton = true; return this; }
+        public byte[] getSubscribeButton() { return mSubscribeButton; }
+        public boolean hasSubscribeButton() { return hasSubscribeButton; }
         public ChannelRenderer setAvatar2(VideoListProto.Thumbnails value) { mAvatar2 = value; return this; }
         public VideoListProto.Thumbnails getAvatar2() { return mAvatar2; }
         public boolean hasAvatar2() { return mAvatar2 != null; }
@@ -1405,6 +1410,7 @@ public final class VideoListProto {
             if (mHandle != null) writer.writeMessage(5, mHandle);
             if (mNavigation != null) writer.writeMessage(6, mNavigation);
             if (mName2 != null) writer.writeMessage(9, mName2);
+            if (hasSubscribeButton) writer.writeBytes(11, mSubscribeButton);
             if (mAvatar2 != null) writer.writeMessage(16, mAvatar2);
         }
 
@@ -1446,6 +1452,11 @@ public final class VideoListProto {
                         if ((tag & 7) != 2) { reader.skip(tag); break; }
                         if (mName2 == null) mName2 = new VideoListProto.TextRuns();
                         mName2.mergeFrom(reader.readMessage());
+                        break;
+                    case 11:
+                        if ((tag & 7) != 2) { reader.skip(tag); break; }
+                        mSubscribeButton = reader.readBytes();
+                        hasSubscribeButton = true;
                         break;
                     case 16:
                         if ((tag & 7) != 2) { reader.skip(tag); break; }

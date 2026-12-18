@@ -54,6 +54,10 @@ final class YouTubeAuth {
         if (anonymous) ANONYMOUS.set(Boolean.TRUE); else ANONYMOUS.remove();
     }
 
+    static boolean isAnonymousRequest() {
+        return Boolean.TRUE.equals(ANONYMOUS.get());
+    }
+
     static boolean signedIn() {
         if (Boolean.TRUE.equals(ANONYMOUS.get())) return false;
         return !sapisid.isEmpty() && !cookieHeader.isEmpty();

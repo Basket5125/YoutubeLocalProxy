@@ -17,6 +17,10 @@ java = """
 import java.util.*;
 class CommentBadgeCheck {
     static final Map<String, String[]> COMMENT_CREATORS = new HashMap<>();
+    static class YouTubeAuth {
+        static boolean signed;
+        static boolean signedIn() { return signed; }
+    }
     static class JSONException extends Exception {}
     static class JSONObject {
         Map<String, Object> values = new LinkedHashMap<>();
@@ -51,6 +55,8 @@ class CommentBadgeCheck {
 """ + "\n".join(extract(s) for s in (
     "    static final class Comment {",
     "    private static void attachToolbars(",
+    "    private static void mergeCreatorHearts(",
+    "    private static String replyCacheKey(",
     "    private static String replyContinuation(",
     "    private static String commandAction(",
     "    private static JSONObject findLabel(",
@@ -132,6 +138,25 @@ class CommentBadgeCheck {
         check(first.creatorThumbnail.equals("https://example.com/creator.jpg")
                 && first.heartTooltip.equals("Creator hearted this"), "creator heart metadata");
         check(third.creatorHearted, "entity state key works when no view model is present");
+        Comment signed = new Comment();
+        signed.id = "first";
+        signed.likeAction = "keep-action";
+        Comment anonymous = new Comment();
+        anonymous.id = "first";
+        anonymous.creatorHearted = true;
+        anonymous.creatorThumbnail = "anonymous-avatar";
+        anonymous.heartTooltip = "hearted";
+        Comment unrelated = new Comment();
+        unrelated.id = "other";
+        mergeCreatorHearts(Arrays.asList(signed, unrelated), Arrays.asList(anonymous));
+        check(signed.creatorHearted && signed.creatorThumbnail.equals("anonymous-avatar")
+                && signed.heartTooltip.equals("hearted") && signed.likeAction.equals("keep-action"),
+                "anonymous heart merged without losing signed-in actions");
+        check(!unrelated.creatorHearted, "hearts matched only by comment id");
+        YouTubeAuth.signed = false;
+        String anonymousKey = replyCacheKey("first");
+        YouTubeAuth.signed = true;
+        check(!anonymousKey.equals(replyCacheKey("first")), "reply caches separate authentication states");
         JSONObject keyedState = new JSONObject().put("payload", new JSONObject().put(
                 "engagementToolbarStateEntityPayload", new JSONObject().put("key", "real-state")
                         .put("heartState", "TOOLBAR_HEART_STATE_HEARTED")));

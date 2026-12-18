@@ -281,6 +281,8 @@ These apps ignore two of the messages the 2015-2016 apps used, so they are answe
   These renderer formats were verified against 14.38.53; rendering may differ in other versions.
 - **Search channel cards.** Version 14.38.53 receives subscriber and video counts when available,
   a subscribe button, and a menu for sharing the channel.
+- **Channel tab cards.** Version 14.38.53 shows subscriber and video counts when available and
+  the native subscribe button, without search menus or upload shelves.
 - **Library playlists.** Versions 13+ receive two-line rows with square, cropped thumbnails and
   the video count below the title; older clients retain their original compact links. Signed-in
   users also get History, My videos (their channel), and Watch later shortcuts above playlists;
@@ -304,7 +306,7 @@ These apps ignore two of the messages the 2015-2016 apps used, so they are answe
   count and subscribe button) and the description, which the app shows once the panel is
   expanded with the arrow next to the title. On YouTube 14.38.53, decorative All, Related,
   From creator and Recently uploaded chips appear above Up next; they do not filter videos.
-  The bells beside subscription buttons on the watch page, channel page and search channel
+  The bells beside subscription buttons on the watch page, channel page, search and channel-tab
   cards are decorative and do not change notification settings.
 
 Older apps keep the previous messages; the version comes from the request context, with the
@@ -462,7 +464,9 @@ Replies panel, including while signed out. The panel loads the parent comment an
 parent uses the client's alternate background, and reply rows use the native smaller avatar and
 have share menus without a reply button. Threads in the panel hide their divider lines. A signed-in
 replies panel includes a native "Add a public reply..." placeholder below the parent comment; it
-cannot post replies. Its appearance on a device has not yet been verified.
+cannot post replies. Its appearance on a device has not yet been verified. Signed-in comments
+also use matching anonymous comment data for creator hearts when it is available; comment order
+can differ between the two feeds.
 
 Every section is its own entry of the section list. The app reads an entry as a single renderer
 and merges what arrives inside one of them, so sections written into the same entry become one
