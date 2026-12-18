@@ -1132,6 +1132,7 @@ public final class AndroidFullNextProto {
                 private final java.util.List<AndroidFullNextProto.AuthorRendererData.SubscribeButtonData.SubContents.SubAction> mAction = new java.util.ArrayList<AndroidFullNextProto.AuthorRendererData.SubscribeButtonData.SubContents.SubAction>();
                 private AndroidFullNextProto.TextRuns mShortSubscriberCount;
                 private AndroidFullNextProto.TextRuns mLongSubscriberCount;
+                private byte[] mNotificationPreferenceButton;
                 private String mIdentifier = "";
                 public SubContents setSubscribeButton(AndroidFullNextProto.TextRuns value) { mSubscribeButton = value; return this; }
                 public AndroidFullNextProto.TextRuns getSubscribeButton() { return mSubscribeButton; }
@@ -1173,6 +1174,8 @@ public final class AndroidFullNextProto {
                 public SubContents setLongSubscriberCount(AndroidFullNextProto.TextRuns value) { mLongSubscriberCount = value; return this; }
                 public AndroidFullNextProto.TextRuns getLongSubscriberCount() { return mLongSubscriberCount; }
                 public boolean hasLongSubscriberCount() { return mLongSubscriberCount != null; }
+                public SubContents setNotificationPreferenceButton(byte[] value) { mNotificationPreferenceButton = value; return this; }
+                public byte[] getNotificationPreferenceButton() { return mNotificationPreferenceButton; }
                 public SubContents setIdentifier(String value) { mIdentifier = value == null ? "" : value; return this; }
                 public String getIdentifier() { return mIdentifier; }
 
@@ -1190,6 +1193,7 @@ public final class AndroidFullNextProto {
                     for (int i = 0; i < mAction.size(); i++) writer.writeMessage(18, mAction.get(i));
                     if (mShortSubscriberCount != null) writer.writeMessage(20, mShortSubscriberCount);
                     if (mLongSubscriberCount != null) writer.writeMessage(23, mLongSubscriberCount);
+                    if (mNotificationPreferenceButton != null) writer.writeBytes(27, mNotificationPreferenceButton);
                     if (mIdentifier.length() > 0) writer.writeString(31, mIdentifier);
                 }
 
@@ -1255,6 +1259,10 @@ public final class AndroidFullNextProto {
                                 if ((tag & 7) != 2) { reader.skip(tag); break; }
                                 if (mLongSubscriberCount == null) mLongSubscriberCount = new AndroidFullNextProto.TextRuns();
                                 mLongSubscriberCount.mergeFrom(reader.readMessage());
+                                break;
+                            case 27:
+                                if ((tag & 7) != 2) { reader.skip(tag); break; }
+                                mNotificationPreferenceButton = reader.readBytes();
                                 break;
                             case 31:
                                 if ((tag & 7) != 2) { reader.skip(tag); break; }

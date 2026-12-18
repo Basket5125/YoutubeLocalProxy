@@ -2998,6 +2998,9 @@ final class YoutubeiResponses {
                                         .SubscribeButtonData.SubContents.SubAction.Sub2()
                                         .setId(channelId).setParams("c")))
                         .setIdentifier("watch-subscribe");
+        if (isClient143853()) {
+            subscribe.setInt8(1).setNotificationPreferenceButton(watchNotificationBell());
+        }
         long count = parseCount(subscribers);
         if (count > 0) {
             // Field 20 is the line of the expanded panel and field 23 the one of the collapsed
@@ -3006,6 +3009,20 @@ final class YoutubeiResponses {
             subscribe.setLongSubscriberCount(nextRuns(shortCount(count, "subscribers")));
         }
         return subscribe;
+    }
+
+    private static byte[] watchNotificationBell() {
+        com.viitube.proxy.proto.ProtoWriter button = new com.viitube.proxy.proto.ProtoWriter();
+        button.writeInt32(3, 1);
+        button.writeBytes(8, iconBytes(264));
+        com.viitube.proxy.proto.ProtoWriter state = new com.viitube.proxy.proto.ProtoWriter();
+        state.writeInt32(1, 1);
+        state.writeInt32(2, 1);
+        state.writeBytes(3, rawField(65153809, button.toByteArray()));
+        com.viitube.proxy.proto.ProtoWriter toggle = new com.viitube.proxy.proto.ProtoWriter();
+        toggle.writeBytes(1, state.toByteArray());
+        toggle.writeInt32(2, 1);
+        return rawField(136076983, toggle.toByteArray());
     }
 
     /** The 14.38.53 client can open its own share panel from an embedded response. */

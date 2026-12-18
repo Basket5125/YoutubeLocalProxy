@@ -159,6 +159,8 @@ message authorRendererData {
             // The 2017 apps show the channel's subscriber count next to the subscribe button.
             optional textRuns shortSubscriberCount = 20;
             optional textRuns longSubscriberCount = 23;
+            // Native notification renderer; decorative only.
+            optional bytes notificationPreferenceButton = 27;
             string identifier = 31;
         }
         repeated subContents content = 55419609;
