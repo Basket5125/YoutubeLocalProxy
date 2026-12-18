@@ -334,6 +334,8 @@ public final class VideoListProto {
             private final java.util.List<VideoListProto.TextRuns> mSubscribeLabel = new java.util.ArrayList<VideoListProto.TextRuns>();
             private final java.util.List<VideoListProto.TextRuns> mUnsubscribeLabel = new java.util.ArrayList<VideoListProto.TextRuns>();
             private final java.util.List<VideoListProto.SubscribeButtonData.SubContents.SubAction> mAction = new java.util.ArrayList<VideoListProto.SubscribeButtonData.SubContents.SubAction>();
+            private byte[] mNotificationPreferenceButton = EMPTY_BYTES;
+            private boolean hasNotificationPreferenceButton;
             private String mIdentifier = "";
             public SubContents addSubscribeButton(VideoListProto.TextRuns value) {
                 if (value == null) throw new NullPointerException("subscribeButton");
@@ -389,6 +391,9 @@ public final class VideoListProto {
             public java.util.List<VideoListProto.SubscribeButtonData.SubContents.SubAction> getActionList() { return mAction; }
             public int getActionCount() { return mAction.size(); }
             public VideoListProto.SubscribeButtonData.SubContents.SubAction getAction(int index) { return mAction.get(index); }
+            public SubContents setNotificationPreferenceButton(byte[] value) { mNotificationPreferenceButton = value == null ? EMPTY_BYTES : value; hasNotificationPreferenceButton = true; return this; }
+            public byte[] getNotificationPreferenceButton() { return mNotificationPreferenceButton; }
+            public boolean hasNotificationPreferenceButton() { return hasNotificationPreferenceButton; }
             public SubContents setIdentifier(String value) { mIdentifier = value == null ? "" : value; return this; }
             public String getIdentifier() { return mIdentifier; }
 
@@ -404,6 +409,7 @@ public final class VideoListProto {
                 for (int i = 0; i < mSubscribeLabel.size(); i++) writer.writeMessage(13, mSubscribeLabel.get(i));
                 for (int i = 0; i < mUnsubscribeLabel.size(); i++) writer.writeMessage(16, mUnsubscribeLabel.get(i));
                 for (int i = 0; i < mAction.size(); i++) writer.writeMessage(18, mAction.get(i));
+                if (hasNotificationPreferenceButton) writer.writeBytes(27, mNotificationPreferenceButton);
                 if (mIdentifier.length() > 0) writer.writeString(31, mIdentifier);
             }
 
@@ -455,6 +461,11 @@ public final class VideoListProto {
                         case 18:
                             if ((tag & 7) != 2) { reader.skip(tag); break; }
                             { VideoListProto.SubscribeButtonData.SubContents.SubAction item = new VideoListProto.SubscribeButtonData.SubContents.SubAction(); item.mergeFrom(reader.readMessage()); mAction.add(item); }
+                            break;
+                        case 27:
+                            if ((tag & 7) != 2) { reader.skip(tag); break; }
+                            mNotificationPreferenceButton = reader.readBytes();
+                            hasNotificationPreferenceButton = true;
                             break;
                         case 31:
                             if ((tag & 7) != 2) { reader.skip(tag); break; }

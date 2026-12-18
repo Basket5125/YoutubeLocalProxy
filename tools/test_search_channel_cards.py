@@ -77,6 +77,8 @@ class SearchChannelCardCheck {
     "    private static byte[] rawField(",
     "    private static byte[] formattedBytes(",
     "    private static byte[] iconBytes(",
+    "    private static byte[] notificationBell(",
+    "    private static void channelNotificationBell(",
     "    private static byte[] shareMenu(",
     "    private static AndroidFullNextProto.ButtonEndpoint nativeShareEndpoint(",
     "    private static AndroidSearchProto.TextRuns searchRuns(",
@@ -116,6 +118,27 @@ class SearchChannelCardCheck {
         throw new AssertionError("missing string " + number);
     }
     static ProtoReader reader(byte[] bytes) { return new ProtoReader(bytes, 0, bytes.length); }
+    static int integer(ProtoReader reader, int number) throws Exception {
+        while (reader.hasMore()) {
+            int tag = reader.readTag();
+            if ((tag >>> 3) == number) return reader.readInt32();
+            reader.skip(tag);
+        }
+        throw new AssertionError("missing integer " + number);
+    }
+    static void checkBell(VideoListProto.SubscribeButtonData.SubContents button) throws Exception {
+        check(button.getInt8() == 1 && button.hasNotificationPreferenceButton(), "native bell enabled");
+        byte[] encoded = button.toByteArray();
+        check(Arrays.equals(encoded, VideoListProto.SubscribeButtonData.SubContents.parseFrom(encoded)
+                .toByteArray()), "bell survives proto round trip");
+        ProtoReader toggle = field(reader(button.getNotificationPreferenceButton()), 136076983);
+        ProtoReader state = field(toggle, 1);
+        check(integer(state, 1) == 1 && integer(state, 2) == 1, "state ids");
+        ProtoReader bell = field(field(state, 3), 65153809);
+        check(integer(bell, 3) == 1, "dummy is disabled");
+        check(integer(field(bell, 8), 1) == 269 && !bell.hasMore(), "outline icon without action");
+        check(integer(toggle, 2) == 1 && !toggle.hasMore(), "selected state without command");
+    }
     public static void main(String[] args) throws Exception {
         InnertubeEndpoint.SearchChannel channel = new InnertubeEndpoint.SearchChannel();
         AndroidSearchProto.ChannelRenderer card = card(channel);
@@ -134,9 +157,11 @@ class SearchChannelCardCheck {
         check(button(card).getInt3() == 0 && button(card).getChannelId().equals(channel.id),
                 "red subscribe button and channel target");
         check(button(card).getActionCount() == 2, "subscribe and unsubscribe actions");
+        checkBell(button(card));
         YouTubeAuth.signed = true;
         AccountActions.subscribed = true;
         check(button(card(channel)).getInt3() == 1, "preserve real subscription state");
+        checkBell(button(card(channel)));
         YouTubeAuth.own = channel.id;
         check(!card(channel).hasSubscribeButton(), "own channel has no subscribe button");
         YouTubeAuth.own = "";

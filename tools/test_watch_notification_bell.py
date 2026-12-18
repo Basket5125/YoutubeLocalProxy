@@ -36,7 +36,7 @@ class WatchNotificationBellCheck {
     "    private static byte[] rawField(",
     "    private static byte[] iconBytes(",
     "    private static AndroidFullNextProto.AuthorRendererData.SubscribeButtonData.SubContents\n            nextSubscribeButton(",
-    "    private static byte[] watchNotificationBell() {",
+    "    private static byte[] notificationBell(",
 )) + """
     static void check(boolean value, String message) {
         if (!value) throw new AssertionError(message);

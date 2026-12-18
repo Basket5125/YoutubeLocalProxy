@@ -304,8 +304,8 @@ These apps ignore two of the messages the 2015-2016 apps used, so they are answe
   count and subscribe button) and the description, which the app shows once the panel is
   expanded with the arrow next to the title. On YouTube 14.38.53, decorative All, Related,
   From creator and Recently uploaded chips appear above Up next; they do not filter videos.
-  The bell beside the watch-page subscription button is also decorative and does not change
-  notification settings.
+  The bells beside subscription buttons on the watch page, channel page and search channel
+  cards are decorative and do not change notification settings.
 
 Older apps keep the previous messages; the version comes from the request context, with the
 `x-youtube-client-version` header as a fallback.

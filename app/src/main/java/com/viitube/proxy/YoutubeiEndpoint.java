@@ -1399,6 +1399,7 @@ public class YoutubeiEndpoint implements Endpoint {
         AccountActions.refreshSubscriptions(config);
         boolean own = YouTubeAuth.signedIn() && channelId.equals(ownChannel(config));
         String key = "channel4_" + channelId + (withCommunity ? "_c" : "")
+                + (YoutubeiResponses.isClient143853() ? "_bell1" : "")
                 + (sort >= 0 ? "_sort" + sort : "")
                 + (YouTubeAuth.signedIn() ? "_s" + AccountActions.subscriptionsVersion() : "")
                 + (own ? "_owner1" : "")
@@ -2101,7 +2102,7 @@ public class YoutubeiEndpoint implements Endpoint {
         }
         if (YoutubeiResponses.isClient143853()) AccountActions.refreshSubscriptions(config);
         String key = "search_" + query + "_" + offset + (continuation ? "_more" : "")
-                + (YoutubeiResponses.isClient143853() ? "_channel14v3" : "")
+                + (YoutubeiResponses.isClient143853() ? "_channel14v4" : "")
                 + (YoutubeiResponses.isClient143853() && YouTubeAuth.signedIn()
                     ? "_s" + AccountActions.subscriptionsVersion() : "");
         byte[] cached = cached(context, key, 30L * 60 * 1000);

@@ -1346,6 +1346,7 @@ final class YoutubeiResponses {
                         new VideoListProto.SubscribeButtonData.SubContents.SubAction.Sub2()
                                 .setId(channelId).setParams("c")))
                 .setIdentifier("c4-subscribe");
+        channelNotificationBell(subscribe);
         VideoListProto.Root.HeaderRender.C4Header c4 = new VideoListProto.Root.HeaderRender.C4Header()
                 .setChannelId(channelId)
                 .setChannelName(name)
@@ -1989,6 +1990,7 @@ final class YoutubeiResponses {
                                         new VideoListProto.SubscribeButtonData.SubContents.SubAction.Sub2()
                                                 .setId(channel.id).setParams("c")))
                                 .setIdentifier("search-subscribe");
+                channelNotificationBell(subscribe);
                 renderer.setSubscribeButton(new VideoListProto.SubscribeButtonData()
                         .addContent(subscribe).toByteArray());
             }
@@ -2999,7 +3001,7 @@ final class YoutubeiResponses {
                                         .setId(channelId).setParams("c")))
                         .setIdentifier("watch-subscribe");
         if (isClient143853()) {
-            subscribe.setInt8(1).setNotificationPreferenceButton(watchNotificationBell());
+            subscribe.setInt8(1).setNotificationPreferenceButton(notificationBell(264));
         }
         long count = parseCount(subscribers);
         if (count > 0) {
@@ -3011,10 +3013,16 @@ final class YoutubeiResponses {
         return subscribe;
     }
 
-    private static byte[] watchNotificationBell() {
+    private static void channelNotificationBell(VideoListProto.SubscribeButtonData.SubContents subscribe) {
+        if (isClient143853()) {
+            subscribe.setInt8(1).setNotificationPreferenceButton(notificationBell(269));
+        }
+    }
+
+    private static byte[] notificationBell(int icon) {
         com.viitube.proxy.proto.ProtoWriter button = new com.viitube.proxy.proto.ProtoWriter();
         button.writeInt32(3, 1);
-        button.writeBytes(8, iconBytes(264));
+        button.writeBytes(8, iconBytes(icon));
         com.viitube.proxy.proto.ProtoWriter state = new com.viitube.proxy.proto.ProtoWriter();
         state.writeInt32(1, 1);
         state.writeInt32(2, 1);
