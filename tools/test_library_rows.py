@@ -60,9 +60,12 @@ class LibraryRowsCheck {
     "    private static byte[] coloredText(",
     "    private static VideoListProto.ItemSectionRenderer.IcsContents libraryRow(",
     "    private static VideoListProto.ItemSectionRenderer.IcsContents libraryCompactRow(",
+    "    private static VideoListProto.AccountTabLink browseLink(",
+    "    static String unwatchedCount(",
     "    private static VideoListProto.ItemSectionRenderer.IcsContents libraryShortcut(",
     "    static String videoCount(",
     "    static byte[] library(List<String[]> playlists, boolean signedIn, String ownChannel,",
+    "    static byte[] library(List<String[]> playlists, boolean signedIn, String ownChannel,\n                          List<InnertubeEndpoint.Video> history, long now, int sort) {",
     "    private static byte[] shelfVideo(",
     "    private static VideoListProto.Root.ResponseBody.SingleColumnBrowseResultsRenderer.Tabs.TabRenderer\n            .ContentEntry.ContentData.ContentActualData shelfPart(String title, String subtitle,\n                                                                  String avatar, String channelId,",
     "    private static boolean shareIntentKnown() {",
@@ -74,6 +77,7 @@ class LibraryRowsCheck {
     "    private static byte[] rawField(",
     "    private static byte[] iconBytes(",
 )) + """
+    static final String SORT_PARAMS = "vtpsort:";
     static void check(boolean value, String message) {
         if (!value) throw new AssertionError(message);
     }
@@ -112,15 +116,15 @@ class LibraryRowsCheck {
     }
     static void shortcut(VideoListProto.Root root, int index, String title, int icon,
                          String destination, String subtitle) throws Exception {
-        text(field(item(root, 0, index), 48602820), 1, title);
-        ProtoReader row = field(item(root, 0, index), 48602820);
-        if (subtitle != null) text(row, 2, subtitle);
-        else check(field(field(item(root, 0, index), 48602820), 2) == null, title + " no fake subtitle");
-        ProtoReader image = field(field(field(row, 3), 94583035), 1);
-        check(image.readTag() == 8 && image.readInt32() == icon, title + " icon");
-        if (destination == null)
-            check(field(row, 4) == null, title + " is decorative");
-        else navigation(row, destination);
+        ProtoReader row = field(item(root, 0, index), 79129962);
+        check(row != null && field(item(root, 0, index), 48602820) == null, title + " is a slim account link");
+        ProtoReader icons = field(field(item(root, 0, index), 79129962), 1);
+        check(icons.readTag() == 8 && icons.readInt32() == icon, title + " icon");
+        text(field(item(root, 0, index), 79129962), 3, title);
+        check((destination == null) == (field(field(item(root, 0, index), 79129962), 4) == null),
+                title + " navigation");
+        if (subtitle != null) text(field(item(root, 0, index), 79129962), 13, subtitle);
+        else check(field(field(item(root, 0, index), 79129962), 13) == null, title + " no fake subtitle");
     }
     static byte[] library(List<String[]> playlists, boolean signedIn, String channel) {
         return library(playlists, signedIn, channel, Collections.<InnertubeEndpoint.Video>emptyList(), 0);
@@ -143,7 +147,7 @@ class LibraryRowsCheck {
             shortcut(root, 1, "Downloads", 147, null, "20 recommendations");
             shortcut(root, 2, "My videos", 658, "UCowner", null);
             shortcut(root, 3, "Purchases", 4, null, null);
-            shortcut(root, 4, "Watch later", 3, "VLWL", "2 videos");
+            shortcut(root, 4, "Watch later", 3, "VLWL", "2 unwatched videos");
             check(root.getContents(0).getBrowseData(0).getTab(0).getTabRender(0)
                   .getContentsEntry(0).getContentArray(0).getC(1).getSection(0)
                   .getIcsContentCount() == 4, "Watch later not duplicated in playlists");
@@ -201,43 +205,51 @@ class LibraryRowsCheck {
                 "recent heading");
         ProtoReader list = recentList(response);
         for (String id : new String[]{"first", "second"}) {
-            ProtoReader video = field(field(list, 1), 60373625);
-            text(video, 3, id.equals("first") ? "First video" : "Second video");
-            ProtoReader endpoint = recentList(response);
-            if (id.equals("second")) field(endpoint, 1);
-            ProtoReader fields = field(field(endpoint, 1), 60373625);
-            ProtoReader thumb = field(field(fields, 2), 1);
-            check(thumb.readTag() == 10 && thumb.readString().contains("/" + id + "/"),
-                    "thumbnail " + id);
-            ProtoReader noViews = recentList(response);
-            if (id.equals("second")) field(noViews, 1);
-            check(field(field(field(noViews, 1), 60373625), 5) == null, "no view count");
-            text(fields, 7, "1:23");
-            ProtoReader watch = field(field(fields, 8), 48687757);
-            check(watch.readTag() == 10 && watch.readString().equals(id), "watch endpoint " + id);
-            ProtoReader menuList = field(field(fields, 24), 66439850);
-            ProtoReader action = field(field(menuList, 1), 66441108);
-            text(action, 1, "Save to playlist");
-            check(field(field(action, 3), 69487224) != null, "save endpoint");
-            check(field(menuList, 1) != null, "share action");
-            check(field(fields, 28) == null, "no fabricated progress overlay");
+            ProtoReader card = field(field(list, 1), 60373625);
+            ProtoReader thumb = field(field(card, 2), 1);
+            check(thumb.readTag() == 10 && thumb.readString().contains("/" + id + "/"), "thumbnail");
+            text(card, 3, id.equals("first") ? "First video" : "Second video");
+            ProtoReader watch = field(field(card, 8), 48687757);
+            check(watch.readTag() == 10 && watch.readString().equals(id), "watch endpoint");
+            text(card, 10, "Channel");
         }
-        check(field(list, 1) == null, "history item count");
+        check(field(list, 1) == null, "recent item count");
         List<InnertubeEndpoint.Video> many = new ArrayList<InnertubeEndpoint.Video>(history);
         for (int i = 0; i < 10; i++) many.add(new InnertubeEndpoint.Video("v" + i, "Video"));
         ProtoReader limited = recentList(library(playlists, true, "UCowner", many, 0));
         for (int i = 0; i < 9; i++) check(field(limited, 1) != null, "shelf item " + i);
         check(field(limited, 1) == null, "shelf limit");
+        VideoListProto.Root sorted = VideoListProto.Root.parseFrom(library(playlists, true, "UCowner",
+                Collections.<InnertubeEndpoint.Video>emptyList(), 0, 1));
+        text(field(item(sorted, 1, 1), 48602820), 1, "Empty");
+        text(field(item(sorted, 1, 2), 48602820), 1, "Liked videos");
+        text(field(item(sorted, 1, 3), 48602820), 1, "Playlist");
+        ProtoReader sortList = reader(library(playlists, true, "UCowner",
+                Collections.<InnertubeEndpoint.Video>emptyList(), 0, 1));
+        for (int n : new int[]{9, 58173949, 1, 58174010, 4, 49399797}) sortList = field(sortList, n);
+        field(sortList, 1);
+        ProtoReader sortSection = field(field(sortList, 1), 50195462);
+        ProtoReader header = field(field(sortSection, 5), 88941025);
+        text(header, 3, "Playlists");
+        ProtoReader menu = field(field(header, 4), 76818770);
+        ProtoReader recentOption = field(menu, 1);
+        check(recentOption.readTag() == 10 && recentOption.readString().equals("Recently added"),
+                "recent sort option");
+        ProtoReader azOption = field(menu, 1);
+        check(azOption.readTag() == 10 && azOption.readString().equals("A-Z"), "A-Z sort option");
+        check(azOption.readTag() == 16 && azOption.readBool(), "A-Z selected");
+        check(unwatchedCount("1").equals("1 unwatched video"), "singular unwatched count");
+        check(unwatchedCount("0").equals("No unwatched videos"), "zero unwatched count");
         setClientVersion(12, "12.45.56");
         VideoListProto.Root oldWithHistory = VideoListProto.Root.parseFrom(library(playlists, true, "UCowner", history, 0));
         check(oldWithHistory.getContents(0).getBrowseData(0).getTab(0).getTabRender(0)
-                .getContentsEntry(0).getContentArray(0).getCCount() == 1, "no shelf on older clients");
+                .getContentsEntry(0).getContentArray(0).getCCount() == 1, "no recent on older clients");
         setClientVersion(14, "14.38.53");
         check(library(Collections.<String[]>emptyList(), false, "", history, 0).length == 0,
                 "signed-out history is not shown");
         VideoListProto.Root signedOut = VideoListProto.Root.parseFrom(library(playlists, false, "", history, 0));
         check(signedOut.getContents(0).getBrowseData(0).getTab(0).getTabRender(0)
-                .getContentsEntry(0).getContentArray(0).getC(0).getShelfCount() == 0,
+                .getContentsEntry(0).getContentArray(0).getC(0).getSectionCount() == 1,
                 "signed-out playlists do not show account history");
     }
 }

@@ -2161,6 +2161,11 @@ public final class VideoListProto {
                         if (mNavigation == null) mNavigation = new VideoListProto.BrowseNavigation();
                         mNavigation.mergeFrom(reader.readMessage());
                         break;
+                    case 13:
+                        if ((tag & 7) != 2) { reader.skip(tag); break; }
+                        if (mSubtitle == null) mSubtitle = new VideoListProto.TextRuns();
+                        mSubtitle.mergeFrom(reader.readMessage());
+                        break;
                     default:
                         reader.skip(tag);
                 }

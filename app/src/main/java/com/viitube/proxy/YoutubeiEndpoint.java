@@ -929,8 +929,10 @@ public class YoutubeiEndpoint implements Endpoint {
             List<InnertubeEndpoint.Video> history = signedIn && YoutubeiResponses.useModernFeedLayout()
                     ? InnertubeEndpoint.accountFeed("FEhistory", 9, config)
                     : java.util.Collections.<InnertubeEndpoint.Video>emptyList();
+            String sortParams = request.getParams();
+            int sort = (YoutubeiResponses.SORT_PARAMS + "1").equals(sortParams) ? 1 : 0;
             return protobuf(YoutubeiResponses.library(
-                    InnertubeEndpoint.accountPlaylists(config), signedIn, channel, history, now));
+                    InnertubeEndpoint.accountPlaylists(config), signedIn, channel, history, now, sort));
         }
         if (id.startsWith("FEaccount")) return protobuf(YoutubeiResponses.account());
         if (id.startsWith("VL")) {

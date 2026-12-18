@@ -100,6 +100,7 @@ final class YoutubeiResponses {
         if ("What to Watch".equals(english)) return "Polecane";
         if ("History".equals(english)) return "Historia";
         if ("Recent".equals(english)) return "Ostatnio oglądane";
+        if ("Recently added".equals(english)) return "Ostatnio dodane";
         if ("Downloads".equals(english)) return "Pobrane";
         if ("20 recommendations".equals(english)) return "20 polecanych";
         if ("Purchases".equals(english)) return "Zakupy";
@@ -1041,9 +1042,27 @@ final class YoutubeiResponses {
         return new VideoListProto.ItemSectionRenderer.IcsContents().setCompactList(row.toByteArray());
     }
 
+    /** A slim native row (icon, title, optional grey subtitle), as the 10.x Account links are. */
     private static VideoListProto.ItemSectionRenderer.IcsContents libraryShortcut(
             String title, int icon, String browseId, String subtitle) {
-        return libraryCompactRow(tr(title), subtitle, rawField(94583035, rawField(1, iconBytes(icon))), browseId);
+        VideoListProto.AccountTabLink link = browseLink(tr(title), icon, browseId);
+        if (subtitle != null) link.setSubtitle(browseRuns(subtitle));
+        return new VideoListProto.ItemSectionRenderer.IcsContents().addAccountLink(link);
+    }
+
+    /** "2 unwatched videos", the Watch later row's count. */
+    static String unwatchedCount(String count) {
+        String digits = count.replaceAll("[^0-9]", "");
+        if (digits.isEmpty()) return videoCount(count);
+        if (isPolish()) {
+            String videos = videoCount(count);
+            if (digits.matches("0+")) return "Brak nieobejrzanych filmów";
+            if (digits.matches("0*1")) return "1 nieobejrzany film";
+            return videos.replace(" filmy", " nieobejrzane filmy")
+                    .replace(" filmów", " nieobejrzanych filmów");
+        }
+        if (digits.matches("0+")) return "No unwatched videos";
+        return videoCount(count).replace(" video", " unwatched video");
     }
 
     private static final String DEFAULT_PLAYLIST_THUMB = "https://i.ytimg.com/img/no_thumbnail.jpg";
@@ -1071,6 +1090,12 @@ final class YoutubeiResponses {
     /** Library shortcuts and playlists; older clients keep Watch later among their playlists. */
     static byte[] library(List<String[]> playlists, boolean signedIn, String ownChannel,
                           List<InnertubeEndpoint.Video> history, long now) {
+        return library(playlists, signedIn, ownChannel, history, now, 0);
+    }
+
+    /** {@code sort}: 0 recently added, 1 A-Z (the Playlists header's menu). */
+    static byte[] library(List<String[]> playlists, boolean signedIn, String ownChannel,
+                          List<InnertubeEndpoint.Video> history, long now, int sort) {
         boolean shortcuts = signedIn && useModernFeedLayout();
         boolean recent = shortcuts && !history.isEmpty();
         if (playlists.isEmpty() && !shortcuts) return library();
@@ -1081,7 +1106,16 @@ final class YoutubeiResponses {
             else if (playlist[0].equals("LL")) liked = playlist;
         }
         VideoListProto.ItemSectionRenderer section = new VideoListProto.ItemSectionRenderer();
-        section.setHeader(new com.viitube.proxy.proto.SortMenuProto.TitleHeader(tr("Playlists")));
+        if (shortcuts) {
+            String[] labels = {tr("Recently added"), tr("A-Z")};
+            com.viitube.proxy.proto.ProtoMessage[] endpoints = new com.viitube.proxy.proto.ProtoMessage[2];
+            for (int i = 0; i < 2; i++) endpoints[i] = browseNavigation("FElibrary", SORT_PARAMS + i, null);
+            int selected = sort == 1 ? 1 : 0;
+            section.setHeader(new com.viitube.proxy.proto.SortMenuProto(labels[selected], labels, endpoints,
+                    selected).withoutIcon().header(tr("Playlists")));
+        } else {
+            section.setHeader(new com.viitube.proxy.proto.SortMenuProto.TitleHeader(tr("Playlists")));
+        }
         com.viitube.proxy.proto.ProtoWriter create = new com.viitube.proxy.proto.ProtoWriter(); // acdz
         create.writeBytes(CREATE_PLAYLIST_ENDPOINT, new byte[0]);
         section.addIcsContent(new VideoListProto.ItemSectionRenderer.IcsContents().addAccountLink(
@@ -1091,10 +1125,28 @@ final class YoutubeiResponses {
                         .setRawNavigation(create.toByteArray())));
         if (watchLater != null && !shortcuts)
             section.addIcsContent(libraryRow(watchLater, tr("Watch later"), ICON_WATCH_LATER));
-        if (liked != null) section.addIcsContent(libraryRow(liked, tr("Liked videos"), ICON_LIKES_PLAYLIST));
+        List<String[]> others = new java.util.ArrayList<String[]>();
         for (String[] playlist : playlists) {
-            if (playlist == watchLater || playlist == liked) continue;
-            section.addIcsContent(libraryRow(playlist, playlist[1], 0));
+            if (playlist != watchLater && playlist != liked) others.add(playlist);
+        }
+        if (sort == 1) {
+            if (liked != null) others.add(liked);
+            final String[] likedPlaylist = liked;
+            java.util.Collections.sort(others, new java.util.Comparator<String[]>() {
+                @Override
+                public int compare(String[] a, String[] b) {
+                    String left = a == likedPlaylist ? tr("Liked videos") : a[1];
+                    String right = b == likedPlaylist ? tr("Liked videos") : b[1];
+                    return left.compareToIgnoreCase(right);
+                }
+            });
+        } else if (liked != null) {
+            others.add(0, liked);
+        }
+        for (String[] playlist : others) {
+            section.addIcsContent(playlist == liked
+                    ? libraryRow(playlist, tr("Liked videos"), ICON_LIKES_PLAYLIST)
+                    : libraryRow(playlist, playlist[1], 0));
         }
         VideoListProto.Root.ResponseBody.SingleColumnBrowseResultsRenderer.Tabs.TabRenderer
                 .ContentEntry.ContentData.ContentActualData content = tabContent();
@@ -1105,7 +1157,7 @@ final class YoutubeiResponses {
             links.addIcsContent(libraryShortcut("My videos", 658,
                     ownChannel.isEmpty() ? null : ownChannel, null));
             links.addIcsContent(libraryShortcut("Purchases", 4, null, null));
-            String count = watchLater == null || watchLater[2].isEmpty() ? null : videoCount(watchLater[2]);
+            String count = watchLater == null || watchLater[2].isEmpty() ? null : unwatchedCount(watchLater[2]);
             links.addIcsContent(libraryShortcut("Watch later", ICON_WATCH_LATER, "VLWL", count));
             content.addSection(links);
         }
@@ -2938,10 +2990,10 @@ final class YoutubeiResponses {
     /** A native comments header containing a non-posting reply simplebox. */
     private static byte[] replyComposerHeader() {
         com.viitube.proxy.proto.ProtoWriter box = new com.viitube.proxy.proto.ProtoWriter();     // acfi
-        box.writeBytes(3, browseThumbnails(avatarOrDefault(YouTubeAuth.accountPhoto()), 88, 88).toByteArray());
+        box.writeBytes(3, browseThumbnails(avatarOrDefault(YouTubeAuth.accountPhoto()), 48, 48).toByteArray());
         box.writeBytes(4, formattedBytes(tr("Add a public reply...")));
-        // The native simplebox's normal avatar size (the same resource as a parent comment).
-        box.writeInt32(12, 1);
+        // The native reply avatar size, rather than the larger parent-comment size.
+        box.writeInt32(12, 2);
         com.viitube.proxy.proto.ProtoWriter header = new com.viitube.proxy.proto.ProtoWriter();
         header.writeBytes(2, rawField(93764576, box.toByteArray()));
         return rawField(105977417, header.toByteArray());
