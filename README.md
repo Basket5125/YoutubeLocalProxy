@@ -479,6 +479,7 @@ and delete their own comments when their channel is known. These actions have no
 on a device; editing comments is not implemented. Signed-in comments
 also use matching anonymous comment data for creator hearts when it is available; comment order
 can differ between the two feeds.
+Verified authors use the native check icon when YouTube supplies a verification badge.
 
 Every section is its own entry of the section list. The app reads an entry as a single renderer
 and merges what arrives inside one of them, so sections written into the same entry become one
@@ -537,7 +538,7 @@ full-width image presentation, including the picture badge. On 14.38.53, support
 rounded corners on Android 5.1 and later.
 Post images keep YouTube's supplied width and height. Signed-out posts use the native action row,
 with like and dislike prompting sign-in. Posts can also display large native video attachments that
-open the attached video.
+open the attached video, with available creator, view count and date metadata.
 Text polls are simulated: selecting an option only changes the local display and never
 submits a vote. Percentages use YouTube's supplied ratios when available, or equal placeholders
 otherwise; the selection is not saved by the proxy.

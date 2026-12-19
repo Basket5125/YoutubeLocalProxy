@@ -46,7 +46,7 @@ class Comments2019Check {
                 likeCount = "766", replyCount = "13", replyToken = "youtube-replies", likeAction = "", unlikeAction = "",
                 dislikeAction = "", undislikeAction = "", voteStatus = "", likeCountLiked = "", pinnedText = "",
                 creatorThumbnail = "https://example.com/creator.jpg", heartTooltip = "Creator hearted this";
-            boolean creatorHearted, authorIsCreator;
+            boolean creatorHearted, authorIsCreator, authorVerified;
         }
     }
     static class ChannelEndpoint {
@@ -247,6 +247,16 @@ class Comments2019Check {
         attachedVideo = field(field(field(field(reader(communityPost(post).toByteArray()), 1),
                 62285947), 24), 50577878);
         field(attachedVideo, 9);
+        attachedVideo = field(field(field(field(reader(communityPost(post).toByteArray()), 1),
+                62285947), 24), 50577878);
+        check(string(field(field(attachedVideo, 6), 1), 1).equals(post.video.published), "video age");
+        check(string(field(field(attachedVideo, 18), 1), 1).equals(post.video.channel), "video creator");
+        check(string(field(field(attachedVideo, 26), 1), 1).equals(post.video.views), "video views");
+        post.video.views = "";
+        attachedVideo = field(field(field(field(reader(communityPost(post).toByteArray()), 1),
+                62285947), 24), 50577878);
+        check(string(field(field(attachedVideo, 26), 1), 1).equals(post.video.published), "age without views");
+        check(!has(attachedVideo, 6), "age is not duplicated without views");
         modern = false;
         CLIENT_VERSION_FULL.set("15.33.35");
         attachedVideo = field(field(field(field(reader(communityPost(post).toByteArray()), 1),
@@ -498,6 +508,21 @@ class Comments2019Check {
                 .equals("Pinned by Creator"), "pinned label");
         ProtoReader authorBadge = field(field(reader(raw), 39), 127214311);
         field(field(authorBadge, 2), 118483990);
+        c.authorVerified = true;
+        raw = commentRenderer(c, 0).toByteArray();
+        authorBadge = field(field(reader(raw), 39), 127214311);
+        check(integer(field(authorBadge, 1), 1) == 357, "native verified check icon");
+        field(field(authorBadge, 2), 118483990);
+        c.authorIsCreator = false;
+        raw = commentRenderer(c, 0).toByteArray();
+        authorBadge = field(field(reader(raw), 39), 127214311);
+        check(integer(field(authorBadge, 1), 1) == 357, "verified non-creator icon");
+        check(!has(authorBadge, 2), "verified non-creator has no creator background");
+        c.authorVerified = false;
+        raw = commentRenderer(c, 0).toByteArray();
+        check(!has(reader(raw), 39), "unverified non-creator has no author badge");
+        c.authorIsCreator = true;
+        raw = commentRenderer(c, 0).toByteArray();
         ProtoReader heart = field(field(field(field(reader(raw), 10), 66744747), 15), 128905810);
         check(string(field(field(heart, 1), 1), 1).equals("https://example.com/creator.jpg"), "heart avatar");
         heart = field(field(field(field(reader(raw), 10), 66744747), 15), 128905810);

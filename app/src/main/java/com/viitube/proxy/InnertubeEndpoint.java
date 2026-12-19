@@ -1110,6 +1110,7 @@ public class InnertubeEndpoint implements Endpoint {
         String pinnedText = "";
         boolean creatorHearted;
         boolean authorIsCreator;
+        boolean authorVerified;
         String creatorThumbnail = "";
         String heartTooltip = "";
 
@@ -1134,6 +1135,7 @@ public class InnertubeEndpoint implements Endpoint {
             result.pinnedText = pinnedText;
             result.creatorHearted = creatorHearted;
             result.authorIsCreator = authorIsCreator;
+            result.authorVerified = authorVerified;
             result.creatorThumbnail = creatorThumbnail;
             result.heartTooltip = heartTooltip;
             return result;
@@ -1252,6 +1254,28 @@ public class InnertubeEndpoint implements Endpoint {
         return label;
     }
 
+    private static boolean verifiedAuthorBadge(Object node) {
+        if (node instanceof JSONArray) {
+            JSONArray badges = (JSONArray) node;
+            for (int i = 0; i < badges.length(); i++) {
+                if (verifiedAuthorBadge(badges.opt(i))) return true;
+            }
+        } else if (node instanceof JSONObject) {
+            JSONObject badge = (JSONObject) node;
+            String style = badge.optString("style", "");
+            String icon = badge.optString("iconType", "");
+            if ("BADGE_STYLE_TYPE_VERIFIED".equals(style)
+                    || "BADGE_STYLE_TYPE_VERIFIED_ARTIST".equals(style)
+                    || "VERIFIED".equals(icon) || "OFFICIAL_ARTIST_BADGE".equals(icon)
+                    || "CHECK_CIRCLE_THICK".equals(icon)) return true;
+            java.util.Iterator<String> keys = badge.keys();
+            while (keys.hasNext()) {
+                if (verifiedAuthorBadge(badge.opt(keys.next()))) return true;
+            }
+        }
+        return false;
+    }
+
     /** The fields of one thread, whichever of the three shapes YouTube used for it. */
     private static Comment parseComment(JSONObject thread) {
         Comment comment = new Comment();
@@ -1318,6 +1342,12 @@ public class InnertubeEndpoint implements Endpoint {
         comment.creatorHearted = renderer.optBoolean("creatorHearted", false);
         comment.authorIsCreator = renderer.optBoolean("authorIsChannelOwner", false)
                 || (authorData != null && authorData.optBoolean("isCreator", false));
+        comment.authorVerified = renderer.optBoolean("authorIsVerified", false)
+                || (authorData != null && (authorData.optBoolean("isVerified", false)
+                    || authorData.optBoolean("isVerifiedArtist", false)
+                    || verifiedAuthorBadge(authorData.opt("badges"))))
+                || verifiedAuthorBadge(renderer.opt("authorCommentBadge"))
+                || verifiedAuthorBadge(renderer.opt("authorBadges"));
         comment.creatorThumbnail = absoluteUrl(renderer.optString("creatorThumbnailUrl", ""));
         comment.heartTooltip = renderer.optString("heartActiveTooltip", "");
         JSONObject buttons = renderer.optJSONObject("actionButtons");
@@ -2809,6 +2839,10 @@ public class InnertubeEndpoint implements Endpoint {
     }
 
     static Video parseVideo(JSONObject renderer) {
+        return parseVideo(renderer, true);
+    }
+
+    static Video parseVideo(JSONObject renderer, boolean defaultViewCount) {
         Video video = new Video();
         JSONObject lockup = renderer.optJSONObject("lockupViewModel");
         if (lockup == null && "LOCKUP_CONTENT_TYPE_VIDEO".equals(renderer.optString("contentType", ""))) {
@@ -2841,7 +2875,7 @@ public class InnertubeEndpoint implements Endpoint {
                 else if (video.published.isEmpty() && normalized.endsWith(" ago")) video.published = part;
             }
         }
-        if (video.views.isEmpty()) video.views = "0";
+        if (video.views.isEmpty() && defaultViewCount) video.views = "0";
         video.channelAvatar = channelAvatar(renderer);
         video.thumbnail = thumbnail(renderer);
         video.description = video.description.replace("\n", " ");

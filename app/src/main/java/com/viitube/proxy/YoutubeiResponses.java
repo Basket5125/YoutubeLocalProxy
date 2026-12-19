@@ -1788,14 +1788,14 @@ final class YoutubeiResponses {
                 .addThumb(new VideoListProto.Thumbnails.Thumbnail()
                         .setUrl(hqThumbnail(video.id)).setWidth(480).setHeight(360)));
         card.writeMessage(3, browseRuns(video.title));
-        if (!video.channel.isEmpty()) card.writeMessage(4, browseRuns(video.channel));
-        if (!video.published.isEmpty()) {
-            card.writeMessage(5, browseRuns(relativeTime(video.published, System.currentTimeMillis())));
-        }
-        if (!video.views.isEmpty()) card.writeMessage(6, browseRuns(video.views));
+        String age = relativeTime(video.published, System.currentTimeMillis());
+        if (!video.views.isEmpty() && !age.isEmpty()) card.writeMessage(6, browseRuns(age));
         if (!video.duration.isEmpty()) card.writeMessage(7, browseRuns(lengthText(video.duration)));
         card.writeMessage(9, new VideoListProto.NavigationData().setNavProperties(
                 new VideoListProto.NavigationData.NavData().setNavId(video.id)));
+        if (!video.channel.isEmpty()) card.writeMessage(18, browseRuns(video.channel));
+        if (!video.views.isEmpty()) card.writeMessage(26, browseRuns(video.views));
+        else if (!age.isEmpty()) card.writeMessage(26, browseRuns(age));
         return card.toByteArray();
     }
 
@@ -3022,12 +3022,15 @@ final class YoutubeiResponses {
                 badge.writeBytes(126313810, pinned.toByteArray());
                 renderer.addRawField(33, badge.toByteArray());
             }
-            if (comment.authorIsCreator) {
-                com.viitube.proxy.proto.ProtoWriter palette = new com.viitube.proxy.proto.ProtoWriter();
-                palette.writeUInt32(1, 0xff606060);
-                palette.writeUInt32(2, 0xffffffff);
+            if (comment.authorIsCreator || comment.authorVerified) {
                 com.viitube.proxy.proto.ProtoWriter authorBadge = new com.viitube.proxy.proto.ProtoWriter();
-                authorBadge.writeBytes(2, rawField(118483990, palette.toByteArray()));
+                if (comment.authorVerified) authorBadge.writeBytes(1, iconBytes(357));
+                if (comment.authorIsCreator) {
+                    com.viitube.proxy.proto.ProtoWriter palette = new com.viitube.proxy.proto.ProtoWriter();
+                    palette.writeUInt32(1, 0xff606060);
+                    palette.writeUInt32(2, 0xffffffff);
+                    authorBadge.writeBytes(2, rawField(118483990, palette.toByteArray()));
+                }
                 renderer.addRawField(39, rawField(127214311, authorBadge.toByteArray()));
             }
             if (comment.creatorHearted) {

@@ -60,6 +60,7 @@ class CommentBadgeCheck {
     "    private static String replyContinuation(",
     "    private static String commandAction(",
     "    private static JSONObject findLabel(",
+    "    private static boolean verifiedAuthorBadge(",
     "    private static Comment parseComment(",
     "    private static void collectCommentEntities(",
     "    private static void walkCommentEntities(",
@@ -108,10 +109,13 @@ class CommentBadgeCheck {
                         new JSONObject().put("token", "next-token"))));
         check(replyContinuation(item).equals("next-token"), "reply continuation item token");
         check(replyContinuation(new JSONObject()).isEmpty(), "missing reply token");
+        JSONObject verifiedEntity = entity("first", "s1", true);
+        verifiedEntity.optJSONObject("payload").optJSONObject("commentEntityPayload")
+                .optJSONObject("author").put("isVerified", true);
         JSONArray mutations = new JSONArray()
                 .put(entity("second", "s2", false))
                 .put(state("s1", "TOOLBAR_HEART_STATE_HEARTED"))
-                .put(entity("first", "s1", true))
+                .put(verifiedEntity)
                 .put(state("s2", "TOOLBAR_HEART_STATE_UNHEARTED"))
                 .put(entity("third", "s1", false));
         JSONObject response = new JSONObject()
@@ -135,6 +139,8 @@ class CommentBadgeCheck {
         check(second.likeCount.equals("766") && second.replyCount.equals("13"), "count fallbacks");
         check(first.pinnedText.equals("Pinned by Creator") && first.creatorHearted && first.authorIsCreator,
                 "view and state must be joined by comment id and state key");
+        check(first.authorVerified && !second.authorVerified,
+                "entity normalization and copying preserve author verification");
         check(first.creatorThumbnail.equals("https://example.com/creator.jpg")
                 && first.heartTooltip.equals("Creator hearted this"), "creator heart metadata");
         check(third.creatorHearted, "entity state key works when no view model is present");
@@ -202,6 +208,22 @@ class CommentBadgeCheck {
         Comment legacy = parseComment(classic);
         check(legacy.pinnedText.equals("Pinned") && legacy.creatorHearted && legacy.authorIsCreator,
                 "classic renderer badge parsing");
+        JSONObject verified = new JSONObject().put("commentId", "verified")
+                .put("author", new JSONObject().put("displayName", "Verified").put("isVerified", true));
+        check(parseComment(verified).copy().authorVerified, "verified entity survives comment copying");
+        JSONObject classicVerified = new JSONObject().put("commentId", "classic")
+                .put("authorCommentBadge", new JSONObject().put("authorCommentBadgeRenderer",
+                        new JSONObject().put("icon", new JSONObject().put("iconType", "CHECK_CIRCLE_THICK"))));
+        check(parseComment(classicVerified).authorVerified, "classic verified icon");
+        JSONObject artist = new JSONObject().put("commentId", "artist")
+                .put("authorBadges", new JSONArray().put(new JSONObject().put("metadataBadgeRenderer",
+                        new JSONObject().put("style", "BADGE_STYLE_TYPE_VERIFIED_ARTIST"))));
+        check(parseComment(artist).authorVerified, "verified artist badge");
+        JSONObject member = new JSONObject().put("commentId", "member")
+                .put("authorCommentBadge", new JSONObject().put("authorCommentBadgeRenderer",
+                        new JSONObject().put("icon", new JSONObject().put("iconType", "MEMBERSHIP"))));
+        check(!parseComment(member).authorVerified && !parseComment(classic).authorVerified,
+                "non-verified authors do not receive a checkmark");
     }
 }
 """

@@ -1307,8 +1307,8 @@ public class YoutubeiEndpoint implements Endpoint {
     private NanoHTTPD.Response communityPage(String channelId, int offset, Config config,
                                              Context context) throws Exception {
         String key = "community_" + channelId + "_" + offset
-                + (YoutubeiResponses.isClient143853() ? "_share14_poststyle1_poll2"
-                : YoutubeiResponses.supportsNativeCommunityPosts() ? "_post15_poll2" : "")
+                + (YoutubeiResponses.isClient143853() ? "_share14_poststyle1_poll2_video2"
+                : YoutubeiResponses.supportsNativeCommunityPosts() ? "_post15_poll2_video2" : "")
                 + (YouTubeAuth.signedIn() ? "_signed" : "_anonymous");
         byte[] cached = YouTubeAuth.signedIn() ? null : cached(context, key, 30L * 60 * 1000);
         if (cached != null) return protobuf(cached);
@@ -1459,8 +1459,8 @@ public class YoutubeiEndpoint implements Endpoint {
         AccountActions.refreshSubscriptions(config);
         boolean own = YouTubeAuth.signedIn() && channelId.equals(ownChannel(config));
         String key = "channel4_" + channelId + (withCommunity ? "_c" : "")
-                + (YoutubeiResponses.isClient143853() ? "_bell1_featured2_poststyle1_poll2"
-                : YoutubeiResponses.supportsNativeCommunityPosts() ? "_post15_poll2" : "")
+                + (YoutubeiResponses.isClient143853() ? "_bell1_featured2_poststyle1_poll2_video2"
+                : YoutubeiResponses.supportsNativeCommunityPosts() ? "_post15_poll2_video2" : "")
                 + (sort >= 0 ? "_sort" + sort : "")
                 + (YouTubeAuth.signedIn() ? "_s" + AccountActions.subscriptionsVersion() : "")
                 + (own ? "_owner1" : "")
@@ -1631,7 +1631,7 @@ public class YoutubeiEndpoint implements Endpoint {
                 + (plusComments ? "_plus" : "")
                 + (version >= 14 ? "_v14" : "")
                 + (YoutubeiResponses.isClient143853()
-                        ? "_comments19v12_chips2_category1_hashtag3_bell1_" + Integer.toHexString(YoutubeiResponses.tr("Related").hashCode()) : "")
+                        ? "_comments19v13_chips2_category1_hashtag3_bell1_" + Integer.toHexString(YoutubeiResponses.tr("Related").hashCode()) : "")
                 + (playlistId.isEmpty() ? "" : "_" + playlistId + "_" + playlistIndex);
         // The subscribe button shows the account's real state, so the answer is per version of it.
         AccountActions.refreshSubscriptions(config);
@@ -1757,7 +1757,7 @@ public class YoutubeiEndpoint implements Endpoint {
         int offset = tokenOffset(token);
         boolean newest = NEWEST_COMMENTS_TOKEN.equals(token[0]);
         String key = "comments_" + videoId + "_" + offset + "_" + token[0]
-                + (YoutubeiResponses.isClient143853() ? "_2019v11" : "")
+                + (YoutubeiResponses.isClient143853() ? "_2019v12" : "")
                 + (YouTubeAuth.signedIn() ? "_a" : "");
         byte[] cached = YouTubeAuth.signedIn() || !highlightedId.isEmpty()
                 ? null : cached(context, key, 15L * 60 * 1000);

@@ -27,7 +27,8 @@ class DummyPollCheck {
     static class Config {}
     static class InnertubeEndpoint {
         static class Video { String id = ""; }
-        static Video parseVideo(JSONObject input) {
+        static Video parseVideo(JSONObject input, boolean defaultViewCount) {
+            if (defaultViewCount) throw new AssertionError("post view count must not be fabricated");
             Video video = new Video();
             video.id = input.optString("videoId", "");
             return video;

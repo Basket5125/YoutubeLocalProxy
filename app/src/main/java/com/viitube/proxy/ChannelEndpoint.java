@@ -1151,7 +1151,7 @@ public class ChannelEndpoint implements Endpoint {
         JSONObject video = attachment.optJSONObject("videoRenderer");
         if (video == null) video = attachment.optJSONObject("compactVideoRenderer");
         if (video == null) return null;
-        InnertubeEndpoint.Video parsed = InnertubeEndpoint.parseVideo(video);
+        InnertubeEndpoint.Video parsed = InnertubeEndpoint.parseVideo(video, false);
         return InnertubeEndpoint.isValidVideoId(parsed.id) ? parsed : null;
     }
 
