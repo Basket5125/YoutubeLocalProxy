@@ -107,6 +107,7 @@ class InboxCheck {
         item.avatar = "avatar"; item.thumbnail = "thumbnail"; item.videoId = "abcdefghijk";
         item.key = item.id; item.unread = true;
         VideoListProto.Root page = VideoListProto.Root.parseFrom(inbox(Arrays.asList(item), "No notifications."));
+        check(page.getHeaderCount() == 0, "use native logo toolbar");
         VideoListProto.Root.ResponseBody.SingleColumnBrowseResultsRenderer tabs =
                 page.getContents(0).getBrowseData(0);
         check(tabs.getTabCount() == 2, "two tabs");
@@ -153,7 +154,7 @@ class InboxCheck {
         ProtoReader watch = field(field(nativeRow, 6), 48687757);
         check(watch.readTag() == 10 && watch.readString().equals("abcdefghijk"), "watch endpoint");
         check(nativeRow.readTag() == (19 << 3 | 2) && nativeRow.readString().equals("id"), "notification id");
-        check(nativeRow.readTag() == (28 << 3) && nativeRow.readInt32() == 0, "unread state");
+        check(nativeRow.readTag() == (28 << 3) && nativeRow.readInt32() == 1, "unread state");
         ProtoReader menu = field(field(nativeRow, 11), 66439850);
         ProtoReader hide = field(field(menu, 1), 66441108);
         text(field(hide, 1), "Hide");
@@ -174,7 +175,7 @@ class InboxCheck {
         while (read.hasMore()) {
             int tag = read.readTag();
             if (tag == (28 << 3)) {
-                check(read.readInt32() == 1, "read state");
+                check(read.readInt32() == 0, "read state");
                 break;
             }
             read.skip(tag);
@@ -216,6 +217,11 @@ def extract_parser(signature):
 
 parser_java = """
 import java.util.*;
+class NotificationCommentPage {
+    static String postParams(String channel, String post) {
+        return channel.equals("UCabcdefghijklmnopqrstuv") && post.equals("Ugpost123") ? "post-params" : "";
+    }
+}
 class NotificationParserCheck {
     static class JSONObject {
         Map<String, Object> values = new LinkedHashMap<>();
@@ -243,6 +249,8 @@ class NotificationParserCheck {
     "    static boolean isValidVideoId(",
     "    private static String text(",
     "    private static String runs(",
+    "    private static String findFirst(",
+    "    private static String findCommentContinuation(",
 )) + """
     static JSONObject row(String id, String message, JSONObject navigation) {
         return new JSONObject().put("notificationRenderer", new JSONObject()
@@ -286,6 +294,29 @@ class NotificationParserCheck {
         check(!result.get(0).unread && result.get(0).commentId.equals("Ugx123.reply"), "read video reply");
         check(result.get(1).commentId.equals("Ugx456") && result.get(1).postParams.equals("post-params"),
                 "post comment destination");
+        JSONObject inboxVideo = new JSONObject().put("getCommentsFromInboxCommand",
+                new JSONObject().put("videoId", "abcdefghijk").put("linkedCommentId", "Ugx789.reply"));
+        JSONObject inboxPost = new JSONObject().put("getCommentsFromInboxCommand",
+                new JSONObject().put("externalChannelId", "UCabcdefghijklmnopqrstuv")
+                        .put("postId", "Ugpost123").put("linkedCommentId", "Ugx456"));
+        JSONObject watchComment = new JSONObject().put("watchEndpoint",
+                new JSONObject().put("videoId", "abcdefghijk").put("linkedCommentId", "Ugx111"));
+        result.clear();
+        collectNotifications(new JSONArray().put(row("seven", "comment", inboxVideo))
+                        .put(row("eight", "post comment", new JSONObject().put("innertubeCommand", inboxPost)))
+                        .put(row("nine", "watch comment", watchComment)),
+                result, new HashSet<String>());
+        check(result.get(0).videoId.equals("abcdefghijk") && result.get(0).commentId.equals("Ugx789.reply"),
+                "inbox command video comment");
+        check(result.get(1).postParams.equals("post-params") && result.get(1).commentId.equals("Ugx456"),
+                "wrapped inbox command post comment");
+        check(result.get(2).commentId.equals("Ugx111"), "watch endpoint linked comment");
+        JSONObject section = new JSONObject().put("sectionIdentifier", "comment-item-section")
+                .put("contents", new JSONArray().put(new JSONObject().put("continuationItemRenderer",
+                        new JSONObject().put("continuationEndpoint", new JSONObject()
+                                .put("continuationCommand", new JSONObject().put("token", "comment-token"))))));
+        check(findCommentContinuation(new JSONObject().put("itemSectionRenderer", section), "")
+                .equals("comment-token"), "watch comment section continuation");
     }
 }
 """

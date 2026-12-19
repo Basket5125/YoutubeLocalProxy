@@ -26,6 +26,7 @@ class InnertubeEndpoint {
 }
 class NotificationCommentCheck {
 """ + "\n".join(extract(s) for s in (
+    "    private static String linkedVideoParams(",
     "    private static String highlightedPostContinuation(",
     "    static String browseContinuation(",
     "    private static String initialCommentsContinuation(String videoId, boolean newest, String commentId)",
@@ -66,17 +67,19 @@ class NotificationCommentCheck {
         check(!new NotificationCommentPage("abcdefghijk", "", "bad comment").valid(), "invalid comment rejected");
         check(!new NotificationCommentPage("abcdefghijk", "post", "Ugx123").valid(), "ambiguous target rejected");
 
+        ProtoReader linkedParams = decoded(linkedVideoParams("Ugx123.reply"), Base64.URL_SAFE);
+        check(string(linkedParams, 15).equals("Ugx123.reply"), "watch linked comment parameter");
+        ProtoReader options = field(linkedParams, 36);
+        check(options.readTag() == (24 << 3) && options.readInt32() == 0, "linked watch options");
         ProtoReader videoToken = decoded(initialCommentsContinuation("abcdefghijk", false, "Ugx123.reply"),
                 Base64.NO_WRAP);
         ProtoReader videoOptions = field(field(videoToken, 6), 4);
         check(string(videoOptions, 16).equals("Ugx123.reply"), "video highlight target in continuation");
 
-        ProtoWriter context = new ProtoWriter();
-        context.writeString(2, "UCabcdefghijklmnopqrstuv");
-        context.writeString(3, "Ugpost123");
-        ProtoWriter wrapper = new ProtoWriter();
-        wrapper.writeBytes(56, context.toByteArray());
-        String post = Base64.encodeToString(wrapper.toByteArray(), Base64.URL_SAFE | Base64.NO_WRAP);
+        String post = NotificationCommentPage.postParams("UCabcdefghijklmnopqrstuv", "Ugpost123");
+        check(NotificationCommentPage.postParams("bad", "Ugpost123").isEmpty(), "invalid channel rejected");
+        check(NotificationCommentPage.postParams("UCabcdefghijklmnopqrstuv", "bad post").isEmpty(),
+                "invalid post rejected");
         NotificationCommentPage postPage = new NotificationCommentPage("", post, "Ugx456");
         check(NotificationCommentPage.parse(postPage.browseId()).postParams.equals(post), "post target round-trip");
         ProtoReader browse = field(decoded(highlightedPostContinuation(post, "Ugx456"), Base64.NO_WRAP),

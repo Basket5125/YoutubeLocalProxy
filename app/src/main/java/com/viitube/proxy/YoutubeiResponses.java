@@ -1277,7 +1277,8 @@ final class YoutubeiResponses {
                 item.writeMessage(6, browseNavigation(notification.browseId, null, null));
             }
             if (!notification.key.isEmpty()) item.writeString(19, notification.key);
-            item.writeInt32(28, notification.unread && !notification.key.isEmpty() ? 0 : 1);
+            // Value 1 enables the native local unread indicator; 0 hides it.
+            item.writeInt32(28, notification.unread && !notification.key.isEmpty() ? 1 : 0);
             String action = NotificationActions.remember(notification.key);
             if (!action.isEmpty()) item.writeBytes(11, notificationMenu(action));
             section.addIcsContent(new VideoListProto.ItemSectionRenderer.IcsContents()
@@ -1319,7 +1320,7 @@ final class YoutubeiResponses {
         tabs.addTab(tab("Messages", tr("Messages"), true, 0, tabContent().addSection(messages)));
         tabs.addTab(tab("Notifications", tr("Notifications"), false, 0,
                 tabContent().addSection(notifications)));
-        return finishBrowse(browseRoot(), tabs, textHeader(tr("Inbox")));
+        return finishBrowse(browseRoot(), tabs, null);
     }
 
     static byte[] notificationList(List<InnertubeEndpoint.Notification> items, String emptyMessage) {

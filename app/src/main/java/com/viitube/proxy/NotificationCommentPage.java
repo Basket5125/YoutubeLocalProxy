@@ -25,6 +25,16 @@ final class NotificationCommentPage {
                     || videoId.isEmpty() && postParams.matches("[A-Za-z0-9_/%+=-]{1,8192}"));
     }
 
+    static String postParams(String channel, String post) {
+        if (!channel.matches("UC[A-Za-z0-9_-]{22}") || !post.matches("[A-Za-z0-9_-]{1,256}")) return "";
+        ProtoWriter context = new ProtoWriter();
+        context.writeString(2, channel);
+        context.writeString(3, post);
+        ProtoWriter wrapper = new ProtoWriter();
+        wrapper.writeBytes(56, context.toByteArray());
+        return Base64.encodeToString(wrapper.toByteArray(), Base64.URL_SAFE | Base64.NO_WRAP);
+    }
+
     String browseId() {
         if (!valid()) throw new IllegalArgumentException("Invalid notification comment");
         ProtoWriter value = new ProtoWriter();

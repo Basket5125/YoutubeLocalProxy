@@ -1949,9 +1949,25 @@ public class InnertubeEndpoint implements Endpoint {
             item.thumbnail = thumbnailUrl(renderer.optJSONObject("videoThumbnail"));
             JSONObject endpoint = renderer.optJSONObject("navigationEndpoint");
             if (endpoint != null) {
+                JSONObject wrapped = endpoint.optJSONObject("innertubeCommand");
+                if (wrapped == null) wrapped = endpoint.optJSONObject("command");
+                if (wrapped == null) wrapped = endpoint.optJSONObject("performOnceCommand");
+                if (wrapped != null) endpoint = wrapped;
+                JSONObject inbox = endpoint.optJSONObject("getCommentsFromInboxCommand");
                 JSONObject watch = endpoint.optJSONObject("watchEndpoint");
                 if (watch == null) watch = endpoint.optJSONObject("reelWatchEndpoint");
-                if (watch != null) item.videoId = watch.optString("videoId", "");
+                if (watch != null) {
+                    item.videoId = watch.optString("videoId", "");
+                    item.commentId = watch.optString("linkedCommentId", "");
+                }
+                if (inbox != null) {
+                    item.videoId = inbox.optString("videoId", item.videoId);
+                    item.commentId = inbox.optString("linkedCommentId", item.commentId);
+                    if (!isValidVideoId(item.videoId)) {
+                        item.postParams = NotificationCommentPage.postParams(
+                                inbox.optString("externalChannelId", ""), inbox.optString("postId", ""));
+                    }
+                }
                 JSONObject browse = endpoint.optJSONObject("browseEndpoint");
                 if (browse != null) item.browseId = browse.optString("browseId", "");
                 if ("FEpost_detail".equals(item.browseId))
@@ -1961,7 +1977,7 @@ public class InnertubeEndpoint implements Endpoint {
                 String url = web == null ? "" : web.optString("url", "");
                 java.util.regex.Matcher comment = java.util.regex.Pattern
                         .compile("[?&]lc=([A-Za-z0-9_-]+(?:\\.[A-Za-z0-9_-]+)?)(?=[&#]|$)").matcher(url);
-                if (comment.find()) item.commentId = comment.group(1);
+                if (item.commentId.isEmpty() && comment.find()) item.commentId = comment.group(1);
                 if (!isValidVideoId(item.videoId)) {
                     java.util.regex.Matcher match = java.util.regex.Pattern
                             .compile("(?:[?&]v=|/shorts/)([A-Za-z0-9_-]{11})").matcher(url);
@@ -1994,34 +2010,54 @@ public class InnertubeEndpoint implements Endpoint {
         HighlightedComment result = new HighlightedComment();
         JSONObject response;
         if (!page.videoId.isEmpty()) {
-            response = post("next", new JSONObject()
-                    .put("context", commentRequestContext(config, page.videoId).getJSONObject("context"))
-                    .put("continuation", initialCommentsContinuation(page.videoId, false, page.commentId)), config);
+            JSONObject requestContext = commentRequestContext(config, page.videoId).getJSONObject("context");
+            JSONObject watch = null;
+            try {
+                watch = post("next", new JSONObject().put("context", requestContext)
+                        .put("videoId", page.videoId).put("params", linkedVideoParams(page.commentId)), config);
+            } catch (IOException e) {
+                android.util.Log.w("InnertubeEndpoint", "Could not load linked comment watch page", e);
+            }
+            String continuation = "";
+            if (watch != null) {
+                JSONObject primary = firstObject(watch, "videoPrimaryInfoRenderer");
+                if (primary != null) result.title = text(primary.optJSONObject("title"));
+                result.comment = findHighlightedComment(watch, page.commentId, page.videoId);
+                continuation = findCommentsContinuation(watch);
+            }
+            if (result.comment == null && !continuation.isEmpty()) {
+                response = post("next", new JSONObject().put("context", requestContext)
+                        .put("continuation", continuation), config);
+                result.comment = findHighlightedComment(response, page.commentId, page.videoId);
+            }
+            if (result.comment == null) {
+                response = post("next", new JSONObject().put("context", requestContext)
+                        .put("continuation", initialCommentsContinuation(page.videoId, false, page.commentId)), config);
+                result.comment = findHighlightedComment(response, page.commentId, page.videoId);
+            }
         } else {
             response = post("browse", context(config).put("browseId", "FEpost_detail")
                     .put("params", page.postParams), config);
             JSONObject post = firstObject(response, "backstagePostRenderer");
             if (post != null) result.title = text(post.optJSONObject("contentText"));
+            result.comment = findHighlightedComment(response, page.commentId, "");
         }
-        result.comment = findHighlightedComment(response, page.commentId, page.videoId);
         if (result.comment == null && !page.postParams.isEmpty()) {
             String continuation = highlightedPostContinuation(page.postParams, page.commentId);
             response = post("browse", context(config).put("continuation", continuation), config);
             result.comment = findHighlightedComment(response, page.commentId, "");
         }
         if (result.comment == null) throw new IOException("Highlighted comment was not returned by YouTube");
-        if (!page.videoId.isEmpty()) {
-            try {
-                JSONObject watch = post("next", context(config).put("videoId", page.videoId), config);
-                JSONObject primary = firstObject(watch, "videoPrimaryInfoRenderer");
-                if (primary != null) result.title = text(primary.optJSONObject("title"));
-            } catch (IOException e) {
-                android.util.Log.w("InnertubeEndpoint", "Could not load comment video title", e);
-            } catch (JSONException e) {
-                android.util.Log.w("InnertubeEndpoint", "Could not parse comment video title", e);
-            }
-        }
         return result;
+    }
+
+    private static String linkedVideoParams(String commentId) {
+        com.viitube.proxy.proto.ProtoWriter options = new com.viitube.proxy.proto.ProtoWriter();
+        options.writeInt32(24, 0);
+        com.viitube.proxy.proto.ProtoWriter params = new com.viitube.proxy.proto.ProtoWriter();
+        params.writeString(15, commentId);
+        params.writeBytes(36, options.toByteArray());
+        return Base64.encodeToString(params.toByteArray(), Base64.URL_SAFE | Base64.NO_WRAP);
     }
 
     private static Comment findHighlightedComment(JSONObject response, String commentId, String videoId)
@@ -3274,6 +3310,7 @@ public class InnertubeEndpoint implements Endpoint {
             boolean commentSection = (parentKey != null && parentKey.toLowerCase(Locale.US).contains("comment"))
                     || object.has("commentSectionRenderer")
                     || object.has("commentThreadRenderer")
+                    || object.optString("sectionIdentifier", "").toLowerCase(Locale.US).contains("comment")
                     || panel.contains("comment");
             if (commentSection) {
                 String token = object.optString("continuation", "");
