@@ -17,6 +17,7 @@ def extract(signature):
 
 java = """
 import com.viitube.proxy.proto.*;
+import com.viitube.proxy.proto.AndroidFullNextProto.Root.Contents.SingleColumnWatchNextResults.SingleColumnWatchNextResultsContents.Results.ResultsContents.ItemSectionRenderer;
 import java.util.List;
 class Comments2019Check {
     static final int ICON_LIKE = 1, ICON_LIKE_SELECTED = 2, ICON_DISLIKE = 3,
@@ -95,6 +96,12 @@ class Comments2019Check {
     static VideoListProto.BrowseNavigation browseNavigation(String id, String params, String url) {
         return new VideoListProto.BrowseNavigation();
     }
+    static ItemSectionRenderer.Header commentsHeader(String id, boolean newest) {
+        return new ItemSectionRenderer.Header();
+    }
+    static AndroidFullNextProto.NextRequest commentRequest(String token) {
+        return new AndroidFullNextProto.NextRequest();
+    }
     static AndroidFullNextProto.CommentRenderer commentRenderer(InnertubeEndpoint.Comment comment, long now) {
         return commentRenderer(comment, now, commentReplyEndpoint(comment, now), false, true);
     }
@@ -119,6 +126,18 @@ class Comments2019Check {
     "    private static byte[] signedOutCommentToggle(",
     "    private static byte[] commentAction(",
     "    private static AndroidFullNextProto.TextRuns nextRuns(",
+    "    private static AndroidFullNextProto.Root.Contents.SingleColumnWatchNextResults\n"
+    "            .SingleColumnWatchNextResultsContents.Results.ResultsContents.ItemSectionRenderer nextSection()",
+    "    private static AndroidFullNextProto.Root.Contents.SingleColumnWatchNextResults\n"
+    "            .SingleColumnWatchNextResultsContents.Results.ResultsContents.ItemSectionRenderer\n"
+    "            .ItemSectionRendererContents nextSectionContents()",
+    "    private static AndroidFullNextProto.Root.Contents.SingleColumnWatchNextResults\n"
+    "            .SingleColumnWatchNextResultsContents.Results.ResultsContents.ItemSectionRenderer.Header\n"
+    "            commentsTitleHeader()",
+    "    private static AndroidFullNextProto.Root.Contents.SingleColumnWatchNextResults\n"
+    "            .SingleColumnWatchNextResultsContents.Results.ResultsContents.ItemSectionRenderer\n"
+    "            disabledCommentsSection()",
+    "    static byte[] commentsSection(",
     "    private static AndroidFullNextProto.Thumbnails nextThumbnails(",
     "    private static AndroidFullNextProto.BrowseNavigation nextChannelNavigation(",
     "    private static AndroidFullNextProto.CommentThreadRenderer commentThread(",
@@ -180,6 +199,23 @@ class Comments2019Check {
         throw new AssertionError("missing integer " + number);
     }
     public static void main(String[] args) throws Exception {
+        byte[] disabledSection = disabledCommentsSection().toByteArray();
+        ProtoReader disabled = field(field(reader(disabledSection), 1), 58508690);
+        check(string(field(field(disabled, 1), 1), 1).equals("Comments are turned off."),
+                "native disabled message");
+        check(!has(reader(disabledSection), 2), "disabled section has no continuation");
+        check(has(reader(disabledSection), 5), "disabled section has a comments heading");
+        byte[] late = commentsSection(java.util.Collections.<InnertubeEndpoint.Comment>emptyList(),
+                0, "unused", "video", false, true);
+        ProtoReader lateSection = field(field(reader(late), 8), 50195462);
+        check(string(field(field(field(field(lateSection, 1), 58508690), 1), 1), 1)
+                .equals("Comments are turned off."), "late disabled message");
+        lateSection = field(field(reader(late), 8), 50195462);
+        check(!has(lateSection, 2), "late disabled section has no continuation");
+        byte[] empty = commentsSection(java.util.Collections.<InnertubeEndpoint.Comment>emptyList(),
+                0, "", null, false, false);
+        ProtoReader emptySection = field(field(reader(empty), 8), 50195462);
+        check(!has(emptySection, 1), "ordinary empty comments are not disabled");
         ProtoWriter composerAction = new ProtoWriter();
         addCommentSubmit(composerAction, 68212148, "comment-params");
         check(string(field(field(field(field(reader(composerAction.toByteArray()), 1),

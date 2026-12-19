@@ -480,6 +480,8 @@ on a device; editing comments is not implemented. Signed-in comments
 also use matching anonymous comment data for creator hearts when it is available; comment order
 can differ between the two feeds.
 Verified authors use the native check icon when YouTube supplies a verification badge.
+On 14.38.53, videos reported by YouTube as having comments turned off show a native message
+instead of the comment composer and sort menu.
 
 Every section is its own entry of the section list. The app reads an entry as a single renderer
 and merges what arrives inside one of them, so sections written into the same entry become one

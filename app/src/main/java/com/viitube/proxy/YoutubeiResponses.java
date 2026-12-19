@@ -115,6 +115,7 @@ final class YoutubeiResponses {
         if ("Notifications".equals(english)) return "Powiadomienia";
         if ("Comments".equals(english)) return "Komentarze";
         if ("Comments on".equals(english)) return "Komentarze do";
+        if ("Comments are turned off.".equals(english)) return "Komentarze są wyłączone.";
         if ("Highlighted comment".equals(english)) return "Wyróżniony komentarz";
         if ("Highlighted reply".equals(english)) return "Wyróżniona odpowiedź";
         if ("Couldn't load the remaining comments.".equals(english))
@@ -2762,7 +2763,7 @@ final class YoutubeiResponses {
     static byte[] next(InnertubeEndpoint.WatchPage page, long now, int clientMajorVersion,
                        String relatedToken, String commentsToken,
                        List<InnertubeEndpoint.Comment> comments, boolean plusComments,
-                       Queue queue, String highlightedId) {
+                       Queue queue, String highlightedId, boolean commentsDisabled) {
         InnertubeEndpoint.Video video = page.video;
         String channelId = video.channelId;
         long views = parseCount(video.views);
@@ -2829,12 +2830,14 @@ final class YoutubeiResponses {
         // instead - so scrolling to the bottom of the watch page arrives at the comments and
         // goes on through them.
         boolean sortable = clientMajorVersion >= PIVOT_BAR_VERSION;
-        boolean commentsOn = plusComments || !comments.isEmpty()
+        boolean commentsOn = plusComments || commentsDisabled || !comments.isEmpty()
                 || (commentsToken != null && !commentsToken.isEmpty());
         if (plusComments) {
             // 10.x reads the comments itself from the Google+ API (PlusCommentsEndpoint) and
             // shows them where the list has a commentsEntryPoint; an empty one is enough.
             results.addContent(listEntry().setRaw(rawField(COMMENTS_ENTRY_POINT, new byte[0])));
+        } else if (commentsDisabled) {
+            results.addContent(listEntry().addItemSectionRender(disabledCommentsSection()));
         } else if (commentsOn) {
             AndroidFullNextProto.Root.Contents.SingleColumnWatchNextResults
                     .SingleColumnWatchNextResultsContents.Results.ResultsContents.ItemSectionRenderer
@@ -3120,20 +3123,33 @@ final class YoutubeiResponses {
      * replaces the section and carries the menu showing that choice.
      */
     static byte[] commentsSection(List<InnertubeEndpoint.Comment> comments, long now,
-                                  String continuationToken, String reloadVideoId, boolean newest) {
+                                  String continuationToken, String reloadVideoId, boolean newest,
+                                  boolean disabled) {
         AndroidFullNextProto.Root.Contents.SingleColumnWatchNextResults
-                .SingleColumnWatchNextResultsContents.Results.ResultsContents.ItemSectionRenderer section =
-                nextSection();
-        if (reloadVideoId != null) section.setSectionHeader(commentsHeader(reloadVideoId, newest));
-        for (InnertubeEndpoint.Comment comment : comments) {
-            section.addContent(nextSectionContents().addCommentThread(commentThread(comment, now)));
-        }
-        if (continuationToken != null && !continuationToken.isEmpty()) {
-            section.addCommentRequest(commentRequest(continuationToken));
+                .SingleColumnWatchNextResultsContents.Results.ResultsContents.ItemSectionRenderer section;
+        if (disabled) {
+            section = disabledCommentsSection();
+        } else {
+            section = nextSection();
+            if (reloadVideoId != null) section.setSectionHeader(commentsHeader(reloadVideoId, newest));
+            for (InnertubeEndpoint.Comment comment : comments) {
+                section.addContent(nextSectionContents().addCommentThread(commentThread(comment, now)));
+            }
+            if (continuationToken != null && !continuationToken.isEmpty()) {
+                section.addCommentRequest(commentRequest(continuationToken));
+            }
         }
         return new AndroidFullNextProto.Root().setContinuation(
                 new AndroidFullNextProto.Root.ContinuationContents()
                         .addItemSectionContinuation(section)).toByteArray();
+    }
+
+    private static AndroidFullNextProto.Root.Contents.SingleColumnWatchNextResults
+            .SingleColumnWatchNextResultsContents.Results.ResultsContents.ItemSectionRenderer
+            disabledCommentsSection() {
+        return nextSection().setSectionHeader(commentsTitleHeader()).addContent(
+                nextSectionContents().addMessage(new VideoListProto.MessageRenderer()
+                        .setText(browseRuns(tr("Comments are turned off.")))));
     }
 
     /** A native comments header containing a non-posting reply simplebox. */

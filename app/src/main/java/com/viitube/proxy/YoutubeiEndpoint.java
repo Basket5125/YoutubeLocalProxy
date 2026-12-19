@@ -1631,7 +1631,7 @@ public class YoutubeiEndpoint implements Endpoint {
                 + (plusComments ? "_plus" : "")
                 + (version >= 14 ? "_v14" : "")
                 + (YoutubeiResponses.isClient143853()
-                        ? "_comments19v13_chips2_category1_hashtag3_bell1_" + Integer.toHexString(YoutubeiResponses.tr("Related").hashCode()) : "")
+                        ? "_comments19v14_chips2_category1_hashtag3_bell1_" + Integer.toHexString(YoutubeiResponses.tr("Related").hashCode()) : "")
                 + (playlistId.isEmpty() ? "" : "_" + playlistId + "_" + playlistIndex);
         // The subscribe button shows the account's real state, so the answer is per version of it.
         AccountActions.refreshSubscriptions(config);
@@ -1660,6 +1660,8 @@ public class YoutubeiEndpoint implements Endpoint {
             }
         }
         int ordinaryCount = comments.size();
+        boolean commentsDisabled = withComments && commentsReady && YoutubeiResponses.isClient143853()
+                && InnertubeEndpoint.commentsDisabled(videoId, false);
         String highlightedId = "";
         if (withComments && linkedComment != null) {
             try {
@@ -1685,12 +1687,12 @@ public class YoutubeiEndpoint implements Endpoint {
         // From 12 on the comments continue in their own section, under a sort menu; the older
         // apps continue them as the end of the watch page's list.
         boolean sortable = version >= YoutubeiResponses.PIVOT_BAR_VERSION;
-        String moreComments = !withComments ? ""
+        String moreComments = !withComments || commentsDisabled ? ""
                 : continuationToken(sortable ? SECTION_COMMENTS_TOKEN : COMMENTS_TOKEN, ordinaryCount,
                         highlightedId.isEmpty() ? videoId : videoId + "|" + linkedComment.browseId());
         YoutubeiResponses.Queue queue = queue(videoId, playlistId, playlistIndex, config);
         byte[] answer = YoutubeiResponses.next(page, System.currentTimeMillis(), version,
-                relatedToken, moreComments, comments, plusComments, queue, highlightedId);
+                relatedToken, moreComments, comments, plusComments, queue, highlightedId, commentsDisabled);
         preload(context, config, videoId, page, queue);
         if (linkedComment == null && !(YouTubeAuth.signedIn() && withComments) && !page.video.title.isEmpty() && commentsReady && namesReady
                 && (!YoutubeiResponses.isClient143853() || page.metadataReady)) {
@@ -1757,7 +1759,7 @@ public class YoutubeiEndpoint implements Endpoint {
         int offset = tokenOffset(token);
         boolean newest = NEWEST_COMMENTS_TOKEN.equals(token[0]);
         String key = "comments_" + videoId + "_" + offset + "_" + token[0]
-                + (YoutubeiResponses.isClient143853() ? "_2019v12" : "")
+                + (YoutubeiResponses.isClient143853() ? "_2019v13" : "")
                 + (YouTubeAuth.signedIn() ? "_a" : "");
         byte[] cached = YouTubeAuth.signedIn() || !highlightedId.isEmpty()
                 ? null : cached(context, key, 15L * 60 * 1000);
@@ -1775,6 +1777,8 @@ public class YoutubeiEndpoint implements Endpoint {
         // YouTube is asked, not the page that was just read: a page filled to the last comment
         // still has more behind it, and the list would otherwise end there.
         boolean more = InnertubeEndpoint.hasMoreComments(videoId, end, newest);
+        boolean disabled = YoutubeiResponses.isClient143853() && offset == 0
+                && InnertubeEndpoint.commentsDisabled(videoId, newest);
         boolean inSection = !COMMENTS_TOKEN.equals(token[0]);
         String next = nextToken(newest ? NEWEST_COMMENTS_TOKEN
                         : inSection ? SECTION_COMMENTS_TOKEN : COMMENTS_TOKEN,
@@ -1785,7 +1789,7 @@ public class YoutubeiEndpoint implements Endpoint {
                 || TOP_COMMENTS_SORT_TOKEN.equals(token[0]));
         byte[] answer = inSection
                 ? YoutubeiResponses.commentsSection(page, System.currentTimeMillis(), next,
-                        reload ? videoId : null, newest)
+                        reload ? videoId : null, newest, disabled)
                 : YoutubeiResponses.commentsContinuation(page, System.currentTimeMillis(), next);
         if (!YouTubeAuth.signedIn() && highlightedId.isEmpty() && !page.isEmpty() && namesReady)
             store(context, key, answer);

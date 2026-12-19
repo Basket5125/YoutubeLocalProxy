@@ -71,6 +71,7 @@ class CommentBadgeCheck {
     "    private static String thumbnail(",
     "    private static String findFirst(",
     "    private static String commentCountLabel(",
+    "    private static boolean disabledCommentsResponse(",
     "    static String pinnedHandle(",
     "    static String replacePinnedHandle(",
     "    static void completeCommentCreatorAvatars(",
@@ -224,6 +225,24 @@ class CommentBadgeCheck {
                         new JSONObject().put("icon", new JSONObject().put("iconType", "MEMBERSHIP"))));
         check(!parseComment(member).authorVerified && !parseComment(classic).authorVerified,
                 "non-verified authors do not receive a checkmark");
+        JSONObject disabledMessage = new JSONObject().put("messageRenderer", new JSONObject()
+                .put("text", new JSONObject().put("runs", new JSONArray()
+                        .put(new JSONObject().put("text", "Comments are turned off. "))
+                        .put(new JSONObject().put("text", "Learn more")))));
+        JSONObject disabled = new JSONObject().put("onResponseReceivedEndpoints", new JSONArray()
+                .put(new JSONObject().put("reloadContinuationItemsCommand", new JSONObject()
+                        .put("continuationItems", new JSONArray().put(disabledMessage)))));
+        check(disabledCommentsResponse(disabled), "disabled comments message in continuation");
+        JSONObject withoutPeriod = new JSONObject().put("messageRenderer", new JSONObject()
+                .put("text", new JSONObject().put("simpleText", "Comments are turned off")));
+        check(disabledCommentsResponse(withoutPeriod), "disabled message without punctuation");
+        JSONObject otherMessage = new JSONObject().put("messageRenderer", new JSONObject()
+                .put("text", new JSONObject().put("simpleText", "Unable to load comments.")));
+        check(!disabledCommentsResponse(otherMessage), "load failures are not disabled");
+        check(!disabledCommentsResponse(new JSONObject()), "empty response is not disabled");
+        JSONObject ordinaryComment = new JSONObject().put("commentRenderer", new JSONObject()
+                .put("contentText", new JSONObject().put("simpleText", "Comments are turned off.")));
+        check(!disabledCommentsResponse(ordinaryComment), "comment text is not a disabled message");
     }
 }
 """

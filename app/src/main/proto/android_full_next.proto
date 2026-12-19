@@ -93,6 +93,9 @@ message textRuns {
     }
     repeated textRun run = 1;
 }
+message messageRenderer {
+    optional textRuns text = 1;
+}
 message thumbnails {
     message thumbnail {
         string url = 1;
@@ -390,6 +393,7 @@ message root {
                                 repeated compactVideoRenderer nextVideo = 50630979;
                                 repeated slimVideoMetadataRenderer slimVideoMetadata = 119167901;
                                 repeated commentThreadRenderer commentThread = 62285833;
+                                repeated messageRenderer message = 58508690;
                             }
                             repeated contents content = 1;
                             repeated nextRequest commentRequest = 2;

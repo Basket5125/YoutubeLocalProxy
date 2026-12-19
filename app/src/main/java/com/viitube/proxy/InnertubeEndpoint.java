@@ -1384,6 +1384,7 @@ public class InnertubeEndpoint implements Endpoint {
         String continuation = "";
         boolean started;
         long loadedAt;
+        volatile boolean disabled;
         /** youtube.com's short comment count ("2.4M"), from the first page's header. */
         volatile String count = "";
         volatile String createParams = "";
@@ -1392,6 +1393,10 @@ public class InnertubeEndpoint implements Endpoint {
     /** The short comment count of a video ("9 tys."), "" when its comments are not read yet. */
     static String commentsCount(String videoId) {
         return commentsEntry(videoId, false).count;
+    }
+
+    static boolean commentsDisabled(String videoId, boolean newest) {
+        return commentsEntry(videoId, newest).disabled;
     }
 
     static String createCommentParams(String videoId) {
@@ -1427,6 +1432,17 @@ public class InnertubeEndpoint implements Endpoint {
                 .compile("[0-9][0-9,.]*(?:\\s*[KMB])?", java.util.regex.Pattern.CASE_INSENSITIVE)
                 .matcher(text);
         return number.find() ? number.group().trim() : "";
+    }
+
+    private static boolean disabledCommentsResponse(JSONObject response) {
+        List<JSONObject> messages = new ArrayList<JSONObject>();
+        collectObjects(response, "messageRenderer", messages, 50);
+        for (JSONObject message : messages) {
+            String text = runs(message.optJSONObject("text")).trim().toLowerCase(Locale.US);
+            if (text.startsWith("comments are turned off")
+                    || text.startsWith("comments are disabled for this video")) return true;
+        }
+        return false;
     }
 
     private static final long COMMENTS_MAX_AGE_MS = 15L * 60 * 1000;
@@ -1484,6 +1500,7 @@ public class InnertubeEndpoint implements Endpoint {
                         : initialCommentsContinuation(videoId, newest);
                 JSONObject response = post("next", new JSONObject()
                         .put("context", requestContext).put("continuation", token), config);
+                if (!loaded.started) loaded.disabled = disabledCommentsResponse(response);
                 loaded.started = true;
                 loaded.loadedAt = System.currentTimeMillis();
                 int before = loaded.comments.size();
@@ -1504,6 +1521,7 @@ public class InnertubeEndpoint implements Endpoint {
                     }
                 }
                 addComments(response, loaded, limit + COMMENT_PAGE);
+                if (!loaded.comments.isEmpty()) loaded.disabled = false;
                 String next = findCommentsContinuation(response);
                 // A page that brings nothing new, or points at itself, is the end of the list.
                 loaded.continuation = next.equals(token) || loaded.comments.size() == before ? "" : next;

@@ -3312,6 +3312,7 @@ public final class AndroidFullNextProto {
                                     private final java.util.List<AndroidFullNextProto.CompactVideoRenderer> mNextVideo = new java.util.ArrayList<AndroidFullNextProto.CompactVideoRenderer>();
                                     private final java.util.List<AndroidFullNextProto.SlimVideoMetadataRenderer> mSlimVideoMetadata = new java.util.ArrayList<AndroidFullNextProto.SlimVideoMetadataRenderer>();
                                     private final java.util.List<AndroidFullNextProto.CommentThreadRenderer> mCommentThread = new java.util.ArrayList<AndroidFullNextProto.CommentThreadRenderer>();
+                                    private final java.util.List<VideoListProto.MessageRenderer> mMessage = new java.util.ArrayList<VideoListProto.MessageRenderer>();
                                     public ItemSectionRendererContents addVideoMetadata(AndroidFullNextProto.VideoMetadataRenderer value) {
                                         if (value == null) throw new NullPointerException("videoMetadata");
                                         mVideoMetadata.add(value);
@@ -3352,6 +3353,11 @@ public final class AndroidFullNextProto {
                                     public java.util.List<AndroidFullNextProto.CommentThreadRenderer> getCommentThreadList() { return mCommentThread; }
                                     public int getCommentThreadCount() { return mCommentThread.size(); }
                                     public AndroidFullNextProto.CommentThreadRenderer getCommentThread(int index) { return mCommentThread.get(index); }
+                                    public ItemSectionRendererContents addMessage(VideoListProto.MessageRenderer value) {
+                                        if (value == null) throw new NullPointerException("message");
+                                        mMessage.add(value);
+                                        return this;
+                                    }
 
                                     @Override
                                     public void writeTo(ProtoWriter writer) {
@@ -3360,6 +3366,7 @@ public final class AndroidFullNextProto {
                                         for (int i = 0; i < mNextVideo.size(); i++) writer.writeMessage(50630979, mNextVideo.get(i));
                                         for (int i = 0; i < mSlimVideoMetadata.size(); i++) writer.writeMessage(119167901, mSlimVideoMetadata.get(i));
                                         for (int i = 0; i < mCommentThread.size(); i++) writer.writeMessage(62285833, mCommentThread.get(i));
+                                        for (int i = 0; i < mMessage.size(); i++) writer.writeMessage(58508690, mMessage.get(i));
                                     }
 
                                     @Override
@@ -3386,6 +3393,10 @@ public final class AndroidFullNextProto {
                                                 case 62285833:
                                                     if ((tag & 7) != 2) { reader.skip(tag); break; }
                                                     { AndroidFullNextProto.CommentThreadRenderer item = new AndroidFullNextProto.CommentThreadRenderer(); item.mergeFrom(reader.readMessage()); mCommentThread.add(item); }
+                                                    break;
+                                                case 58508690:
+                                                    if ((tag & 7) != 2) { reader.skip(tag); break; }
+                                                    { VideoListProto.MessageRenderer item = new VideoListProto.MessageRenderer(); item.mergeFrom(reader.readMessage()); mMessage.add(item); }
                                                     break;
                                                 default:
                                                     reader.skip(tag);
