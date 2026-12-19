@@ -126,10 +126,14 @@ class CreatorShelfCheck {
         upload.views = "1234"; upload.published = "2 days ago"; upload.duration = "4:00";
         CreatorShelf shelf = new CreatorShelf();
         shelf.channelId = uc2; shelf.channelName = "Creator"; shelf.avatar = "https://example.com/avatar";
-        shelf.videos = Arrays.asList(upload);
+        InnertubeEndpoint.Video secondUpload = new InnertubeEndpoint.Video("eeeeeeeeeee", "Another upload");
+        shelf.videos = Arrays.asList(upload, secondUpload);
         var data = result("Trending", trending, shelf);
         check(data.getCCount() == 3 && data.getC(0).getSectionCount() == 2
-                && data.getC(1).getShelfCount() == 1 && data.getC(2).getSectionCount() == 1, "shelf position");
+                && data.getC(1).getSectionCount() == 1 && data.getC(1).getShelfCount() == 0
+                && data.getC(2).getSectionCount() == 1, "carousel position without expandable shelf");
+        check(data.getC(1).getSection(0).getIcsContent(0).getHorizontalCards() != null,
+                "native horizontal card list survives parsing");
         check(videoId(data.getC(0).getSection(0)).equals(one.id)
                 && videoId(data.getC(0).getSection(1)).equals(two.id)
                 && videoId(data.getC(2).getSection(0)).equals(three.id), "feed order");
@@ -141,25 +145,35 @@ class CreatorShelfCheck {
         check(result("Trending", Arrays.asList(one), shelf).getCCount() == 1, "short feed");
 
         byte[] raw = creatorShelfPart(shelf, 0).toByteArray();
-        check(text(field(reader(raw), 51845067), 1).equals("Creator"), "native shelf title");
-        ProtoReader avatar = field(field(field(reader(raw), 51845067), 2), 1);
+        ProtoReader contents = field(field(field(reader(raw), 50195462), 1), 88962895);
+        ProtoReader header = field(field(contents, 4), 120280839);
+        check(text(header, 1).equals("Creator"), "native header title");
+        contents = field(field(field(reader(raw), 50195462), 1), 88962895);
+        header = field(field(contents, 4), 120280839);
+        ProtoReader avatar = field(field(field(header, 3), 100346611), 1);
+        avatar = field(avatar, 1);
         check(avatar.readTag() == 10 && avatar.readString().equals(shelf.avatar), "avatar");
-        ProtoReader nav = field(field(field(reader(raw), 51845067), 17), 48687626);
+        contents = field(field(field(reader(raw), 50195462), 1), 88962895);
+        header = field(field(contents, 4), 120280839);
+        ProtoReader nav = field(field(header, 10), 48687626);
         check(nav.readTag() == 18 && nav.readString().equals(uc2), "channel navigation");
-        ProtoReader badge = field(field(field(reader(raw), 51845067), 26), 90380189);
+        contents = field(field(field(reader(raw), 50195462), 1), 88962895);
+        header = field(field(contents, 4), 120280839);
+        ProtoReader badge = field(field(header, 9), 90380189);
         check(text(badge, 1).equals("Creator on the Rise"), "native badge");
-        ProtoReader list = field(field(field(reader(raw), 51845067), 5), 51431404);
-        ProtoReader card = field(field(list, 1), 60373625);
+        ProtoReader list = field(field(field(reader(raw), 50195462), 1), 88962895);
+        ProtoReader card = field(field(list, 1), 120168182);
         check(text(card, 3).equals("Upload"), "video title");
+        card = field(field(list, 1), 120168182);
+        check(text(card, 3).equals("Another upload"), "second card");
         byte[] cardBytes = creatorShelfVideo(upload, 0);
-        check(text(reader(cardBytes), 5).equals("2 days ago"), "video age");
-        check(text(reader(cardBytes), 22).equals("1234 views"), "video views");
-        ProtoReader overlay = field(field(reader(cardBytes), 28), 121720768);
+        check(text(reader(cardBytes), 5).equals("1234 views · 2 days ago"), "video metadata");
+        ProtoReader overlay = field(field(reader(cardBytes), 12), 121720768);
         check(text(overlay, 1).equals("4:00"), "duration overlay");
-        ProtoReader watch = field(field(reader(cardBytes), 8), 48687757);
+        ProtoReader watch = field(field(reader(cardBytes), 7), 48687757);
         check(watch.readTag() == 10 && watch.readString().equals(upload.id), "watch navigation");
         upload.views = "0";
-        check(field(reader(creatorShelfVideo(upload, 0)), 22) == null, "unknown views omitted");
+        check(text(reader(creatorShelfVideo(upload, 0)), 5).equals("2 days ago"), "unknown views omitted");
 
         check(shouldLoadCreatorShelf(true, false, "", ""), "main trending enabled");
         check(!shouldLoadCreatorShelf(false, false, "", "")

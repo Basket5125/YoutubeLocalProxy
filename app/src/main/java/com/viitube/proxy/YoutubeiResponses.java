@@ -1447,21 +1447,24 @@ final class YoutubeiResponses {
             .ContentEntry.ContentData.ContentActualData creatorShelfPart(CreatorShelf creator, long now) {
         com.viitube.proxy.proto.ProtoWriter list = new com.viitube.proxy.proto.ProtoWriter();
         for (InnertubeEndpoint.Video video : creator.videos) {
-            list.writeBytes(1, rawField(60373625, creatorShelfVideo(video, now)));
+            list.writeBytes(1, rawField(120168182, creatorShelfVideo(video, now)));
         }
         com.viitube.proxy.proto.ProtoWriter badge = new com.viitube.proxy.proto.ProtoWriter();
         badge.writeMessage(1, browseRuns(tr("Creator on the Rise")));
-        com.viitube.proxy.proto.ProtoWriter raw = new com.viitube.proxy.proto.ProtoWriter();
-        raw.writeMessage(2, browseThumbnails(creator.avatar, 88, 88));
-        raw.writeBytes(5, rawField(51431404, list.toByteArray()));
-        raw.writeMessage(17, browseNavigation(creator.channelId, null, "/channel/" + creator.channelId));
-        raw.writeBytes(26, rawField(90380189, badge.toByteArray()));
-        VideoListProto.ShelfRenderer shelf = new VideoListProto.ShelfRenderer()
-                .setHeader(new VideoListProto.ShelfRenderer.ShelfHeader().addContent(
-                        new VideoListProto.ShelfRenderer.ShelfHeader.Contents()
-                                .setShelfName(creator.channelName)))
-                .setRaw(raw.toByteArray());
-        return tabContent().addShelf(shelf);
+        VideoListProto.BrowseNavigation navigation =
+                browseNavigation(creator.channelId, null, "/channel/" + creator.channelId);
+        com.viitube.proxy.proto.ProtoWriter avatar = new com.viitube.proxy.proto.ProtoWriter();
+        avatar.writeMessage(1, browseThumbnails(creator.avatar, 88, 88));
+        avatar.writeMessage(2, navigation);
+        com.viitube.proxy.proto.ProtoWriter header = new com.viitube.proxy.proto.ProtoWriter();
+        header.writeMessage(1, browseRuns(creator.channelName));
+        header.writeBytes(3, rawField(100346611, avatar.toByteArray()));
+        header.writeBytes(9, rawField(90380189, badge.toByteArray()));
+        header.writeMessage(10, navigation);
+        list.writeBytes(4, rawField(120280839, header.toByteArray()));
+        VideoListProto.ItemSectionRenderer.IcsContents item =
+                new VideoListProto.ItemSectionRenderer.IcsContents().setHorizontalCards(list.toByteArray());
+        return tabContent().addSection(new VideoListProto.ItemSectionRenderer().addIcsContent(item));
     }
 
     private static byte[] creatorShelfVideo(InnertubeEndpoint.Video video, long now) {
@@ -1471,19 +1474,20 @@ final class YoutubeiResponses {
         card.writeMessage(2, browseThumbnails(thumbnail, 320, 180));
         card.writeMessage(3, browseRuns(video.title));
         String age = relativeTime(video.published, now);
-        if (!age.isEmpty()) card.writeMessage(5, browseRuns(age));
-        String duration = lengthText(video.duration);
-        if (!duration.isEmpty()) card.writeMessage(7, browseRuns(duration));
-        card.writeMessage(8, new VideoListProto.NavigationData().setNavProperties(
-                new VideoListProto.NavigationData.NavData().setNavId(video.id)));
         long views = parseCount(video.views);
-        if (views > 0) card.writeMessage(22, browseRuns(shortCount(views, "views")));
+        String metadata = views > 0 ? shortCount(views, "views") : "";
+        if (!age.isEmpty()) metadata = metadata.isEmpty() ? age : metadata + " · " + age;
+        if (!metadata.isEmpty()) card.writeMessage(5, browseRuns(metadata));
+        String duration = lengthText(video.duration);
+        if (!duration.isEmpty()) card.writeMessage(6, browseRuns(duration));
+        card.writeMessage(7, new VideoListProto.NavigationData().setNavProperties(
+                new VideoListProto.NavigationData.NavData().setNavId(video.id)));
         byte[] menu = videoMenu(video.id, video.title);
-        if (menu != null) card.writeBytes(24, menu);
+        if (menu != null) card.writeBytes(14, menu);
         if (!duration.isEmpty()) {
             com.viitube.proxy.proto.ProtoWriter time = new com.viitube.proxy.proto.ProtoWriter();
             time.writeMessage(1, browseRuns(duration));
-            card.writeBytes(28, rawField(121720768, time.toByteArray()));
+            card.writeBytes(12, rawField(121720768, time.toByteArray()));
         }
         return card.toByteArray();
     }

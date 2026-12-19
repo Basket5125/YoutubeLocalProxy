@@ -937,7 +937,7 @@ public class YoutubeiEndpoint implements Endpoint {
             String key = (music ? "music_" : "trending_") + gl
                     + (category.isEmpty() || music ? "" : "_" + category)
                     + (feedCards ? "_v12" : "") + feedCardCacheSuffix()
-                    + (creatorShelf ? "_creator1" : "");
+                    + (creatorShelf ? "_creator2" : "");
             byte[] cached = cached(context, key, POPULAR_MAX_AGE_MS);
             if (cached != null) return protobuf(cached);
             final List<InnertubeEndpoint.Video> videos = popular(gl, category, 30, config);
