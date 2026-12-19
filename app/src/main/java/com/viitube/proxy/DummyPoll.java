@@ -5,7 +5,7 @@ import com.viitube.proxy.proto.VideoListProto;
 import java.util.ArrayList;
 import java.util.List;
 
-/** Native 14.38.53 poll presentation; choices are simulated locally, not sent to YouTube. */
+/** Native poll presentation; choices are simulated locally, not sent to YouTube. */
 final class DummyPoll {
     static final String ACTION = "VTP_DUMMY_POLL";
     private static long lastVersion;

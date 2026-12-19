@@ -1259,7 +1259,8 @@ public class YoutubeiEndpoint implements Endpoint {
     private NanoHTTPD.Response communityPage(String channelId, int offset, Config config,
                                              Context context) throws Exception {
         String key = "community_" + channelId + "_" + offset
-                + (YoutubeiResponses.isClient143853() ? "_share14_poststyle1_poll1" : "");
+                + (YoutubeiResponses.isClient143853() ? "_share14_poststyle1_poll1"
+                : YoutubeiResponses.supportsNativeCommunityPosts() ? "_post15_poll1" : "");
         byte[] cached = cached(context, key, 30L * 60 * 1000);
         if (cached != null) return protobuf(cached);
         ChannelEndpoint.Posts loaded = ChannelEndpoint.communityPage(channelId,
@@ -1278,7 +1279,7 @@ public class YoutubeiEndpoint implements Endpoint {
     }
 
     private static boolean hasDemoPoll(List<ChannelEndpoint.Post> posts) {
-        if (!YoutubeiResponses.isClient143853()) return false;
+        if (!YoutubeiResponses.supportsNativeCommunityPosts()) return false;
         for (ChannelEndpoint.Post post : posts) {
             if (post.poll != null) return true;
         }
@@ -1409,7 +1410,8 @@ public class YoutubeiEndpoint implements Endpoint {
         AccountActions.refreshSubscriptions(config);
         boolean own = YouTubeAuth.signedIn() && channelId.equals(ownChannel(config));
         String key = "channel4_" + channelId + (withCommunity ? "_c" : "")
-                + (YoutubeiResponses.isClient143853() ? "_bell1_featured2_poststyle1_poll1" : "")
+                + (YoutubeiResponses.isClient143853() ? "_bell1_featured2_poststyle1_poll1"
+                : YoutubeiResponses.supportsNativeCommunityPosts() ? "_post15_poll1" : "")
                 + (sort >= 0 ? "_sort" + sort : "")
                 + (YouTubeAuth.signedIn() ? "_s" + AccountActions.subscriptionsVersion() : "")
                 + (own ? "_owner1" : "")

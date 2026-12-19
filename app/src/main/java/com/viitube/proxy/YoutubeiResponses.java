@@ -73,6 +73,10 @@ final class YoutubeiResponses {
         return "14.38.53".equals(CLIENT_VERSION_FULL.get());
     }
 
+    static boolean supportsNativeCommunityPosts() {
+        return isClient143853() || "15.33.34".equals(CLIENT_VERSION_FULL.get());
+    }
+
     static boolean useModernFeedLayout() {
         Integer major = CLIENT_VERSION.get();
         return major != null && major >= 13;
@@ -1645,14 +1649,14 @@ final class YoutubeiResponses {
                 .setAuthor(browseRuns(post.author))
                 .setAuthorThumbnail(browseThumbnails(avatarOrDefault(post.avatar), 88, 88))
                 .setContent(post.runs.isEmpty() ? browseRuns(post.text) : postRuns(post.runs));
-        if (isClient143853()) {
+        if (supportsNativeCommunityPosts()) {
             // commentRenderer.displayStyles = 59; style 1 selects the native backstage_post layout.
             renderer.addRawField(59, iconBytes(1));
         }
         if (!post.authorId.isEmpty()) {
             renderer.setAuthorEndpoint(browseNavigation(post.authorId, null, null));
         }
-        boolean poll = isClient143853() && post.poll != null;
+        boolean poll = supportsNativeCommunityPosts() && post.poll != null;
         String published = post.published;
         boolean toolbar = !post.likeAction.isEmpty() && !post.dislikeAction.isEmpty();
         if (toolbar) {

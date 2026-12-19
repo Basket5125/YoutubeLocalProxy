@@ -522,8 +522,9 @@ draw a comment with - `commentThreadRenderer` (`62285833`) around a `commentRend
 `backstage_post` layout and reads the picture of a post out of the attachment in field 24
 (`backstageImageRenderer`, `120744665`). Twenty posts, loaded next to the header, the uploads and
 the playlists; a channel without posts simply has no such tab.
-On 14.38.53 the native post display style selects the larger action row and full-width image
-presentation, including the picture badge and rounded corners on Android 5.1 and later.
+On 14.38.53 and 15.33.34 the native post display style selects the larger action row and
+full-width image presentation, including the picture badge. On 14.38.53, supported images have
+rounded corners on Android 5.1 and later.
 Text polls are simulated: selecting an option only changes the local display and never
 submits a vote. Percentages use YouTube's supplied ratios when available, or equal placeholders
 otherwise; the selection is not saved by the proxy.

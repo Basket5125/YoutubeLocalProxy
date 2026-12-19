@@ -23,6 +23,7 @@ class Comments2019Check {
         ICON_DISLIKE_SELECTED = 4, ICON_COMMENT = 243, ICON_SHARE = 100,
         PERFORM_COMMENT_ACTION = 65929205;
     static boolean modern = true;
+    static final ThreadLocal<String> CLIENT_VERSION_FULL = new ThreadLocal<String>();
     static class YouTubeAuth {
         static boolean signed;
         static boolean signedIn() { return signed; }
@@ -73,6 +74,7 @@ class Comments2019Check {
         return commentRenderer(comment, now, commentReplyEndpoint(comment, now), false, true);
     }
 """ + "\n".join(extract(s) for s in (
+    "    static boolean supportsNativeCommunityPosts() {",
     "    private static byte[] rawField(",
     "    private static byte[] formattedBytes(",
     "    private static byte[] iconBytes(",
@@ -178,8 +180,16 @@ class Comments2019Check {
         postRenderer = field(field(reader(communityPost(post).toByteArray()), 1), 62285947);
         field(field(postRenderer, 24), 99391126);
         modern = false;
+        CLIENT_VERSION_FULL.set("15.33.34");
+        postRenderer = field(field(reader(communityPost(post).toByteArray()), 1), 62285947);
+        check(integer(postRenderer, 42) == 10, "v15 poll starts unselected");
+        postRenderer = field(field(reader(communityPost(post).toByteArray()), 1), 62285947);
+        check(integer(field(postRenderer, 59), 1) == 1, "v15 native community post style");
+        postRenderer = field(field(reader(communityPost(post).toByteArray()), 1), 62285947);
+        field(field(postRenderer, 24), 99391126);
+        CLIENT_VERSION_FULL.set("15.33.35");
         check(!has(field(field(reader(communityPost(post).toByteArray()), 1), 62285947), 59),
-                "older clients keep their existing post style");
+                "unverified clients keep their existing post style");
         check(!has(field(field(reader(communityPost(post).toByteArray()), 1), 62285947), 24),
                 "older clients do not receive the 2019 demo poll");
         modern = true;
