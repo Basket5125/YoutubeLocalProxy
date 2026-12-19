@@ -26,10 +26,18 @@ class YouTubeAuth {
 class InnertubeEndpoint {
     static class Notification {
         String id = "", message = "", time = "", avatar = "", thumbnail = "";
-        String videoId = "", browseId = "";
+        String videoId = "", browseId = "", postParams = "", commentId = "";
         String key = "";
         boolean unread;
     }
+}
+class NotificationCommentPage {
+    final String video, post, comment;
+    NotificationCommentPage(String video, String post, String comment) {
+        this.video = video; this.post = post; this.comment = comment;
+    }
+    boolean valid() { return !comment.isEmpty() && (!video.isEmpty() || !post.isEmpty()); }
+    String browseId() { return "comment-page"; }
 }
 class NotificationActions {
     static String remember(String key) { return key.isEmpty() ? "" : "action"; }
@@ -171,6 +179,12 @@ class InboxCheck {
             }
             read.skip(tag);
         }
+        item.videoId = "abcdefghijk"; item.commentId = "Ugx123.reply"; item.browseId = "";
+        byte[] commentRow = notificationSection(Arrays.asList(item), "No notifications.")
+                .getIcsContent(0).toByteArray();
+        ProtoReader commentNav = field(field(new ProtoReader(commentRow, 0, commentRow.length), 65099882), 6);
+        ProtoReader command = field(commentNav, 141942083);
+        check(command.readTag() == 10 && command.readString().equals("comment-page"), "comment browse endpoint");
         for (String message : new String[]{"No notifications.", "Couldn't load notifications."}) {
             VideoListProto.AccountTabLink empty = notificationSection(Collections.emptyList(), message)
                     .getIcsContent(0).getAccountLink(0);
@@ -254,9 +268,24 @@ class NotificationParserCheck {
         collectNotifications(new JSONObject().put("items", input), result, new HashSet<String>());
         check(result.size() == 4, "deduplicate without dropping non-video notifications");
         check(result.get(0).videoId.equals("abcdefghijk"), "video destination");
-        check(result.get(0).unread && !result.get(1).unread, "read state and absent status");
+        check(result.get(0).unread && result.get(1).unread, "unread and omitted false status");
         check(result.get(1).browseId.equals("UCabcdefghijklmnopqrstuv"), "channel destination");
         check(result.get(2).videoId.isEmpty() && result.get(3).videoId.isEmpty(), "invalid or absent video");
+        JSONObject videoLink = new JSONObject().put("watchEndpoint", new JSONObject().put("videoId", "abcdefghijk"))
+                .put("commandMetadata", new JSONObject().put("webCommandMetadata",
+                        new JSONObject().put("url", "/watch?v=abcdefghijk&lc=Ugx123.reply")));
+        JSONObject postLink = new JSONObject().put("browseEndpoint",
+                new JSONObject().put("browseId", "FEpost_detail").put("params", "post-params"))
+                .put("commandMetadata", new JSONObject().put("webCommandMetadata",
+                        new JSONObject().put("url", "/post/Ug123?lc=Ugx456")));
+        JSONObject read = row("five", "read", videoLink);
+        read.optJSONObject("notificationRenderer").put("read", true);
+        result.clear();
+        collectNotifications(new JSONArray().put(read).put(row("six", "post", postLink)), result,
+                new HashSet<String>());
+        check(!result.get(0).unread && result.get(0).commentId.equals("Ugx123.reply"), "read video reply");
+        check(result.get(1).commentId.equals("Ugx456") && result.get(1).postParams.equals("post-params"),
+                "post comment destination");
     }
 }
 """

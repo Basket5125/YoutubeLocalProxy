@@ -109,6 +109,7 @@ class Comments2019Check {
     "    private static void addCommentSubmit(",
     "    private static byte[] replyComposerHeader(",
     "    static byte[] repliesPage(",
+    "    static byte[] highlightedCommentPage(",
 )) + "\n" + innertube[innertube.index("    private static String commentCountLabel("):
                       innertube.index("\n    }", innertube.index("    private static String commentCountLabel(")) + len("\n    }")] + """
     static void check(boolean value, String message) {
@@ -252,6 +253,18 @@ class Comments2019Check {
         check(commentCountLabel("Comments 1.2K").equals("1.2K"), "short comment count");
         check(commentCountLabel("Comments").isEmpty(), "unknown comment count");
         InnertubeEndpoint.Comment c = new InnertubeEndpoint.Comment();
+        byte[] highlighted = highlightedCommentPage(c, "The video", 0);
+        ProtoReader commentTab = field(field(field(field(reader(highlighted), 9), 58173949), 1), 58174010);
+        ProtoReader commentList = field(field(commentTab, 4), 49399797);
+        ProtoReader contextSection = field(field(commentList, 1), 50195462);
+        check(string(field(field(field(field(contextSection, 5), 61393757), 1), 1), 1)
+                .equals("Comments on \\"The video\\""), "comment context");
+        ProtoReader highlightedSection = field(field(commentList, 1), 50195462);
+        check(string(field(field(field(field(highlightedSection, 5), 61393757), 1), 1), 1)
+                .equals("Highlighted comment"), "highlighted label");
+        ProtoReader highlightedRow = field(field(highlightedSection, 1), 62285833);
+        ProtoReader highlightedComment = field(field(highlightedRow, 1), 62285947);
+        check(string(field(field(highlightedComment, 4), 1), 1).equals(c.text), "highlighted comment text");
         byte[] raw = commentRenderer(c, 0).toByteArray();
         check(!has(reader(raw), 31), "regular comment keeps its background");
         ProtoReader layout = field(reader(raw), 59);

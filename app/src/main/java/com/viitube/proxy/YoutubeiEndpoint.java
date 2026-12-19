@@ -753,6 +753,21 @@ public class YoutubeiEndpoint implements Endpoint {
             return browseContinuation(request.getContinuation(), config, context);
         }
         if (id.startsWith(ReplyPage.PREFIX)) return repliesPage(id, 0, config);
+        if (id.startsWith(NotificationCommentPage.PREFIX)) {
+            NotificationCommentPage page = NotificationCommentPage.parse(id);
+            try {
+                InnertubeEndpoint.HighlightedComment result = InnertubeEndpoint.notificationComment(page, config);
+                List<InnertubeEndpoint.Comment> one = new ArrayList<InnertubeEndpoint.Comment>();
+                one.add(result.comment);
+                resolveCommentNames(one, config);
+                if (!page.videoId.isEmpty()) InnertubeEndpoint.completeCommentCreatorAvatars(page.videoId, one);
+                return protobuf(YoutubeiResponses.highlightedCommentPage(result.comment, result.title,
+                        System.currentTimeMillis()));
+            } catch (Exception error) {
+                android.util.Log.w(TAG, "Could not load notification comment", error);
+                return protobuf(YoutubeiResponses.highlightedCommentUnavailable());
+            }
+        }
         if (id.isEmpty()) id = "FEwhat_to_watch";
         long now = System.currentTimeMillis();
         android.util.Log.i(TAG, "browse " + id + " (app " + version + ", " + gl + ")");

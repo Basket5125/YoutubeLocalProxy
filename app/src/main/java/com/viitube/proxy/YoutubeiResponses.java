@@ -1263,14 +1263,21 @@ final class YoutubeiResponses {
             if (!thumbnail.isEmpty()) item.writeMessage(2, browseThumbnails(thumbnail, 480, 270));
             item.writeMessage(4, browseRuns(notification.message));
             item.writeMessage(5, browseRuns(notification.time));
-            if (!notification.videoId.isEmpty()) {
+            NotificationCommentPage commentPage = new NotificationCommentPage(
+                    notification.videoId, notification.postParams, notification.commentId);
+            if (commentPage.valid()) {
+                com.viitube.proxy.proto.ProtoWriter command = new com.viitube.proxy.proto.ProtoWriter();
+                command.writeString(1, commentPage.browseId());
+                command.writeBytes(3, formattedBytes(tr("Comments")));
+                item.writeBytes(6, rawField(141942083, command.toByteArray()));
+            } else if (!notification.videoId.isEmpty()) {
                 item.writeMessage(6, new VideoListProto.NavigationData().setNavProperties(
                         new VideoListProto.NavigationData.NavData().setNavId(notification.videoId)));
             } else if (!notification.browseId.isEmpty()) {
                 item.writeMessage(6, browseNavigation(notification.browseId, null, null));
             }
-            if (!notification.id.isEmpty()) item.writeString(19, notification.id);
-            item.writeInt32(28, notification.unread && !notification.id.isEmpty() ? 0 : 1);
+            if (!notification.key.isEmpty()) item.writeString(19, notification.key);
+            item.writeInt32(28, notification.unread && !notification.key.isEmpty() ? 0 : 1);
             String action = NotificationActions.remember(notification.key);
             if (!action.isEmpty()) item.writeBytes(11, notificationMenu(action));
             section.addIcsContent(new VideoListProto.ItemSectionRenderer.IcsContents()
@@ -3138,6 +3145,32 @@ final class YoutubeiResponses {
         tab.writeInt32(3, 1);
         tab.writeBytes(4, rawField(49399797, list.toByteArray()));
         return rawField(9, rawField(58173949, rawField(1, rawField(58174010, tab.toByteArray()))));
+    }
+
+    static byte[] highlightedCommentPage(InnertubeEndpoint.Comment comment, String title, long now) {
+        com.viitube.proxy.proto.ProtoWriter list = new com.viitube.proxy.proto.ProtoWriter();
+        if (title != null && !title.trim().isEmpty()) {
+            String shortened = title.trim();
+            if (shortened.length() > 120) shortened = shortened.substring(0, 120) + "...";
+            com.viitube.proxy.proto.ProtoWriter context = new com.viitube.proxy.proto.ProtoWriter();
+            context.writeMessage(5, new com.viitube.proxy.proto.SortMenuProto.TitleHeader(
+                    tr("Comments on") + " \"" + shortened + "\""));
+            list.writeBytes(1, rawField(50195462, context.toByteArray()));
+        }
+        com.viitube.proxy.proto.ProtoWriter section = new com.viitube.proxy.proto.ProtoWriter();
+        section.writeMessage(5, new com.viitube.proxy.proto.SortMenuProto.TitleHeader(tr("Highlighted comment")));
+        section.writeBytes(1, rawField(62285833, commentThread(comment, now).toByteArray()));
+        list.writeBytes(1, rawField(50195462, section.toByteArray()));
+        com.viitube.proxy.proto.ProtoWriter tab = new com.viitube.proxy.proto.ProtoWriter();
+        tab.writeInt32(3, 1);
+        tab.writeBytes(4, rawField(49399797, list.toByteArray()));
+        return rawField(9, rawField(58173949, rawField(1, rawField(58174010, tab.toByteArray()))));
+    }
+
+    static byte[] highlightedCommentUnavailable() {
+        List<VideoListProto.AccountTabLink> links = new java.util.ArrayList<VideoListProto.AccountTabLink>();
+        links.add(browseLink(tr("Couldn't load this comment."), ICON_PIVOT_INBOX, null));
+        return linkPage("VTP_NOTIFICATION_COMMENT_ERROR", tr("Comments"), links);
     }
 
     /** The token the app sends back to ask for the comments of a video. */
