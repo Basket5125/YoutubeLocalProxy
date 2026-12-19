@@ -1447,7 +1447,7 @@ final class YoutubeiResponses {
             .ContentEntry.ContentData.ContentActualData creatorShelfPart(CreatorShelf creator, long now) {
         com.viitube.proxy.proto.ProtoWriter list = new com.viitube.proxy.proto.ProtoWriter();
         for (InnertubeEndpoint.Video video : creator.videos) {
-            list.writeBytes(1, rawField(120168182, creatorShelfVideo(video, now)));
+            list.writeBytes(1, rawField(120168182, creatorShelfVideo(video, creator.channelName, now)));
         }
         com.viitube.proxy.proto.ProtoWriter badge = new com.viitube.proxy.proto.ProtoWriter();
         badge.writeMessage(1, browseRuns(tr("Creator on the Rise")));
@@ -1467,12 +1467,13 @@ final class YoutubeiResponses {
         return tabContent().addSection(new VideoListProto.ItemSectionRenderer().addIcsContent(item));
     }
 
-    private static byte[] creatorShelfVideo(InnertubeEndpoint.Video video, long now) {
+    private static byte[] creatorShelfVideo(InnertubeEndpoint.Video video, String creatorName, long now) {
         com.viitube.proxy.proto.ProtoWriter card = new com.viitube.proxy.proto.ProtoWriter();
         String thumbnail = video.thumbnail.isEmpty()
                 ? "https://i.ytimg.com/vi/" + video.id + "/mqdefault.jpg" : video.thumbnail;
         card.writeMessage(2, browseThumbnails(thumbnail, 320, 180));
         card.writeMessage(3, browseRuns(video.title));
+        card.writeMessage(4, browseRuns(creatorName));
         String age = relativeTime(video.published, now);
         long views = parseCount(video.views);
         String metadata = views > 0 ? shortCount(views, "views") : "";

@@ -164,16 +164,18 @@ class CreatorShelfCheck {
         ProtoReader list = field(field(field(reader(raw), 50195462), 1), 88962895);
         ProtoReader card = field(field(list, 1), 120168182);
         check(text(card, 3).equals("Upload"), "video title");
+        check(text(card, 4).equals("Creator"), "creator below video title");
         card = field(field(list, 1), 120168182);
         check(text(card, 3).equals("Another upload"), "second card");
-        byte[] cardBytes = creatorShelfVideo(upload, 0);
+        check(text(card, 4).equals("Creator"), "creator on second card");
+        byte[] cardBytes = creatorShelfVideo(upload, shelf.channelName, 0);
         check(text(reader(cardBytes), 5).equals("1234 views · 2 days ago"), "video metadata");
         ProtoReader overlay = field(field(reader(cardBytes), 12), 121720768);
         check(text(overlay, 1).equals("4:00"), "duration overlay");
         ProtoReader watch = field(field(reader(cardBytes), 7), 48687757);
         check(watch.readTag() == 10 && watch.readString().equals(upload.id), "watch navigation");
         upload.views = "0";
-        check(text(reader(creatorShelfVideo(upload, 0)), 5).equals("2 days ago"), "unknown views omitted");
+        check(text(reader(creatorShelfVideo(upload, shelf.channelName, 0)), 5).equals("2 days ago"), "unknown views omitted");
 
         check(shouldLoadCreatorShelf(true, false, "", ""), "main trending enabled");
         check(!shouldLoadCreatorShelf(false, false, "", "")
