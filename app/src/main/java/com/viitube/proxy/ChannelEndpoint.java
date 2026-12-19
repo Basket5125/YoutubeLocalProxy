@@ -1115,7 +1115,7 @@ public class ChannelEndpoint implements Endpoint {
         for (int i = 0; choices != null && i < choices.length(); i++) {
             JSONObject item = choices.optJSONObject(i);
             if (item == null || textOf(item.optJSONObject("text")).isEmpty()) {
-                android.util.Log.w(TAG, "Cannot display a poll without text choices");
+                android.util.Log.w("ChannelEndpoint", "Cannot display a poll without text choices");
                 return null;
             }
             DummyPoll.Choice choice = new DummyPoll.Choice();
@@ -1126,7 +1126,7 @@ public class ChannelEndpoint implements Endpoint {
             parsed.choices.add(choice);
         }
         if (parsed.choices.size() < 2) {
-            android.util.Log.w(TAG, "Cannot display a poll with fewer than two choices");
+            android.util.Log.w("ChannelEndpoint", "Cannot display a poll with fewer than two choices");
             return null;
         }
         return parsed;
