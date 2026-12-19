@@ -2084,17 +2084,23 @@ public class YoutubeiEndpoint implements Endpoint {
             android.util.Log.w(TAG, "No 360p stream for " + videoId + ": " + info.error);
         }
         boolean watchLookupFailed = populateStoryboard(info, player, videoId, config, version, playable);
-        if ((version == 14 || version == 15) && playable) {
-            info.infoCards = InfoCards.fromPlayer(player);
-            if (player.optJSONObject("cards") == null && !watchLookupFailed) {
-                try {
-                    info.infoCards = InfoCards.fromPlayer(PlayerLookup.fetchInfoCardPlayer(videoId, config));
-                } catch (Exception e) {
-                    android.util.Log.w(TAG, "No info cards for " + videoId + ": " + e);
-                }
+        populateInfoCards(info, player, videoId, config, version, playable, watchLookupFailed);
+        return protobuf(YoutubeiResponses.player(info, version));
+    }
+
+    private static void populateInfoCards(YoutubeiResponses.PlayerInfo info, JSONObject player,
+                                          String videoId, Config config, int version,
+                                          boolean playable, boolean watchLookupFailed) {
+        if ((version != 14 && version != 15) || !playable) return;
+        info.infoCards = InfoCards.fromPlayer(player);
+        if (info.infoCards == null && !watchLookupFailed) {
+            try {
+                info.infoCards = InfoCards.fromPlayer(PlayerLookup.fetchInfoCardPlayer(videoId, config));
+            } catch (Exception e) {
+                android.util.Log.w(TAG, "Info card lookup failed for " + videoId + ": " + e);
             }
         }
-        return protobuf(YoutubeiResponses.player(info, version));
+        if (info.infoCards == null) android.util.Log.i(TAG, "No compatible video info cards for " + videoId);
     }
 
     private static boolean populateStoryboard(YoutubeiResponses.PlayerInfo info, JSONObject player,

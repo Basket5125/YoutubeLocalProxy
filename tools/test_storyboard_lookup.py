@@ -57,6 +57,7 @@ class StoryboardLookupCheck {
     static class YoutubeiResponses {
         static class PlayerInfo {
             String storyboardSpec = "";
+            Object infoCards;
             boolean isLiveContent;
             int lengthSeconds = 120;
         }
@@ -73,7 +74,13 @@ class StoryboardLookupCheck {
     "    static JSONObject fetchInfoCardPlayer(String videoId, Config config) throws Exception {",
 )) + """
     }
-""" + extract(endpoint, "    private static boolean populateStoryboard(") + """
+    static class InfoCards {
+        static Object fromPlayer(JSONObject player) {
+            return player.optJSONObject("videoCard");
+        }
+    }
+""" + extract(endpoint, "    private static boolean populateStoryboard(") + "\n" + \
+    extract(endpoint, "    private static void populateInfoCards(") + """
     static void check(boolean value, String message) {
         if (!value) throw new AssertionError(message);
     }
@@ -108,6 +115,25 @@ class StoryboardLookupCheck {
         info = new YoutubeiResponses.PlayerInfo();
         check(populateStoryboard(info, empty, "video", config, 14, true), "failed watch lookup");
         check(info.storyboardSpec.isEmpty(), "network failure leaves previews unavailable");
+        InnertubeEndpoint.fail = false;
+        JSONObject primary = new JSONObject().put("cards", new JSONObject());
+        JSONObject fallbackCard = new JSONObject();
+        InnertubeEndpoint.answer = new JSONObject().put("videoCard", fallbackCard);
+        int calls = InnertubeEndpoint.calls;
+        info = new YoutubeiResponses.PlayerInfo();
+        populateInfoCards(info, primary, "video", config, 14, true, false);
+        check(info.infoCards == fallbackCard && InnertubeEndpoint.calls == calls + 1,
+                "fallback even when playback response has unrelated cards");
+        calls = InnertubeEndpoint.calls;
+        info = new YoutubeiResponses.PlayerInfo();
+        populateInfoCards(info, InnertubeEndpoint.answer, "video", config, 14, true, false);
+        check(info.infoCards == fallbackCard && InnertubeEndpoint.calls == calls, "use playback card");
+        info = new YoutubeiResponses.PlayerInfo();
+        populateInfoCards(info, primary, "video", config, 12, true, false);
+        populateInfoCards(info, primary, "video", config, 14, false, false);
+        populateInfoCards(info, primary, "video", config, 14, true, true);
+        check(info.infoCards == null && InnertubeEndpoint.calls == calls,
+                "no lookup for unsupported, unplayable or failed watch requests");
     }
 }
 """
