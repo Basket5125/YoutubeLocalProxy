@@ -93,6 +93,22 @@ class DummyPollCheck {
     static String textValue(ProtoReader r, int number) throws Exception {
         return string(field(field(r, number), 1), 1);
     }
+    static boolean[] click(byte[] poll, boolean[] selected, int index) throws Exception {
+        ProtoReader options = read(poll);
+        ProtoReader option = null;
+        for (int i = 0; i <= index; i++) option = field(options, 2);
+        ProtoReader endpoint = field(field(option, selected[index] ? 10 : 9), 65929205);
+        ProtoReader update = field(field(endpoint, 2), 139609360);
+        int status = (int) integer(update, 1);
+        options = read(poll);
+        for (int i = 0; i <= index; i++) option = field(options, 2);
+        endpoint = field(field(option, selected[index] ? 10 : 9), 65929205);
+        update = field(field(endpoint, 2), 139609360);
+        int target = (int) integer(update, 3);
+        boolean[] result = new boolean[selected.length];
+        if (target != -1 && !(target == 0 && status == 10)) result[target] = true;
+        return result;
+    }
     public static void main(String[] args) throws Exception {
         JSONObject first = new JSONObject().put("text", text("Yes"))
                 .put("voteRatioIfSelected", 0.71).put("voteRatioIfNotSelected", 0.69);
@@ -114,27 +130,21 @@ class DummyPollCheck {
         ProtoReader endpoint = field(field(choice, 9), 65929205);
         check(string(endpoint, 1).equals(DummyPoll.ACTION), "dummy action token");
         choice = field(read(raw), 2);
-        ProtoReader update = field(field(field(choice, 9), 65929205), 2);
-        check(integer(field(update, 139609360), 1) == 10, "first choice uses native zero-index status");
-        choice = field(read(raw), 2);
-        update = field(field(field(choice, 9), 65929205), 2);
-        check(integer(field(update, 139609360), 3) == 0, "local selected choice");
+        boolean[] state = click(raw, new boolean[2], 0);
+        check(state[0] && !state[1], "first choice selects");
+        state = click(raw, state, 0);
+        check(!state[0] && !state[1], "first choice deselects");
+        state = click(raw, state, 1);
+        check(!state[0] && state[1], "second choice selects");
+        state = click(raw, state, 0);
+        check(state[0] && !state[1], "choosing another option switches selection");
+        state = click(raw, state, 1);
+        state = click(raw, state, 1);
+        check(!state[0] && !state[1], "second choice deselects");
         ProtoReader options = read(raw);
         field(options, 2);
         choice = field(options, 2);
         check(Math.abs(ratio(choice, 11) - .31) < 0.00001, "percentage text is parsed");
-        options = read(raw);
-        field(options, 2);
-        choice = field(options, 2);
-        update = field(field(field(choice, 9), 65929205), 2);
-        check(integer(field(update, 139609360), 1) == 20, "other choices use native voted status");
-        options = read(raw);
-        field(options, 2);
-        choice = field(options, 2);
-        update = field(field(field(choice, 9), 65929205), 2);
-        check(integer(field(update, 139609360), 3) == 1, "second selected choice");
-        choice = field(read(raw), 2);
-        field(field(choice, 10), 65929205);
         check(integer(read(poll.renderer()), 10) > integer(read(raw), 10), "fresh poll version");
         poll.choices.get(1).selected = Double.NaN;
         check(Math.abs(ratio(field(read(poll.renderer()), 2), 11) - .5) < 0.00001,

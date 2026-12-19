@@ -157,7 +157,6 @@ final class YoutubeiResponses {
         if ("Turn on Incognito".equals(english)) return "Włącz tryb incognito";
         if ("Terms & privacy policy".equals(english)) return "Warunki i polityka prywatności";
         if ("Help & feedback".equals(english)) return "Pomoc i opinie";
-        if ("Demo poll".equals(english)) return "Ankieta demonstracyjna";
         if ("Create".equals(english)) return "Utwórz";
         if ("Video".equals(english)) return "Film";
         if ("Live".equals(english)) return "Na żywo";
@@ -1655,7 +1654,6 @@ final class YoutubeiResponses {
         }
         boolean poll = isClient143853() && post.poll != null;
         String published = post.published;
-        if (poll) published += (published.isEmpty() ? "" : " \u00b7 ") + tr("Demo poll");
         boolean toolbar = !post.likeAction.isEmpty() && !post.dislikeAction.isEmpty();
         if (toolbar) {
             // The comment view's own row: like and dislike toggles with the like count next to

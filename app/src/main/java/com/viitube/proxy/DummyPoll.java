@@ -34,10 +34,9 @@ final class DummyPoll {
         return out.toByteArray();
     }
 
-    private static byte[] select(int index, String total) {
+    private static byte[] action(int index, String total) {
         ProtoWriter update = new ProtoWriter();
-        // The native updater treats index zero as selected only with NO_VOTE (10).
-        update.writeInt32(1, index == 0 ? 10 : 20);
+        update.writeInt32(1, index < 0 ? 10 : 20);
         if (!total.isEmpty()) update.writeBytes(2, text(total));
         update.writeInt32(3, index);
         ProtoWriter endpoint = new ProtoWriter();
@@ -59,9 +58,8 @@ final class DummyPoll {
             double notSelected = hasRatios ? choice.notSelected : fallback;
             ProtoWriter option = new ProtoWriter();
             option.writeBytes(1, text(choice.text));
-            byte[] action = select(i, totalVotes);
-            option.writeBytes(9, action);
-            option.writeBytes(10, action);
+            option.writeBytes(9, action(i, totalVotes));
+            option.writeBytes(10, action(-1, totalVotes));
             option.writeFixed64(11, Double.doubleToLongBits(selected));
             option.writeBytes(12, text(Math.round(selected * 100) + "%"));
             option.writeFixed64(13, Double.doubleToLongBits(notSelected));

@@ -173,6 +173,9 @@ class Comments2019Check {
         postRenderer = field(field(reader(communityPost(post).toByteArray()), 1), 62285947);
         check(integer(postRenderer, 42) == 10, "demo poll starts unselected");
         postRenderer = field(field(reader(communityPost(post).toByteArray()), 1), 62285947);
+        check(string(field(field(postRenderer, 5), 1), 1).equals(post.published),
+                "poll byline contains no demo label");
+        postRenderer = field(field(reader(communityPost(post).toByteArray()), 1), 62285947);
         field(field(postRenderer, 24), 99391126);
         modern = false;
         check(!has(field(field(reader(communityPost(post).toByteArray()), 1), 62285947), 59),
