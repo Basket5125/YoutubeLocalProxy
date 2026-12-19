@@ -2838,6 +2838,12 @@ public final class VideoListProto {
             private final java.util.List<VideoListProto.VideoWithContextRenderer> mFeedVideo = new java.util.ArrayList<VideoListProto.VideoWithContextRenderer>();
             private byte[] mBackgroundPromo;
             private byte[] mCompactList;
+            private byte[] mNotification;
+            public IcsContents setNotification(byte[] value) {
+                if (value == null) throw new NullPointerException("notification");
+                mNotification = value;
+                return this;
+            }
             public IcsContents setBackgroundPromo(byte[] value) {
                 if (value == null) throw new NullPointerException("backgroundPromo");
                 mBackgroundPromo = value;
@@ -2924,6 +2930,7 @@ public final class VideoListProto {
                 for (int i = 0; i < mFeedVideo.size(); i++) writer.writeMessage(89018663, mFeedVideo.get(i));
                 if (mBackgroundPromo != null) writer.writeBytes(94317419, mBackgroundPromo);
                 if (mCompactList != null) writer.writeBytes(48602820, mCompactList);
+                if (mNotification != null) writer.writeBytes(65099882, mNotification);
             }
 
             @Override
@@ -2970,6 +2977,10 @@ public final class VideoListProto {
                         case 48602820:
                             if ((tag & 7) != 2) { reader.skip(tag); break; }
                             mCompactList = reader.readBytes();
+                            break;
+                        case 65099882:
+                            if ((tag & 7) != 2) { reader.skip(tag); break; }
+                            mNotification = reader.readBytes();
                             break;
                         default:
                             reader.skip(tag);

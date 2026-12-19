@@ -911,14 +911,28 @@ public class YoutubeiEndpoint implements Endpoint {
                     feedCards, feedCards ? feedAvatars(videos, config) : NO_AVATARS));
         }
         if (id.equals("FEproxy_inbox") && version >= 14) {
-            return protobuf(YoutubeiResponses.inbox());
+            if (!YouTubeAuth.signedIn()) return protobuf(YoutubeiResponses.notificationsSignIn());
+            try {
+                return protobuf(YoutubeiResponses.inbox(InnertubeEndpoint.notifications(config),
+                        "No notifications."));
+            } catch (Exception error) {
+                android.util.Log.w(TAG, "Could not load notifications", error);
+                return protobuf(YoutubeiResponses.inbox(
+                        java.util.Collections.<InnertubeEndpoint.Notification>emptyList(),
+                        "Couldn't load notifications."));
+            }
         }
         if (id.startsWith("FEnotifications_inbox")) {
             if (!YouTubeAuth.signedIn()) return protobuf(YoutubeiResponses.notificationsSignIn());
-            // The account's video notifications, also reached from the 10.x Account tab.
-            List<InnertubeEndpoint.Video> videos = InnertubeEndpoint.notifications(config);
-            return protobuf(YoutubeiResponses.videoList(id, YoutubeiResponses.tr("Notifications"), videos, now,
-                    false, NO_AVATARS));
+            try {
+                return protobuf(YoutubeiResponses.notificationList(InnertubeEndpoint.notifications(config),
+                        "No notifications."));
+            } catch (Exception error) {
+                android.util.Log.w(TAG, "Could not load notifications", error);
+                return protobuf(YoutubeiResponses.notificationList(
+                        java.util.Collections.<InnertubeEndpoint.Notification>emptyList(),
+                        "Couldn't load notifications."));
+            }
         }
         if (id.equals(YoutubeiResponses.ALL_CHANNELS) && YouTubeAuth.signedIn()) {
             // "ALL" of the Subscriptions bar: every subscribed channel.

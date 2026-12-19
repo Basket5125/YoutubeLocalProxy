@@ -1912,47 +1912,66 @@ public class InnertubeEndpoint implements Endpoint {
         }
     }
 
-    /**
-     * The signed-in account's notification inbox (the bell of youtube.com), as videos: each
-     * notificationRenderer gives its video, message as the title and the time it was sent.
-     */
-    static List<Video> notifications(Config config) {
-        List<Video> videos = new ArrayList<Video>();
-        if (!YouTubeAuth.signedIn()) return videos;
-        try {
-            JSONObject response = post("notification/get_notification_menu", context(config)
-                    .put("notificationsMenuRequestType", "NOTIFICATIONS_MENU_REQUEST_TYPE_INBOX"), config);
-            collectNotifications(response, videos);
-        } catch (Exception e) {
-            android.util.Log.w("YouTubeAuth", "notifications failed: " + e);
-        }
-        return videos;
+    static final class Notification {
+        String id = "", message = "", time = "", avatar = "", thumbnail = "";
+        String videoId = "", browseId = "";
     }
 
-    private static void collectNotifications(Object node, List<Video> out) {
+    static List<Notification> notifications(Config config) throws Exception {
+        List<Notification> notifications = new ArrayList<Notification>();
+        if (!YouTubeAuth.signedIn()) return notifications;
+        JSONObject response = post("notification/get_notification_menu", context(config)
+                .put("notificationsMenuRequestType", "NOTIFICATIONS_MENU_REQUEST_TYPE_INBOX"), config);
+        collectNotifications(response, notifications, new java.util.HashSet<String>());
+        return notifications;
+    }
+
+    private static void collectNotifications(Object node, List<Notification> out, java.util.Set<String> seen) {
+        if (out.size() >= 40) return;
         if (node instanceof JSONArray) {
             JSONArray array = (JSONArray) node;
-            for (int i = 0; i < array.length(); i++) collectNotifications(array.opt(i), out);
+            for (int i = 0; i < array.length() && out.size() < 40; i++)
+                collectNotifications(array.opt(i), out, seen);
             return;
         }
         if (!(node instanceof JSONObject)) return;
         JSONObject object = (JSONObject) node;
         JSONObject renderer = object.optJSONObject("notificationRenderer");
         if (renderer != null) {
-            JSONObject watch = renderer.optJSONObject("navigationEndpoint");
-            watch = watch == null ? null : watch.optJSONObject("watchEndpoint");
-            String id = watch == null ? "" : watch.optString("videoId", "");
-            if (!id.isEmpty()) {
-                Video video = new Video();
-                video.id = id;
-                video.title = text(renderer.optJSONObject("shortMessage"));
-                video.published = text(renderer.optJSONObject("sentTimeText"));
-                out.add(video);
+            Notification item = new Notification();
+            item.id = renderer.optString("notificationId", "");
+            item.message = text(renderer.optJSONObject("shortMessage"));
+            item.time = text(renderer.optJSONObject("sentTimeText"));
+            item.avatar = thumbnailUrl(renderer.optJSONObject("thumbnail"));
+            item.thumbnail = thumbnailUrl(renderer.optJSONObject("videoThumbnail"));
+            JSONObject endpoint = renderer.optJSONObject("navigationEndpoint");
+            if (endpoint != null) {
+                JSONObject watch = endpoint.optJSONObject("watchEndpoint");
+                if (watch == null) watch = endpoint.optJSONObject("reelWatchEndpoint");
+                if (watch != null) item.videoId = watch.optString("videoId", "");
+                JSONObject browse = endpoint.optJSONObject("browseEndpoint");
+                if (browse != null) item.browseId = browse.optString("browseId", "");
+                JSONObject metadata = endpoint.optJSONObject("commandMetadata");
+                JSONObject web = metadata == null ? null : metadata.optJSONObject("webCommandMetadata");
+                String url = web == null ? "" : web.optString("url", "");
+                if (!isValidVideoId(item.videoId)) {
+                    java.util.regex.Matcher match = java.util.regex.Pattern
+                            .compile("(?:[?&]v=|/shorts/)([A-Za-z0-9_-]{11})").matcher(url);
+                    item.videoId = match.find() ? match.group(1) : "";
+                }
+                if (item.browseId.isEmpty()) {
+                    java.util.regex.Matcher match = java.util.regex.Pattern
+                            .compile("/channel/(UC[A-Za-z0-9_-]{22})").matcher(url);
+                    if (match.find()) item.browseId = match.group(1);
+                }
             }
+            if (!item.browseId.matches("(UC[A-Za-z0-9_-]{22}|VL[A-Za-z0-9_-]+)")) item.browseId = "";
+            String key = item.id.isEmpty() ? item.message + "|" + item.time : item.id;
+            if (!item.message.isEmpty() && seen.add(key)) out.add(item);
             return;
         }
         java.util.Iterator<String> keys = object.keys();
-        while (keys.hasNext()) collectNotifications(object.opt(keys.next()), out);
+        while (keys.hasNext() && out.size() < 40) collectNotifications(object.opt(keys.next()), out, seen);
     }
 
     private static final long ACCOUNT_FEED_TTL = 2L * 60 * 1000;
