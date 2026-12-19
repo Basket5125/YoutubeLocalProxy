@@ -37,7 +37,8 @@ class Comments2019Check {
     static class InnertubeEndpoint {
         static boolean isValidVideoId(String id) { return id.matches("[A-Za-z0-9_-]{11}"); }
         static class Video {
-            String id = "abcdefghijk", title = "Attached video", channelAvatar = "";
+            String id = "abcdefghijk", title = "Attached video", channelAvatar = "",
+                channel = "Channel", published = "1 day ago", views = "12 views", duration = "0:21";
         }
         static class Comment {
             String id = "Ugz123", videoId = "abcdefghijk", author = "Creator",
@@ -75,15 +76,21 @@ class Comments2019Check {
     }
     static String avatarOrDefault(String s) { return s.isEmpty() ? "avatar" : s; }
     static String hqThumbnail(String id) { return "https://i.ytimg.com/vi/" + id + "/hqdefault.jpg"; }
+    static String maxresThumbnail(String id) { return "https://i.ytimg.com/vi/" + id + "/maxresdefault.jpg"; }
+    static String lengthText(String value) { return value; }
+    static class NotificationCommentPage {
+        String video, comment;
+        NotificationCommentPage(String video, String post, String comment) {
+            this.video = video; this.comment = comment;
+        }
+        boolean valid() { return !comment.isEmpty(); }
+        String browseId() { return "target:" + video + ":" + comment; }
+    }
     static VideoListProto.TextRuns browseRuns(String text) {
         return new VideoListProto.TextRuns().addRun(new VideoListProto.TextRuns.TextRun().setText(text));
     }
     static VideoListProto.CompactVideoRenderer browseVideo(InnertubeEndpoint.Video video, String avatar, long now) {
-        return new VideoListProto.CompactVideoRenderer().setVideoId(video.id)
-                .setTitleData(browseRuns(video.title))
-                .setThumblist(browseThumbnails(hqThumbnail(video.id), 480, 360))
-                .setNavData(new VideoListProto.NavigationData().setNavProperties(
-                        new VideoListProto.NavigationData.NavData().setNavId(video.id)));
+        return new VideoListProto.CompactVideoRenderer().setVideoId(video.id);
     }
     static VideoListProto.BrowseNavigation browseNavigation(String id, String params, String url) {
         return new VideoListProto.BrowseNavigation();
@@ -102,6 +109,7 @@ class Comments2019Check {
     "    private static byte[] postMenu(",
     "    private static VideoListProto.TextRuns postRuns(",
     "    private static VideoListProto.CommunityPostThreadRenderer communityPost(",
+    "    private static byte[] communityVideo(",
     "    private static byte[] postActionButtons(",
     "    private static AndroidFullNextProto.ButtonEndpoint nativeShareEndpoint(",
     "    private static byte[] actionButtons(",
@@ -114,6 +122,8 @@ class Comments2019Check {
     "    private static AndroidFullNextProto.Thumbnails nextThumbnails(",
     "    private static AndroidFullNextProto.BrowseNavigation nextChannelNavigation(",
     "    private static AndroidFullNextProto.CommentThreadRenderer commentThread(",
+    "    private static void highlightComment(",
+    "    private static AndroidFullNextProto.CommentThreadRenderer watchCommentThread(",
     "    private static String viewReplies(",
     "    private static AndroidFullNextProto.CommentRenderer commentRenderer(\n"
     "            InnertubeEndpoint.Comment comment, long now, byte[] replyEndpoint,",
@@ -229,14 +239,21 @@ class Comments2019Check {
         check(integer(field(postRenderer, 59), 1) == 1, "text-only post uses the native style");
         post.video = new InnertubeEndpoint.Video();
         ProtoReader attachedVideo = field(field(field(field(reader(communityPost(post).toByteArray()), 1),
-                62285947), 24), 50630979);
+                62285947), 24), 50577878);
         check(string(attachedVideo, 1).equals(post.video.id), "community video id");
         attachedVideo = field(field(field(field(reader(communityPost(post).toByteArray()), 1),
-                62285947), 24), 50630979);
+                62285947), 24), 50577878);
         check(string(field(field(attachedVideo, 3), 1), 1).equals(post.video.title), "community video title");
         attachedVideo = field(field(field(field(reader(communityPost(post).toByteArray()), 1),
+                62285947), 24), 50577878);
+        field(attachedVideo, 9);
+        modern = false;
+        CLIENT_VERSION_FULL.set("15.33.35");
+        attachedVideo = field(field(field(field(reader(communityPost(post).toByteArray()), 1),
                 62285947), 24), 50630979);
-        field(attachedVideo, 8);
+        check(string(attachedVideo, 1).equals(post.video.id), "unverified clients retain compact attachment");
+        modern = true;
+        CLIENT_VERSION_FULL.remove();
         post.video = null;
         post.poll = new DummyPoll();
         postRenderer = field(field(reader(communityPost(post).toByteArray()), 1), 62285947);
@@ -289,11 +306,12 @@ class Comments2019Check {
         ProtoReader contextSection = field(field(field(field(commentList, 1), 50195462), 1), 207007878);
         check(string(field(field(contextSection, 1), 1), 1)
                 .equals("Comments on \\"The video\\""), "native video comment context");
-        check(has(contextSection, 2), "video thumbnail");
+        field(contextSection, 2);
+        ProtoReader watchContext = field(field(contextSection, 3), 48687757);
+        check(string(watchContext, 1).equals(c.videoId), "context opens video");
+        check(string(watchContext, 5).equals("target:" + c.videoId + ":" + c.id),
+                "context passes linked comment to video");
         ProtoReader highlightedSection = field(field(commentList, 1), 50195462);
-        ProtoReader guidance = field(field(field(highlightedSection, 5), 105977417), 23);
-        check(string(field(guidance, 1), 1).startsWith("Remember to keep comments"),
-                "native comments guidelines header");
         ProtoReader highlightedRow = field(field(highlightedSection, 1), 62285833);
         ProtoReader highlightedComment = field(field(highlightedRow, 1), 62285947);
         check(string(field(field(highlightedComment, 4), 1), 1).equals(c.text), "highlighted comment text");
@@ -303,6 +321,10 @@ class Comments2019Check {
         ProtoReader regularComment = field(field(regular, 1), 62285947);
         check(string(field(field(regularComment, 4), 1), 1).equals(other.text), "additional comment");
         check(!has(regularComment, 12), "additional comment not highlighted");
+        ProtoReader noGuidelines = field(field(field(field(field(field(reader(highlighted), 9),
+                58173949), 1), 58174010), 4), 49399797);
+        field(noGuidelines, 1);
+        check(!has(field(field(noGuidelines, 1), 50195462), 5), "guidelines notice removed");
         check(string(field(field(commentList, 2), 52047593), 1).equals("next-page"), "continuation");
         byte[] highlightedReply = highlightedCommentPage(c, "", "", true, java.util.Collections.emptyList(), 0, "", true, false);
         ProtoReader replyList = field(field(field(field(field(reader(highlightedReply), 9), 58173949), 1), 58174010), 4);
@@ -310,6 +332,13 @@ class Comments2019Check {
         ProtoReader replySection = field(field(replyList, 1), 50195462);
         ProtoReader replyComment = field(field(field(field(replySection, 1), 62285833), 1), 62285947);
         check(string(field(field(replyComment, 12), 1), 1).equals("Highlighted reply"), "native reply badge");
+        c.id = "Ugz123.reply";
+        ProtoReader watchComment = field(field(reader(watchCommentThread(c, 0, c.id).toByteArray()), 1), 62285947);
+        check(string(field(field(watchComment, 12), 1), 1).equals("Highlighted reply"),
+                "watch comments show native linked reply badge");
+        watchComment = field(field(reader(watchCommentThread(c, 0, "another").toByteArray()), 1), 62285947);
+        check(!has(watchComment, 12), "other watch comments remain unhighlighted");
+        c.id = "Ugz123";
         byte[] nextPage = highlightedCommentPage(null, "", "", false,
                 java.util.Arrays.asList(other), 0, "", false, false);
         ProtoReader nextList = field(field(reader(nextPage), 10), 49399797);

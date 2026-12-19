@@ -1753,8 +1753,12 @@ final class YoutubeiResponses {
             renderer.setPoll(true);
             renderer.addRawField(24, rawField(99391126, post.poll.renderer()));
         } else if (post.video != null) {
-            renderer.addRawField(24, rawField(50630979,
-                    browseVideo(post.video, post.video.channelAvatar, System.currentTimeMillis()).toByteArray()));
+            if (supportsNativeCommunityPosts()) {
+                renderer.addRawField(24, rawField(50577878, communityVideo(post.video)));
+            } else {
+                renderer.addRawField(24, rawField(50630979,
+                        browseVideo(post.video, post.video.channelAvatar, System.currentTimeMillis()).toByteArray()));
+            }
         } else if (!post.image.isEmpty()) {
             VideoListProto.CommunityPostRenderer.Attachment.Image image =
                     new VideoListProto.CommunityPostRenderer.Attachment.Image()
@@ -1773,6 +1777,26 @@ final class YoutubeiResponses {
         }
         return new VideoListProto.CommunityPostThreadRenderer().setPost(
                 new VideoListProto.CommunityPostThreadRenderer.PostWrapper().setPost(renderer));
+    }
+
+    private static byte[] communityVideo(InnertubeEndpoint.Video video) {
+        com.viitube.proxy.proto.ProtoWriter card = new com.viitube.proxy.proto.ProtoWriter();
+        card.writeString(1, video.id);
+        card.writeMessage(2, new VideoListProto.Thumbnails()
+                .addThumb(new VideoListProto.Thumbnails.Thumbnail()
+                        .setUrl(maxresThumbnail(video.id)).setWidth(1280).setHeight(720))
+                .addThumb(new VideoListProto.Thumbnails.Thumbnail()
+                        .setUrl(hqThumbnail(video.id)).setWidth(480).setHeight(360)));
+        card.writeMessage(3, browseRuns(video.title));
+        if (!video.channel.isEmpty()) card.writeMessage(4, browseRuns(video.channel));
+        if (!video.published.isEmpty()) {
+            card.writeMessage(5, browseRuns(relativeTime(video.published, System.currentTimeMillis())));
+        }
+        if (!video.views.isEmpty()) card.writeMessage(6, browseRuns(video.views));
+        if (!video.duration.isEmpty()) card.writeMessage(7, browseRuns(lengthText(video.duration)));
+        card.writeMessage(9, new VideoListProto.NavigationData().setNavProperties(
+                new VideoListProto.NavigationData.NavData().setNavId(video.id)));
+        return card.toByteArray();
     }
 
     // A post's row of the comment view (12.45.56): commentRenderer acey field 10 = union acec
@@ -2738,7 +2762,7 @@ final class YoutubeiResponses {
     static byte[] next(InnertubeEndpoint.WatchPage page, long now, int clientMajorVersion,
                        String relatedToken, String commentsToken,
                        List<InnertubeEndpoint.Comment> comments, boolean plusComments,
-                       Queue queue) {
+                       Queue queue, String highlightedId) {
         InnertubeEndpoint.Video video = page.video;
         String channelId = video.channelId;
         long views = parseCount(video.views);
@@ -2817,7 +2841,8 @@ final class YoutubeiResponses {
                     commentSection = nextSection().setSectionHeader(sortable
                             ? commentsHeader(video.id, false) : commentsTitleHeader());
             for (InnertubeEndpoint.Comment comment : comments) {
-                commentSection.addContent(nextSectionContents().addCommentThread(commentThread(comment, now)));
+                commentSection.addContent(nextSectionContents().addCommentThread(
+                        watchCommentThread(comment, now, highlightedId)));
             }
             if (sortable && commentsToken != null && !commentsToken.isEmpty()) {
                 commentSection.addCommentRequest(commentRequest(commentsToken));
@@ -2940,6 +2965,20 @@ final class YoutubeiResponses {
             com.viitube.proxy.proto.ProtoWriter renderer = new com.viitube.proxy.proto.ProtoWriter(); // acez
             renderer.writeBytes(8, rawField(65153809, button.toByteArray()));
             thread.setRawReplies(rawField(65060753, renderer.toByteArray()));
+        }
+        return thread;
+    }
+
+    private static void highlightComment(AndroidFullNextProto.CommentThreadRenderer thread, boolean reply) {
+        thread.getComment().getComment().addRawField(12,
+                formattedBytes(tr(reply ? "Highlighted reply" : "Highlighted comment")));
+    }
+
+    private static AndroidFullNextProto.CommentThreadRenderer watchCommentThread(
+            InnertubeEndpoint.Comment comment, long now, String highlightedId) {
+        AndroidFullNextProto.CommentThreadRenderer thread = commentThread(comment, now);
+        if (!highlightedId.isEmpty() && highlightedId.equals(comment.id)) {
+            highlightComment(thread, highlightedId.indexOf('.') >= 0);
         }
         return thread;
     }
@@ -3169,29 +3208,21 @@ final class YoutubeiResponses {
             context.writeBytes(1, formattedBytes(label));
             if (InnertubeEndpoint.isValidVideoId(videoId)) {
                 context.writeMessage(2, browseThumbnails(hqThumbnail(videoId), 480, 270));
-                context.writeMessage(3, new VideoListProto.NavigationData().setNavProperties(
-                        new VideoListProto.NavigationData.NavData().setNavId(videoId)));
+                com.viitube.proxy.proto.ProtoWriter watch = new com.viitube.proxy.proto.ProtoWriter();
+                watch.writeString(1, videoId);
+                if (comment != null) {
+                    NotificationCommentPage target = new NotificationCommentPage(videoId, "", comment.id);
+                    if (target.valid()) watch.writeString(5, target.browseId());
+                }
+                context.writeBytes(3, rawField(48687757, watch.toByteArray()));
             }
             list.writeBytes(1, rawField(50195462,
                     rawField(1, rawField(207007878, context.toByteArray()))));
         }
         com.viitube.proxy.proto.ProtoWriter section = new com.viitube.proxy.proto.ProtoWriter();
         if (first) {
-            VideoListProto.TextRuns guidance = new VideoListProto.TextRuns()
-                    .addRun(new VideoListProto.TextRuns.TextRun().setText(
-                            tr("Remember to keep comments respectful and to follow our ")))
-                    .addRun(new VideoListProto.TextRuns.TextRun().setText(tr("Community Guidelines"))
-                            .setNavigation(new VideoListProto.BrowseNavigation().setUrl(
-                                    new VideoListProto.BrowseNavigation.UrlData().setUrl(
-                                            "https://www.youtube.com/howyoutubeworks/policies/community-guidelines/"))));
-            // Native comments header displays field 23 on its themed notice background.
-            section.writeBytes(5, rawField(105977417, rawField(23, guidance.toByteArray())));
-        }
-        if (first) {
             AndroidFullNextProto.CommentThreadRenderer highlighted = commentThread(comment, now);
-            // Comment renderer field 12 binds to the client's linked-comment badge.
-            highlighted.getComment().getComment().addRawField(12,
-                    formattedBytes(tr(reply ? "Highlighted reply" : "Highlighted comment")));
+            highlightComment(highlighted, reply);
             section.writeBytes(1, rawField(62285833, highlighted.toByteArray()));
         }
         for (InnertubeEndpoint.Comment other : comments) {

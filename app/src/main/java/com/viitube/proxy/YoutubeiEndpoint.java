@@ -1618,12 +1618,14 @@ public class YoutubeiEndpoint implements Endpoint {
         // request is the playlist, field 7 the place in it.
         String playlistId = "";
         int playlistIndex = 0;
+        NotificationCommentPage linkedComment = null;
         try {
             AndroidNextRequestProto.Root watch = AndroidNextRequestProto.Root.parseFrom(body);
             playlistId = watch.getPlaylistId();
             playlistIndex = watch.getPlaylistIndex();
+            linkedComment = NotificationCommentPage.fromWatchParams(videoId, watch.getParams());
         } catch (IOException e) {
-            android.util.Log.i(TAG, "next request without playlist fields: " + e);
+            android.util.Log.w(TAG, "Could not read watch request parameters", e);
         }
         String key = "next10_" + videoId + (slim ? "_v12" : version < 11 ? "_v10" : "") + (withComments ? "_c" : "")
                 + (plusComments ? "_plus" : "")
@@ -1636,7 +1638,8 @@ public class YoutubeiEndpoint implements Endpoint {
         if (YouTubeAuth.signedIn()) {
             key += "_s" + AccountActions.subscriptionsVersion() + "_r" + AccountActions.ratingsVersion();
         }
-        byte[] cached = YouTubeAuth.signedIn() && withComments ? null : cached(context, key, 10L * 60 * 1000);
+        byte[] cached = linkedComment != null || YouTubeAuth.signedIn() && withComments
+                ? null : cached(context, key, 10L * 60 * 1000);
         if (cached != null) return protobuf(cached);
         // Loaded next to the watch page, not after it, and only waited for briefly: a video
         // whose comments are slow still opens at once, without them. Off unless the settings
@@ -1656,6 +1659,23 @@ public class YoutubeiEndpoint implements Endpoint {
                 android.util.Log.i(TAG, "Comments of " + videoId + " were not ready: " + e);
             }
         }
+        int ordinaryCount = comments.size();
+        String highlightedId = "";
+        if (withComments && linkedComment != null) {
+            try {
+                InnertubeEndpoint.Comment selected = InnertubeEndpoint.notificationComment(linkedComment, config).comment;
+                List<InnertubeEndpoint.Comment> combined = new ArrayList<InnertubeEndpoint.Comment>();
+                combined.add(selected);
+                for (InnertubeEndpoint.Comment comment : comments) {
+                    if (!linkedComment.commentId.equals(comment.id)) combined.add(comment);
+                }
+                comments = combined;
+                highlightedId = linkedComment.commentId;
+                InnertubeEndpoint.completeCommentCreatorAvatars(videoId, comments);
+            } catch (Exception e) {
+                android.util.Log.w(TAG, "Could not load linked watch comment", e);
+            }
+        }
         boolean namesReady = !YoutubeiResponses.isClient143853() || resolveCommentNames(comments, config);
         // With comments switched on the token of the list belongs to them from the start, even
         // when the first ones were too slow to arrive: a list that still carried the token of
@@ -1666,12 +1686,13 @@ public class YoutubeiEndpoint implements Endpoint {
         // apps continue them as the end of the watch page's list.
         boolean sortable = version >= YoutubeiResponses.PIVOT_BAR_VERSION;
         String moreComments = !withComments ? ""
-                : continuationToken(sortable ? SECTION_COMMENTS_TOKEN : COMMENTS_TOKEN, comments.size(), videoId);
+                : continuationToken(sortable ? SECTION_COMMENTS_TOKEN : COMMENTS_TOKEN, ordinaryCount,
+                        highlightedId.isEmpty() ? videoId : videoId + "|" + linkedComment.browseId());
         YoutubeiResponses.Queue queue = queue(videoId, playlistId, playlistIndex, config);
         byte[] answer = YoutubeiResponses.next(page, System.currentTimeMillis(), version,
-                relatedToken, moreComments, comments, plusComments, queue);
+                relatedToken, moreComments, comments, plusComments, queue, highlightedId);
         preload(context, config, videoId, page, queue);
-        if (!(YouTubeAuth.signedIn() && withComments) && !page.video.title.isEmpty() && commentsReady && namesReady
+        if (linkedComment == null && !(YouTubeAuth.signedIn() && withComments) && !page.video.title.isEmpty() && commentsReady && namesReady
                 && (!YoutubeiResponses.isClient143853() || page.metadataReady)) {
             store(context, key, answer);
         }
@@ -1722,31 +1743,42 @@ public class YoutubeiEndpoint implements Endpoint {
     /** The comments of a video, which the app asks for with the token of its watch page. */
     private NanoHTTPD.Response commentsContinuation(String[] token, Config config, Context context)
             throws Exception {
-        String videoId = token[2];
+        String argument = token[2];
+        int separator = argument.indexOf('|');
+        String videoId = separator < 0 ? argument : argument.substring(0, separator);
         if (!InnertubeEndpoint.isValidVideoId(videoId)) return protobuf(new byte[0]);
+        String highlightedId = "";
+        if (separator >= 0) {
+            NotificationCommentPage target = NotificationCommentPage.fromWatchParams(
+                    videoId, argument.substring(separator + 1));
+            if (target == null) throw new IOException("Invalid linked comment continuation");
+            highlightedId = target.commentId;
+        }
         int offset = tokenOffset(token);
         boolean newest = NEWEST_COMMENTS_TOKEN.equals(token[0]);
         String key = "comments_" + videoId + "_" + offset + "_" + token[0]
                 + (YoutubeiResponses.isClient143853() ? "_2019v11" : "")
                 + (YouTubeAuth.signedIn() ? "_a" : "");
-        byte[] cached = YouTubeAuth.signedIn() ? null : cached(context, key, 15L * 60 * 1000);
+        byte[] cached = YouTubeAuth.signedIn() || !highlightedId.isEmpty()
+                ? null : cached(context, key, 15L * 60 * 1000);
         if (cached != null) return protobuf(cached);
         android.util.Log.i(TAG, "comments of " + videoId + " from " + offset);
         List<InnertubeEndpoint.Comment> loaded = InnertubeEndpoint.comments(videoId,
                 offset + COMMENT_PAGE, config, newest, YoutubeiResponses.isClient143853());
         List<InnertubeEndpoint.Comment> page = new ArrayList<InnertubeEndpoint.Comment>();
-        for (int i = offset; i < loaded.size() && page.size() < COMMENT_PAGE; i++) {
-            page.add(loaded.get(i));
+        int end = Math.min(loaded.size(), offset + COMMENT_PAGE);
+        for (int i = offset; i < end; i++) {
+            if (!highlightedId.equals(loaded.get(i).id)) page.add(loaded.get(i));
         }
         InnertubeEndpoint.completeCommentCreatorAvatars(videoId, page);
         boolean namesReady = !YoutubeiResponses.isClient143853() || resolveCommentNames(page, config);
         // YouTube is asked, not the page that was just read: a page filled to the last comment
         // still has more behind it, and the list would otherwise end there.
-        boolean more = InnertubeEndpoint.hasMoreComments(videoId, offset + page.size(), newest);
+        boolean more = InnertubeEndpoint.hasMoreComments(videoId, end, newest);
         boolean inSection = !COMMENTS_TOKEN.equals(token[0]);
         String next = nextToken(newest ? NEWEST_COMMENTS_TOKEN
                         : inSection ? SECTION_COMMENTS_TOKEN : COMMENTS_TOKEN,
-                offset, page.size(), more, videoId);
+                offset, end - offset, more, argument);
         // The comments' own section continues with its own continuation; the first page of a sort
         // choice replaces its contents and header.
         boolean reload = offset == 0 && (NEWEST_COMMENTS_TOKEN.equals(token[0])
@@ -1755,11 +1787,12 @@ public class YoutubeiEndpoint implements Endpoint {
                 ? YoutubeiResponses.commentsSection(page, System.currentTimeMillis(), next,
                         reload ? videoId : null, newest)
                 : YoutubeiResponses.commentsContinuation(page, System.currentTimeMillis(), next);
-        if (!YouTubeAuth.signedIn() && !page.isEmpty() && namesReady) store(context, key, answer);
+        if (!YouTubeAuth.signedIn() && highlightedId.isEmpty() && !page.isEmpty() && namesReady)
+            store(context, key, answer);
         // The page after this one is read while this one is on screen, so the list does not stop
         // to wait for it when it is scrolled on.
         if (!next.isEmpty()) {
-            PREFETCHERS.execute(new CommentsPrefetch(videoId, offset + page.size() + COMMENT_PAGE,
+            PREFETCHERS.execute(new CommentsPrefetch(videoId, end + COMMENT_PAGE,
                     newest, config));
         }
         return protobuf(answer);

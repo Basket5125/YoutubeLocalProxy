@@ -255,6 +255,7 @@ These apps ignore two of the messages the 2015-2016 apps used, so they are answe
   out. The notification menu can hide a row locally until the proxy account is signed in again.
   Notifications linking to a video or community-post comment open a native Comments page with the
   linked comment or reply highlighted when YouTube returns it, followed by the remaining comments.
+  Opening the video from that page carries the highlight into its comments.
   Friends and Learn more are placeholders; private messages are no longer
   supported by YouTube. When a video supplies compatible storyboard
   data, version 14 can also show seek-preview thumbnails; if the playback response omits it, the
@@ -535,7 +536,7 @@ On 14.38.53 and 15.33.34 the native post display style selects the larger action
 full-width image presentation, including the picture badge. On 14.38.53, supported images have
 rounded corners on Android 5.1 and later.
 Post images keep YouTube's supplied width and height. Signed-out posts use the native action row,
-with like and dislike prompting sign-in. Posts can also display native video attachments that
+with like and dislike prompting sign-in. Posts can also display large native video attachments that
 open the attached video.
 Text polls are simulated: selecting an option only changes the local display and never
 submits a vote. Percentages use YouTube's supplied ratios when available, or equal placeholders

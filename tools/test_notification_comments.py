@@ -71,6 +71,14 @@ class NotificationCommentCheck {
         NotificationCommentPage parsed = NotificationCommentPage.parse(video.browseId());
         check(parsed.videoId.equals(video.videoId) && parsed.commentId.equals(video.commentId),
                 "video reply target round-trip");
+        check(NotificationCommentPage.fromWatchParams(video.videoId, video.browseId()).commentId.equals(video.commentId),
+                "watch params preserve linked comment");
+        check(NotificationCommentPage.fromWatchParams(video.videoId, "ordinary") == null,
+                "ordinary watch params do not highlight");
+        try {
+            NotificationCommentPage.fromWatchParams("other123456", video.browseId());
+            throw new AssertionError("mismatched watch video accepted");
+        } catch (IOException expected) { }
         check(!new NotificationCommentPage("bad", "", "Ugx123").valid(), "invalid video rejected");
         check(!new NotificationCommentPage("abcdefghijk", "", "bad comment").valid(), "invalid comment rejected");
         check(!new NotificationCommentPage("abcdefghijk", "post", "Ugx123").valid(), "ambiguous target rejected");

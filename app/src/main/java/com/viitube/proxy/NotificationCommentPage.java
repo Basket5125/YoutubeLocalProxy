@@ -44,6 +44,13 @@ final class NotificationCommentPage {
         return PREFIX + Base64.encodeToString(value.toByteArray(), Base64.URL_SAFE | Base64.NO_WRAP);
     }
 
+    static NotificationCommentPage fromWatchParams(String videoId, String params) throws IOException {
+        if (params == null || !params.startsWith(PREFIX)) return null;
+        NotificationCommentPage page = parse(params);
+        if (!videoId.equals(page.videoId)) throw new IOException("Mismatched linked comment video");
+        return page;
+    }
+
     static NotificationCommentPage parse(String browseId) throws IOException {
         if (browseId == null || !browseId.startsWith(PREFIX) || browseId.length() > 12000)
             throw new IOException("Invalid notification comment page");
