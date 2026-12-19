@@ -927,7 +927,7 @@ public class YoutubeiEndpoint implements Endpoint {
             return protobuf(YoutubeiResponses.videoList("FEhistory", YoutubeiResponses.tr("History"), videos, now,
                     feedCards, feedCards ? feedAvatars(videos, config) : NO_AVATARS));
         }
-        if (id.equals("FEproxy_inbox") && version >= 14) {
+        if ((id.equals("FEshared") || id.equals("FEproxy_inbox")) && version >= 14) {
             if (!YouTubeAuth.signedIn()) return protobuf(YoutubeiResponses.notificationsSignIn());
             try {
                 return protobuf(YoutubeiResponses.inbox(NotificationActions.visible(InnertubeEndpoint.notifications(config)),

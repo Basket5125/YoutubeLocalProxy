@@ -109,6 +109,7 @@ class Comments2019Check {
     "    private static void addCommentSubmit(",
     "    private static byte[] replyComposerHeader(",
     "    static byte[] repliesPage(",
+    "    private static VideoListProto.Root.HeaderRender textHeader(",
     "    static byte[] highlightedCommentPage(",
 )) + "\n" + innertube[innertube.index("    private static String commentCountLabel("):
                       innertube.index("\n    }", innertube.index("    private static String commentCountLabel(")) + len("\n    }")] + """
@@ -254,6 +255,8 @@ class Comments2019Check {
         check(commentCountLabel("Comments").isEmpty(), "unknown comment count");
         InnertubeEndpoint.Comment c = new InnertubeEndpoint.Comment();
         byte[] highlighted = highlightedCommentPage(c, "The video", 0);
+        check(string(field(field(field(field(reader(highlighted), 13), 50236216), 1), 1), 1)
+                .equals("Comments"), "comments page title");
         ProtoReader commentTab = field(field(field(field(reader(highlighted), 9), 58173949), 1), 58174010);
         ProtoReader commentList = field(field(commentTab, 4), 49399797);
         ProtoReader contextSection = field(field(commentList, 1), 50195462);

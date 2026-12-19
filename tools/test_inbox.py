@@ -98,8 +98,8 @@ class InboxCheck {
                 AndroidGuideProto.Root.Items.PivotBarRenderer.parseFrom(pivotBar(14).toByteArray());
         check(bar.getItemsCount() == 5, "new bottom bar");
         AndroidGuideProto.PivotBarItem.PivotBarItemRenderer entry = bar.getItems(3).getItem(0);
-        check(entry.getPivotIdentifier().equals("FEproxy_inbox"), "inbox identifier");
-        check(entry.getNavigation(0).getData(0).getBrowseId().equals("FEproxy_inbox"), "inbox route");
+        check(entry.getPivotIdentifier().equals("FEshared"), "native inbox identifier");
+        check(entry.getNavigation(0).getData(0).getBrowseId().equals("FEshared"), "inbox route");
         check(entry.getTitle(0).getRun(0).getText().equals("Inbox"), "inbox title");
         check(entry.getIcon(0).getIconType() == 534, "envelope icon");
         InnertubeEndpoint.Notification item = new InnertubeEndpoint.Notification();
@@ -184,8 +184,8 @@ class InboxCheck {
         byte[] commentRow = notificationSection(Arrays.asList(item), "No notifications.")
                 .getIcsContent(0).toByteArray();
         ProtoReader commentNav = field(field(new ProtoReader(commentRow, 0, commentRow.length), 65099882), 6);
-        ProtoReader command = field(commentNav, 141942083);
-        check(command.readTag() == 10 && command.readString().equals("comment-page"), "comment browse endpoint");
+        ProtoReader command = field(commentNav, 48687626);
+        check(command.readTag() == 18 && command.readString().equals("comment-page"), "comment browse endpoint");
         for (String message : new String[]{"No notifications.", "Couldn't load notifications."}) {
             VideoListProto.AccountTabLink empty = notificationSection(Collections.emptyList(), message)
                     .getIcsContent(0).getAccountLink(0);
@@ -195,7 +195,7 @@ class InboxCheck {
 }
 """
 
-assert 'id.equals("FEproxy_inbox") && version >= 14' in endpoint
+assert 'id.equals("FEshared") || id.equals("FEproxy_inbox")' in endpoint
 assert 'id.startsWith("FEnotifications_inbox")' in endpoint
 assert "private static final int ICON_PIVOT_INBOX = 534;" in source
 with tempfile.TemporaryDirectory() as directory:

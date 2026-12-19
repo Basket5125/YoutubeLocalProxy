@@ -1266,10 +1266,7 @@ final class YoutubeiResponses {
             NotificationCommentPage commentPage = new NotificationCommentPage(
                     notification.videoId, notification.postParams, notification.commentId);
             if (commentPage.valid()) {
-                com.viitube.proxy.proto.ProtoWriter command = new com.viitube.proxy.proto.ProtoWriter();
-                command.writeString(1, commentPage.browseId());
-                command.writeBytes(3, formattedBytes(tr("Comments")));
-                item.writeBytes(6, rawField(141942083, command.toByteArray()));
+                item.writeMessage(6, browseNavigation(commentPage.browseId(), null, null));
             } else if (!notification.videoId.isEmpty()) {
                 item.writeMessage(6, new VideoListProto.NavigationData().setNavProperties(
                         new VideoListProto.NavigationData.NavData().setNavId(notification.videoId)));
@@ -3165,7 +3162,10 @@ final class YoutubeiResponses {
         com.viitube.proxy.proto.ProtoWriter tab = new com.viitube.proxy.proto.ProtoWriter();
         tab.writeInt32(3, 1);
         tab.writeBytes(4, rawField(49399797, list.toByteArray()));
-        return rawField(9, rawField(58173949, rawField(1, rawField(58174010, tab.toByteArray()))));
+        com.viitube.proxy.proto.ProtoWriter response = new com.viitube.proxy.proto.ProtoWriter();
+        response.writeBytes(9, rawField(58173949, rawField(1, rawField(58174010, tab.toByteArray()))));
+        response.writeMessage(13, textHeader(tr("Comments")));
+        return response.toByteArray();
     }
 
     static byte[] highlightedCommentUnavailable() {
@@ -3706,7 +3706,7 @@ final class YoutubeiResponses {
                 .addItems(pivotItem("FEtrending", "Trending", ICON_PIVOT_TRENDING))
                 .addItems(pivotItem("FEsubscriptions", "Subscriptions", ICON_PIVOT_SUBSCRIPTIONS));
         if (clientMajorVersion >= 14 && YouTubeAuth.signedIn()) {
-            bar.addItems(pivotItem("FEproxy_inbox", tr("Inbox"), ICON_PIVOT_INBOX));
+            bar.addItems(pivotItem("FEshared", tr("Inbox"), ICON_PIVOT_INBOX));
         }
         return bar.addItems(pivotItem("FElibrary", "Library", ICON_PIVOT_LIBRARY));
     }
