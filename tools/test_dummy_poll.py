@@ -25,6 +25,15 @@ class DummyPollCheck {
     static final byte[] DONE = {1};
     static boolean forwarded;
     static class Config {}
+    static class InnertubeEndpoint {
+        static class Video { String id = ""; }
+        static Video parseVideo(JSONObject input) {
+            Video video = new Video();
+            video.id = input.optString("videoId", "");
+            return video;
+        }
+        static boolean isValidVideoId(String id) { return id.matches("[A-Za-z0-9_-]{11}"); }
+    }
     static class JSONObject {
         Map<String, Object> values = new HashMap<String, Object>();
         JSONObject put(String name, Object value) { values.put(name, value); return this; }
@@ -59,6 +68,7 @@ class DummyPollCheck {
     }
 """ + extract(channel, "    private static DummyPoll parseDemoPoll(") + "\n" + \
     extract(channel, "    private static double pollRatio(") + "\n" + \
+    extract(channel, "    private static InnertubeEndpoint.Video postVideo(") + "\n" + \
     extract(channel, "    private static JSONObject thumbnailAbout(") + "\n" + \
     extract(actions, "    static byte[] answer(String path,") + """
     static void check(boolean value, String message) {
@@ -117,6 +127,14 @@ class DummyPollCheck {
         return result;
     }
     public static void main(String[] args) throws Exception {
+        JSONObject video = new JSONObject().put("videoId", "abcdefghijk");
+        check(postVideo(new JSONObject().put("videoRenderer", video)).id.equals("abcdefghijk"),
+                "video attachment parsed");
+        check(postVideo(new JSONObject().put("compactVideoRenderer", video)).id.equals("abcdefghijk"),
+                "compact video attachment parsed");
+        check(postVideo(new JSONObject().put("videoRenderer", new JSONObject())) == null,
+                "invalid video attachment rejected");
+        check(postVideo(null) == null, "missing video attachment");
         JSONObject portrait = new JSONObject().put("url", "portrait").put("width", 480).put("height", 720);
         JSONObject large = new JSONObject().put("url", "large").put("width", 1440).put("height", 2160);
         JSONObject images = new JSONObject().put("thumbnails", new JSONArray()

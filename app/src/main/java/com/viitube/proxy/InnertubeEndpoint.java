@@ -2044,6 +2044,15 @@ public class InnertubeEndpoint implements Endpoint {
                 result.comment = findHighlightedComment(watch, page.commentId, page.videoId);
                 continuation = findCommentsContinuation(watch);
             }
+            if (result.title.isEmpty()) {
+                try {
+                    JSONObject details = PlayerLookup.fetchUploadMetadata(page.videoId, config, null)
+                            .optJSONObject("videoDetails");
+                    if (details != null) result.title = details.optString("title", "");
+                } catch (Exception e) {
+                    android.util.Log.w("InnertubeEndpoint", "Could not load comment video title", e);
+                }
+            }
             if (result.comment == null && !continuation.isEmpty()) {
                 response = post("next", new JSONObject().put("context", requestContext)
                         .put("continuation", continuation), config);

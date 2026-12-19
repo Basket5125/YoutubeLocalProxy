@@ -933,6 +933,7 @@ public class ChannelEndpoint implements Endpoint {
         int imageHeight = 480;
         int imageFullWidth = 1440;
         int imageFullHeight = 1440;
+        InnertubeEndpoint.Video video;
         DummyPoll poll;
         /** youtube.com's performCommentActionEndpoint tokens of the like and dislike toggles. */
         String likeAction = "";
@@ -1091,6 +1092,7 @@ public class ChannelEndpoint implements Endpoint {
         JSONObject replyButton = reply == null ? null : reply.optJSONObject("buttonRenderer");
         post.comments = replyButton == null ? "" : textOf(replyButton.optJSONObject("text"));
         JSONObject attachment = renderer.optJSONObject("backstageAttachment");
+        post.video = postVideo(attachment);
         JSONObject poll = attachment == null ? null : attachment.optJSONObject("pollRenderer");
         if (poll == null && attachment != null) poll = attachment.optJSONObject("backstagePollRenderer");
         if (poll != null) post.poll = parseDemoPoll(poll);
@@ -1142,6 +1144,15 @@ public class ChannelEndpoint implements Endpoint {
             if (run != null) post.runs.add(new String[]{run.optString("text", ""), runLink(run)});
         }
         return post;
+    }
+
+    private static InnertubeEndpoint.Video postVideo(JSONObject attachment) {
+        if (attachment == null) return null;
+        JSONObject video = attachment.optJSONObject("videoRenderer");
+        if (video == null) video = attachment.optJSONObject("compactVideoRenderer");
+        if (video == null) return null;
+        InnertubeEndpoint.Video parsed = InnertubeEndpoint.parseVideo(video);
+        return InnertubeEndpoint.isValidVideoId(parsed.id) ? parsed : null;
     }
 
     private static DummyPoll parseDemoPoll(JSONObject poll) {

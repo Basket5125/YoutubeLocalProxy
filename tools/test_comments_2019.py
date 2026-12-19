@@ -36,6 +36,9 @@ class Comments2019Check {
     }
     static class InnertubeEndpoint {
         static boolean isValidVideoId(String id) { return id.matches("[A-Za-z0-9_-]{11}"); }
+        static class Video {
+            String id = "abcdefghijk", title = "Attached video", channelAvatar = "";
+        }
         static class Comment {
             String id = "Ugz123", videoId = "abcdefghijk", author = "Creator",
                 authorId = "", avatar = "", text = "Hello", published = "1 month ago",
@@ -53,6 +56,7 @@ class Comments2019Check {
                 likeAction = "like", unlikeAction = "unlike", dislikeAction = "dislike",
                 undislikeAction = "undislike", voteStatus = "";
             int imageWidth = 480, imageHeight = 270, imageFullWidth = 1440, imageFullHeight = 810;
+            InnertubeEndpoint.Video video;
             DummyPoll poll;
             final List<String[]> runs = new java.util.ArrayList<String[]>();
         }
@@ -73,6 +77,13 @@ class Comments2019Check {
     static String hqThumbnail(String id) { return "https://i.ytimg.com/vi/" + id + "/hqdefault.jpg"; }
     static VideoListProto.TextRuns browseRuns(String text) {
         return new VideoListProto.TextRuns().addRun(new VideoListProto.TextRuns.TextRun().setText(text));
+    }
+    static VideoListProto.CompactVideoRenderer browseVideo(InnertubeEndpoint.Video video, String avatar, long now) {
+        return new VideoListProto.CompactVideoRenderer().setVideoId(video.id)
+                .setTitleData(browseRuns(video.title))
+                .setThumblist(browseThumbnails(hqThumbnail(video.id), 480, 360))
+                .setNavData(new VideoListProto.NavigationData().setNavProperties(
+                        new VideoListProto.NavigationData.NavData().setNavId(video.id)));
     }
     static VideoListProto.BrowseNavigation browseNavigation(String id, String params, String url) {
         return new VideoListProto.BrowseNavigation();
@@ -216,6 +227,17 @@ class Comments2019Check {
         check(!has(postRenderer, 24), "text-only post has no image attachment");
         postRenderer = field(field(reader(communityPost(post).toByteArray()), 1), 62285947);
         check(integer(field(postRenderer, 59), 1) == 1, "text-only post uses the native style");
+        post.video = new InnertubeEndpoint.Video();
+        ProtoReader attachedVideo = field(field(field(field(reader(communityPost(post).toByteArray()), 1),
+                62285947), 24), 50630979);
+        check(string(attachedVideo, 1).equals(post.video.id), "community video id");
+        attachedVideo = field(field(field(field(reader(communityPost(post).toByteArray()), 1),
+                62285947), 24), 50630979);
+        check(string(field(field(attachedVideo, 3), 1), 1).equals(post.video.title), "community video title");
+        attachedVideo = field(field(field(field(reader(communityPost(post).toByteArray()), 1),
+                62285947), 24), 50630979);
+        field(attachedVideo, 8);
+        post.video = null;
         post.poll = new DummyPoll();
         postRenderer = field(field(reader(communityPost(post).toByteArray()), 1), 62285947);
         check(integer(postRenderer, 42) == 10, "demo poll starts unselected");
@@ -264,13 +286,14 @@ class Comments2019Check {
                 .equals("Comments"), "comments page title");
         ProtoReader commentTab = field(field(field(field(reader(highlighted), 9), 58173949), 1), 58174010);
         ProtoReader commentList = field(field(commentTab, 4), 49399797);
-        ProtoReader contextSection = field(field(commentList, 1), 207007878);
+        ProtoReader contextSection = field(field(field(field(commentList, 1), 50195462), 1), 207007878);
         check(string(field(field(contextSection, 1), 1), 1)
                 .equals("Comments on \\"The video\\""), "native video comment context");
         check(has(contextSection, 2), "video thumbnail");
-        ProtoReader guidance = field(field(field(commentList, 1), 50195462), 1);
-        field(guidance, 58508690);
         ProtoReader highlightedSection = field(field(commentList, 1), 50195462);
+        ProtoReader guidance = field(field(field(highlightedSection, 5), 105977417), 23);
+        check(string(field(guidance, 1), 1).startsWith("Remember to keep comments"),
+                "native comments guidelines header");
         ProtoReader highlightedRow = field(field(highlightedSection, 1), 62285833);
         ProtoReader highlightedComment = field(field(highlightedRow, 1), 62285947);
         check(string(field(field(highlightedComment, 4), 1), 1).equals(c.text), "highlighted comment text");
@@ -284,7 +307,6 @@ class Comments2019Check {
         byte[] highlightedReply = highlightedCommentPage(c, "", "", true, java.util.Collections.emptyList(), 0, "", true, false);
         ProtoReader replyList = field(field(field(field(field(reader(highlightedReply), 9), 58173949), 1), 58174010), 4);
         replyList = field(replyList, 49399797);
-        field(replyList, 1);
         ProtoReader replySection = field(field(replyList, 1), 50195462);
         ProtoReader replyComment = field(field(field(field(replySection, 1), 62285833), 1), 62285947);
         check(string(field(field(replyComment, 12), 1), 1).equals("Highlighted reply"), "native reply badge");
@@ -299,12 +321,19 @@ class Comments2019Check {
         ProtoReader failedList = field(field(field(field(field(reader(failed), 9), 58173949), 1), 58174010), 4);
         failedList = field(failedList, 49399797);
         field(failedList, 1);
-        field(failedList, 1);
         ProtoReader errorSection = field(field(failedList, 1), 50195462);
         ProtoReader errorMessage = field(field(errorSection, 1), 58508690);
         check(string(field(field(errorMessage, 1), 1), 1).equals("Couldn't load the remaining comments."),
                 "remaining comments failure is visible");
         check(string(field(field(failedList, 2), 52047593), 1).equals("retry"), "failed page can retry");
+        byte[] missingTitle = highlightedCommentPage(c, "", c.videoId, false,
+                java.util.Collections.emptyList(), 0, "", true, false);
+        ProtoReader missingTitleList = field(field(field(field(field(reader(missingTitle), 9),
+                58173949), 1), 58174010), 4);
+        missingTitleList = field(missingTitleList, 49399797);
+        ProtoReader fallbackContext = field(field(field(field(missingTitleList, 1), 50195462), 1), 207007878);
+        check(string(field(field(fallbackContext, 1), 1), 1).equals("Comments on this video"),
+                "video context remains visible when title is unavailable");
         byte[] raw = commentRenderer(c, 0).toByteArray();
         check(!has(reader(raw), 31), "regular comment keeps its background");
         ProtoReader layout = field(reader(raw), 59);
