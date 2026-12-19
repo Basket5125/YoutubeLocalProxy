@@ -334,6 +334,8 @@ public final class VideoListProto {
             private final java.util.List<VideoListProto.TextRuns> mSubscribeLabel = new java.util.ArrayList<VideoListProto.TextRuns>();
             private final java.util.List<VideoListProto.TextRuns> mUnsubscribeLabel = new java.util.ArrayList<VideoListProto.TextRuns>();
             private final java.util.List<VideoListProto.SubscribeButtonData.SubContents.SubAction> mAction = new java.util.ArrayList<VideoListProto.SubscribeButtonData.SubContents.SubAction>();
+            private byte[] mNotificationPreferenceButton = EMPTY_BYTES;
+            private boolean hasNotificationPreferenceButton;
             private String mIdentifier = "";
             public SubContents addSubscribeButton(VideoListProto.TextRuns value) {
                 if (value == null) throw new NullPointerException("subscribeButton");
@@ -389,6 +391,9 @@ public final class VideoListProto {
             public java.util.List<VideoListProto.SubscribeButtonData.SubContents.SubAction> getActionList() { return mAction; }
             public int getActionCount() { return mAction.size(); }
             public VideoListProto.SubscribeButtonData.SubContents.SubAction getAction(int index) { return mAction.get(index); }
+            public SubContents setNotificationPreferenceButton(byte[] value) { mNotificationPreferenceButton = value == null ? EMPTY_BYTES : value; hasNotificationPreferenceButton = true; return this; }
+            public byte[] getNotificationPreferenceButton() { return mNotificationPreferenceButton; }
+            public boolean hasNotificationPreferenceButton() { return hasNotificationPreferenceButton; }
             public SubContents setIdentifier(String value) { mIdentifier = value == null ? "" : value; return this; }
             public String getIdentifier() { return mIdentifier; }
 
@@ -404,6 +409,7 @@ public final class VideoListProto {
                 for (int i = 0; i < mSubscribeLabel.size(); i++) writer.writeMessage(13, mSubscribeLabel.get(i));
                 for (int i = 0; i < mUnsubscribeLabel.size(); i++) writer.writeMessage(16, mUnsubscribeLabel.get(i));
                 for (int i = 0; i < mAction.size(); i++) writer.writeMessage(18, mAction.get(i));
+                if (hasNotificationPreferenceButton) writer.writeBytes(27, mNotificationPreferenceButton);
                 if (mIdentifier.length() > 0) writer.writeString(31, mIdentifier);
             }
 
@@ -455,6 +461,11 @@ public final class VideoListProto {
                         case 18:
                             if ((tag & 7) != 2) { reader.skip(tag); break; }
                             { VideoListProto.SubscribeButtonData.SubContents.SubAction item = new VideoListProto.SubscribeButtonData.SubContents.SubAction(); item.mergeFrom(reader.readMessage()); mAction.add(item); }
+                            break;
+                        case 27:
+                            if ((tag & 7) != 2) { reader.skip(tag); break; }
+                            mNotificationPreferenceButton = reader.readBytes();
+                            hasNotificationPreferenceButton = true;
                             break;
                         case 31:
                             if ((tag & 7) != 2) { reader.skip(tag); break; }
@@ -648,14 +659,51 @@ public final class VideoListProto {
                 return message;
             }
         }
+        /** proto: browse_proto.browseNavigation.urlData */
+        public static final class UrlData extends ProtoMessage {
+            private String mUrl = "";
+            public UrlData setUrl(String value) { mUrl = value == null ? "" : value; return this; }
+            public String getUrl() { return mUrl; }
+
+            @Override
+            public void writeTo(ProtoWriter writer) {
+                if (mUrl.length() > 0) writer.writeString(1, mUrl);
+            }
+
+            @Override
+            public void mergeFrom(ProtoReader reader) throws java.io.IOException {
+                while (reader.hasMore()) {
+                    int tag = reader.readTag();
+                    switch (tag >>> 3) {
+                        case 1:
+                            if ((tag & 7) != 2) { reader.skip(tag); break; }
+                            mUrl = reader.readString();
+                            break;
+                        default:
+                            reader.skip(tag);
+                    }
+                }
+            }
+
+            public static UrlData parseFrom(byte[] data) throws java.io.IOException {
+                UrlData message = new UrlData();
+                message.mergeFrom(new ProtoReader(data, 0, data.length));
+                return message;
+            }
+        }
         private VideoListProto.BrowseNavigation.BrowseData mData;
+        private VideoListProto.BrowseNavigation.UrlData mUrl;
         public BrowseNavigation setData(VideoListProto.BrowseNavigation.BrowseData value) { mData = value; return this; }
         public VideoListProto.BrowseNavigation.BrowseData getData() { return mData; }
         public boolean hasData() { return mData != null; }
+        public BrowseNavigation setUrl(VideoListProto.BrowseNavigation.UrlData value) { mUrl = value; return this; }
+        public VideoListProto.BrowseNavigation.UrlData getUrl() { return mUrl; }
+        public boolean hasUrl() { return mUrl != null; }
 
         @Override
         public void writeTo(ProtoWriter writer) {
             if (mData != null) writer.writeMessage(48687626, mData);
+            if (mUrl != null) writer.writeMessage(49679253, mUrl);
         }
 
         @Override
@@ -667,6 +715,11 @@ public final class VideoListProto {
                         if ((tag & 7) != 2) { reader.skip(tag); break; }
                         if (mData == null) mData = new VideoListProto.BrowseNavigation.BrowseData();
                         mData.mergeFrom(reader.readMessage());
+                        break;
+                    case 49679253:
+                        if ((tag & 7) != 2) { reader.skip(tag); break; }
+                        if (mUrl == null) mUrl = new VideoListProto.BrowseNavigation.UrlData();
+                        mUrl.mergeFrom(reader.readMessage());
                         break;
                     default:
                         reader.skip(tag);
@@ -1318,6 +1371,8 @@ public final class VideoListProto {
         private VideoListProto.TextRuns mHandle;
         private VideoListProto.BrowseNavigation mNavigation;
         private VideoListProto.TextRuns mName2;
+        private byte[] mSubscribeButton = EMPTY_BYTES;
+        private boolean hasSubscribeButton;
         private VideoListProto.Thumbnails mAvatar2;
         public ChannelRenderer setId(String value) { mId = value == null ? "" : value; return this; }
         public String getId() { return mId; }
@@ -1339,6 +1394,9 @@ public final class VideoListProto {
         public ChannelRenderer setName2(VideoListProto.TextRuns value) { mName2 = value; return this; }
         public VideoListProto.TextRuns getName2() { return mName2; }
         public boolean hasName2() { return mName2 != null; }
+        public ChannelRenderer setSubscribeButton(byte[] value) { mSubscribeButton = value == null ? EMPTY_BYTES : value; hasSubscribeButton = true; return this; }
+        public byte[] getSubscribeButton() { return mSubscribeButton; }
+        public boolean hasSubscribeButton() { return hasSubscribeButton; }
         public ChannelRenderer setAvatar2(VideoListProto.Thumbnails value) { mAvatar2 = value; return this; }
         public VideoListProto.Thumbnails getAvatar2() { return mAvatar2; }
         public boolean hasAvatar2() { return mAvatar2 != null; }
@@ -1352,6 +1410,7 @@ public final class VideoListProto {
             if (mHandle != null) writer.writeMessage(5, mHandle);
             if (mNavigation != null) writer.writeMessage(6, mNavigation);
             if (mName2 != null) writer.writeMessage(9, mName2);
+            if (hasSubscribeButton) writer.writeBytes(11, mSubscribeButton);
             if (mAvatar2 != null) writer.writeMessage(16, mAvatar2);
         }
 
@@ -1393,6 +1452,11 @@ public final class VideoListProto {
                         if ((tag & 7) != 2) { reader.skip(tag); break; }
                         if (mName2 == null) mName2 = new VideoListProto.TextRuns();
                         mName2.mergeFrom(reader.readMessage());
+                        break;
+                    case 11:
+                        if ((tag & 7) != 2) { reader.skip(tag); break; }
+                        mSubscribeButton = reader.readBytes();
+                        hasSubscribeButton = true;
                         break;
                     case 16:
                         if ((tag & 7) != 2) { reader.skip(tag); break; }
@@ -2097,6 +2161,11 @@ public final class VideoListProto {
                         if (mNavigation == null) mNavigation = new VideoListProto.BrowseNavigation();
                         mNavigation.mergeFrom(reader.readMessage());
                         break;
+                    case 13:
+                        if ((tag & 7) != 2) { reader.skip(tag); break; }
+                        if (mSubtitle == null) mSubtitle = new VideoListProto.TextRuns();
+                        mSubtitle.mergeFrom(reader.readMessage());
+                        break;
                     default:
                         reader.skip(tag);
                 }
@@ -2112,6 +2181,38 @@ public final class VideoListProto {
 
     /** proto: browse_proto.videoWithContextRenderer */
     public static final class VideoWithContextRenderer extends ProtoMessage {
+
+        public static final class Style extends ProtoMessage {
+            private int mType;
+            private boolean hasType;
+            public Style setType(int value) { mType = value; hasType = true; return this; }
+            public int getType() { return mType; }
+            public boolean hasType() { return hasType; }
+
+            @Override
+            public void writeTo(ProtoWriter writer) {
+                if (hasType) writer.writeInt32(1, mType);
+            }
+
+            @Override
+            public void mergeFrom(ProtoReader reader) throws java.io.IOException {
+                while (reader.hasMore()) {
+                    int tag = reader.readTag();
+                    if ((tag >>> 3) == 1 && (tag & 7) == 0) {
+                        mType = reader.readInt32();
+                        hasType = true;
+                    } else {
+                        reader.skip(tag);
+                    }
+                }
+            }
+
+            public static Style parseFrom(byte[] data) throws java.io.IOException {
+                Style message = new Style();
+                message.mergeFrom(new ProtoReader(data, 0, data.length));
+                return message;
+            }
+        }
 
         /** proto: browse_proto.videoWithContextRenderer.channelAvatar */
         public static final class ChannelAvatar extends ProtoMessage {
@@ -2293,6 +2394,8 @@ public final class VideoListProto {
         private VideoListProto.NavigationData mNavData;
         private String mVideoId = "";
         private VideoListProto.VideoWithContextRenderer.ChannelAvatar mAvatar;
+        private byte[] mRawMenu;
+        private VideoListProto.VideoWithContextRenderer.Style mCardStyle;
         private final java.util.List<VideoListProto.VideoWithContextRenderer.Overlays> mOverlay = new java.util.ArrayList<VideoListProto.VideoWithContextRenderer.Overlays>();
         public VideoWithContextRenderer setTitle(VideoListProto.TextRuns value) { mTitle = value; return this; }
         public VideoListProto.TextRuns getTitle() { return mTitle; }
@@ -2317,6 +2420,11 @@ public final class VideoListProto {
         public VideoWithContextRenderer setAvatar(VideoListProto.VideoWithContextRenderer.ChannelAvatar value) { mAvatar = value; return this; }
         public VideoListProto.VideoWithContextRenderer.ChannelAvatar getAvatar() { return mAvatar; }
         public boolean hasAvatar() { return mAvatar != null; }
+        public VideoWithContextRenderer setRawMenu(byte[] value) { mRawMenu = value; return this; }
+        public byte[] getRawMenu() { return mRawMenu; }
+        public VideoWithContextRenderer setCardStyle(VideoListProto.VideoWithContextRenderer.Style value) { mCardStyle = value; return this; }
+        public VideoListProto.VideoWithContextRenderer.Style getCardStyle() { return mCardStyle; }
+        public boolean hasCardStyle() { return mCardStyle != null; }
         public VideoWithContextRenderer addOverlay(VideoListProto.VideoWithContextRenderer.Overlays value) {
             if (value == null) throw new NullPointerException("overlay");
             mOverlay.add(value);
@@ -2334,9 +2442,11 @@ public final class VideoListProto {
             if (mByline != null) writer.writeMessage(4, mByline);
             if (mDuration != null) writer.writeMessage(5, mDuration);
             if (mNavData != null) writer.writeMessage(7, mNavData);
+            if (mRawMenu != null) writer.writeBytes(9, mRawMenu);
             if (mVideoId.length() > 0) writer.writeString(14, mVideoId);
             if (mAvatar != null) writer.writeMessage(16, mAvatar);
             for (int i = 0; i < mOverlay.size(); i++) writer.writeMessage(15, mOverlay.get(i));
+            if (mCardStyle != null) writer.writeMessage(26, mCardStyle);
         }
 
         @Override
@@ -2374,6 +2484,10 @@ public final class VideoListProto {
                         if (mNavData == null) mNavData = new VideoListProto.NavigationData();
                         mNavData.mergeFrom(reader.readMessage());
                         break;
+                    case 9:
+                        if ((tag & 7) != 2) { reader.skip(tag); break; }
+                        mRawMenu = reader.readBytes();
+                        break;
                     case 14:
                         if ((tag & 7) != 2) { reader.skip(tag); break; }
                         mVideoId = reader.readString();
@@ -2386,6 +2500,11 @@ public final class VideoListProto {
                     case 15:
                         if ((tag & 7) != 2) { reader.skip(tag); break; }
                         { VideoListProto.VideoWithContextRenderer.Overlays item = new VideoListProto.VideoWithContextRenderer.Overlays(); item.mergeFrom(reader.readMessage()); mOverlay.add(item); }
+                        break;
+                    case 26:
+                        if ((tag & 7) != 2) { reader.skip(tag); break; }
+                        if (mCardStyle == null) mCardStyle = new VideoListProto.VideoWithContextRenderer.Style();
+                        mCardStyle.mergeFrom(reader.readMessage());
                         break;
                     default:
                         reader.skip(tag);
@@ -2487,6 +2606,7 @@ public final class VideoListProto {
         private String mPostId = "";
         private VideoListProto.CommunityPostRenderer.Attachment mBackstageAttachment;
         private VideoListProto.TextRuns mPublishedTime;
+        private boolean mPoll;
         public CommunityPostRenderer setAuthor(VideoListProto.TextRuns value) { mAuthor = value; return this; }
         public VideoListProto.TextRuns getAuthor() { return mAuthor; }
         public boolean hasAuthor() { return mAuthor != null; }
@@ -2507,6 +2627,7 @@ public final class VideoListProto {
         public CommunityPostRenderer setPublishedTime(VideoListProto.TextRuns value) { mPublishedTime = value; return this; }
         public VideoListProto.TextRuns getPublishedTime() { return mPublishedTime; }
         public boolean hasPublishedTime() { return mPublishedTime != null; }
+        public CommunityPostRenderer setPoll(boolean value) { mPoll = value; return this; }
 
         @Override
         public void writeTo(ProtoWriter writer) {
@@ -2519,6 +2640,7 @@ public final class VideoListProto {
             // Field 28 is not drawn by the comment view the apps use for posts; 5 is the line
             // under the author, so the time and counts go there.
             if (mPublishedTime != null) writer.writeMessage(5, mPublishedTime);
+            if (mPoll) writer.writeInt32(42, 10);
             for (int i = 0; i < mRawFields.size(); i++) {
                 Object value = mRawFields.get(i)[1];
                 if (value instanceof Boolean) writer.writeBool((Integer) mRawFields.get(i)[0], (Boolean) value);
@@ -2578,6 +2700,10 @@ public final class VideoListProto {
                         if ((tag & 7) != 2) { reader.skip(tag); break; }
                         if (mPublishedTime == null) mPublishedTime = new VideoListProto.TextRuns();
                         mPublishedTime.mergeFrom(reader.readMessage());
+                        break;
+                    case 42:
+                        if ((tag & 7) != 0) { reader.skip(tag); break; }
+                        mPoll = reader.readInt32() == 10;
                         break;
                     default:
                         reader.skip(tag);
@@ -2662,6 +2788,41 @@ public final class VideoListProto {
         }
     }
 
+    /** proto: browse_proto.messageRenderer */
+    public static final class MessageRenderer extends ProtoMessage {
+        private VideoListProto.TextRuns mText;
+        private byte[] mAction;
+        public MessageRenderer setText(VideoListProto.TextRuns value) { mText = value; return this; }
+        public VideoListProto.TextRuns getText() { return mText; }
+        public MessageRenderer setAction(byte[] value) { mAction = value; return this; }
+
+        @Override
+        public void writeTo(ProtoWriter writer) {
+            if (mText != null) writer.writeMessage(1, mText);
+            if (mAction != null) writer.writeBytes(6, mAction);
+        }
+
+        @Override
+        public void mergeFrom(ProtoReader reader) throws java.io.IOException {
+            while (reader.hasMore()) {
+                int tag = reader.readTag();
+                switch (tag >>> 3) {
+                    case 1:
+                        if ((tag & 7) != 2) { reader.skip(tag); break; }
+                        if (mText == null) mText = new VideoListProto.TextRuns();
+                        mText.mergeFrom(reader.readMessage());
+                        break;
+                    case 6:
+                        if ((tag & 7) != 2) { reader.skip(tag); break; }
+                        mAction = reader.readBytes();
+                        break;
+                    default:
+                        reader.skip(tag);
+                }
+            }
+        }
+    }
+
     /** proto: browse_proto.itemSectionRenderer */
     public static final class ItemSectionRenderer extends ProtoMessage {
 
@@ -2672,8 +2833,21 @@ public final class VideoListProto {
             private final java.util.List<VideoListProto.PlaylistRenderer> mPlaylist = new java.util.ArrayList<VideoListProto.PlaylistRenderer>();
             private final java.util.List<VideoListProto.AboutRenderer> mAbout = new java.util.ArrayList<VideoListProto.AboutRenderer>();
             private final java.util.List<VideoListProto.ChannelRenderer> mChannel = new java.util.ArrayList<VideoListProto.ChannelRenderer>();
+            private final java.util.List<VideoListProto.MessageRenderer> mMessage = new java.util.ArrayList<VideoListProto.MessageRenderer>();
             private final java.util.List<VideoListProto.AccountTabLink> mAccountLink = new java.util.ArrayList<VideoListProto.AccountTabLink>();
             private final java.util.List<VideoListProto.VideoWithContextRenderer> mFeedVideo = new java.util.ArrayList<VideoListProto.VideoWithContextRenderer>();
+            private byte[] mBackgroundPromo;
+            private byte[] mCompactList;
+            public IcsContents setBackgroundPromo(byte[] value) {
+                if (value == null) throw new NullPointerException("backgroundPromo");
+                mBackgroundPromo = value;
+                return this;
+            }
+            public IcsContents setCompactList(byte[] value) {
+                if (value == null) throw new NullPointerException("compactList");
+                mCompactList = value;
+                return this;
+            }
             public IcsContents addVideo(VideoListProto.CompactVideoRenderer value) {
                 if (value == null) throw new NullPointerException("video");
                 mVideo.add(value);
@@ -2714,6 +2888,13 @@ public final class VideoListProto {
             public java.util.List<VideoListProto.ChannelRenderer> getChannelList() { return mChannel; }
             public int getChannelCount() { return mChannel.size(); }
             public VideoListProto.ChannelRenderer getChannel(int index) { return mChannel.get(index); }
+            public IcsContents addMessage(VideoListProto.MessageRenderer value) {
+                if (value == null) throw new NullPointerException("message");
+                mMessage.add(value);
+                return this;
+            }
+            public int getMessageCount() { return mMessage.size(); }
+            public VideoListProto.MessageRenderer getMessage(int index) { return mMessage.get(index); }
             public IcsContents addAccountLink(VideoListProto.AccountTabLink value) {
                 if (value == null) throw new NullPointerException("accountLink");
                 mAccountLink.add(value);
@@ -2738,8 +2919,11 @@ public final class VideoListProto {
                 for (int i = 0; i < mPlaylist.size(); i++) writer.writeMessage(50742631, mPlaylist.get(i));
                 for (int i = 0; i < mAbout.size(); i++) writer.writeMessage(52191200, mAbout.get(i));
                 for (int i = 0; i < mChannel.size(); i++) writer.writeMessage(50794305, mChannel.get(i));
+                for (int i = 0; i < mMessage.size(); i++) writer.writeMessage(58508690, mMessage.get(i));
                 for (int i = 0; i < mAccountLink.size(); i++) writer.writeMessage(79129962, mAccountLink.get(i));
                 for (int i = 0; i < mFeedVideo.size(); i++) writer.writeMessage(89018663, mFeedVideo.get(i));
+                if (mBackgroundPromo != null) writer.writeBytes(94317419, mBackgroundPromo);
+                if (mCompactList != null) writer.writeBytes(48602820, mCompactList);
             }
 
             @Override
@@ -2767,6 +2951,10 @@ public final class VideoListProto {
                             if ((tag & 7) != 2) { reader.skip(tag); break; }
                             { VideoListProto.ChannelRenderer item = new VideoListProto.ChannelRenderer(); item.mergeFrom(reader.readMessage()); mChannel.add(item); }
                             break;
+                        case 58508690:
+                            if ((tag & 7) != 2) { reader.skip(tag); break; }
+                            { VideoListProto.MessageRenderer item = new VideoListProto.MessageRenderer(); item.mergeFrom(reader.readMessage()); mMessage.add(item); }
+                            break;
                         case 79129962:
                             if ((tag & 7) != 2) { reader.skip(tag); break; }
                             { VideoListProto.AccountTabLink item = new VideoListProto.AccountTabLink(); item.mergeFrom(reader.readMessage()); mAccountLink.add(item); }
@@ -2774,6 +2962,14 @@ public final class VideoListProto {
                         case 89018663:
                             if ((tag & 7) != 2) { reader.skip(tag); break; }
                             { VideoListProto.VideoWithContextRenderer item = new VideoListProto.VideoWithContextRenderer(); item.mergeFrom(reader.readMessage()); mFeedVideo.add(item); }
+                            break;
+                        case 94317419:
+                            if ((tag & 7) != 2) { reader.skip(tag); break; }
+                            mBackgroundPromo = reader.readBytes();
+                            break;
+                        case 48602820:
+                            if ((tag & 7) != 2) { reader.skip(tag); break; }
+                            mCompactList = reader.readBytes();
                             break;
                         default:
                             reader.skip(tag);
@@ -3607,6 +3803,7 @@ public final class VideoListProto {
                 private final java.util.List<VideoListProto.TextRuns> mSubscribeCount = new java.util.ArrayList<VideoListProto.TextRuns>();
                 private final java.util.List<VideoListProto.Thumbnails> mFullresBanners = new java.util.ArrayList<VideoListProto.Thumbnails>();
                 private final java.util.List<VideoListProto.Thumbnails> mMobileBanners = new java.util.ArrayList<VideoListProto.Thumbnails>();
+                private VideoListProto.BrowseNavigation mProfileEditor;
                 private final java.util.List<VideoListProto.TextRuns> mChannelHandle = new java.util.ArrayList<VideoListProto.TextRuns>();
                 private int mRenderStyle = 0;
                 public C4Header setChannelId(String value) { mChannelId = value == null ? "" : value; return this; }
@@ -3669,6 +3866,9 @@ public final class VideoListProto {
                 public java.util.List<VideoListProto.Thumbnails> getMobileBannersList() { return mMobileBanners; }
                 public int getMobileBannersCount() { return mMobileBanners.size(); }
                 public VideoListProto.Thumbnails getMobileBanners(int index) { return mMobileBanners.get(index); }
+                public C4Header setProfileEditor(VideoListProto.BrowseNavigation value) { mProfileEditor = value; return this; }
+                public VideoListProto.BrowseNavigation getProfileEditor() { return mProfileEditor; }
+                public boolean hasProfileEditor() { return mProfileEditor != null; }
                 public C4Header addChannelHandle(VideoListProto.TextRuns value) {
                     if (value == null) throw new NullPointerException("channelHandle");
                     mChannelHandle.add(value);
@@ -3691,6 +3891,7 @@ public final class VideoListProto {
                     for (int i = 0; i < mSubscribeCount.size(); i++) writer.writeMessage(22, mSubscribeCount.get(i));
                     for (int i = 0; i < mFullresBanners.size(); i++) writer.writeMessage(24, mFullresBanners.get(i));
                     for (int i = 0; i < mMobileBanners.size(); i++) writer.writeMessage(25, mMobileBanners.get(i));
+                    if (mProfileEditor != null) writer.writeMessage(39, mProfileEditor);
                     for (int i = 0; i < mChannelHandle.size(); i++) writer.writeMessage(59, mChannelHandle.get(i));
                     if (mRenderStyle != 0) writer.writeInt32(60, mRenderStyle);
                 }
@@ -3735,6 +3936,11 @@ public final class VideoListProto {
                             case 25:
                                 if ((tag & 7) != 2) { reader.skip(tag); break; }
                                 { VideoListProto.Thumbnails item = new VideoListProto.Thumbnails(); item.mergeFrom(reader.readMessage()); mMobileBanners.add(item); }
+                                break;
+                            case 39:
+                                if ((tag & 7) != 2) { reader.skip(tag); break; }
+                                if (mProfileEditor == null) mProfileEditor = new VideoListProto.BrowseNavigation();
+                                mProfileEditor.mergeFrom(reader.readMessage());
                                 break;
                             case 59:
                                 if ((tag & 7) != 2) { reader.skip(tag); break; }

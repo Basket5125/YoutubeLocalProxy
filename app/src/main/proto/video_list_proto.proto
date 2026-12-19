@@ -41,6 +41,8 @@ message subscribeButtonData {
             repeated sub2 subscr2 = 68997401;
         }
         repeated subAction action = 18;
+        // Native notification renderer; decorative only.
+        optional bytes notificationPreferenceButton = 27;
         string identifier = 31;
     }
     repeated subContents content = 55419609;
@@ -59,7 +61,11 @@ message browseNavigation {
         string params = 3;
         string canonicalBaseUrl = 4;
     }
+    message urlData {
+        string url = 1;
+    }
     optional browseData data = 48687626;
+    optional urlData url = 49679253;
 }
 message authorData {
     message authorDataContent {
@@ -124,6 +130,7 @@ message channelRenderer {
     optional textRuns handle = 5;
     optional browseNavigation navigation = 6;
     optional textRuns name2 = 9;
+    optional bytes subscribeButton = 11;
     optional thumbnails avatar2 = 16;
 }
 message shelfRenderer {
@@ -196,6 +203,11 @@ message videoWithContextRenderer {
     /** Goes to the duration over the thumbnail, not under the title. */
     optional textRuns duration = 5;
     optional navigationData navData = 7;
+    /** menuRenderer (66439850), containing the actions behind the three dots. */
+    message menu {
+        bytes renderer = 66439850;
+    }
+    optional menu cardMenu = 9;
     string videoId = 14;
     /** The channel picture left of the title. */
     message channelAvatar {
@@ -214,6 +226,10 @@ message videoWithContextRenderer {
         repeated timeStatus time = 115279480;
     }
     repeated overlays overlay = 15;
+    message style {
+        optional int32 type = 1;
+    }
+    optional style cardStyle = 26;
 }
 /**
  * One entry of a channel's Community tab. The apps have no renderer of their own for a post:
@@ -243,6 +259,11 @@ message communityPostThreadRenderer {
     }
     optional postWrapper post = 1;
 }
+message messageRenderer {
+    optional textRuns text = 1;
+    // Serialized button renderer union.
+    optional bytes action = 6;
+}
 message itemSectionRenderer {
     message icsContents {
         repeated compactVideoRenderer video = 50630979;
@@ -250,12 +271,12 @@ message itemSectionRenderer {
         repeated playlistRenderer playlist = 50742631;
         repeated aboutRenderer about = 52191200;
         repeated channelRenderer channel = 50794305;
+        repeated messageRenderer message = 58508690;
         repeated accountTabLink accountLink = 79129962;
         repeated videoWithContextRenderer feedVideo = 89018663;
         // 53170873 - radio (mix) renderer
         // 55641975 - caption with a link next to it
         // 58485276 - link ad
-        // 58508690 - button with label in middle (comments load more?)
         // 62539050 - minimal user (1 - avatar thumbs, 2 - text, 3 - subtext)
         // 62887855 - grid video ad
         // 62971408 - another kind of author header? (shows up to 3 texts and avatar)
@@ -345,6 +366,7 @@ message root {
             repeated textRuns subscribeCount = 22;
             repeated thumbnails fullresBanners = 24;
             repeated thumbnails mobileBanners = 25;
+            optional browseNavigation profileEditor = 39;
             repeated textRuns channelHandle = 59;
             int32 renderStyle = 60; // 2 usually sent in this field
         }

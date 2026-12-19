@@ -6,6 +6,14 @@ message navigationData {
         string navId = 1;
     }
     optional navData navProperties = 48687757;
+    message searchData {
+        string query = 1;
+    }
+    optional searchData search = 48687709;
+    message urlData {
+        string url = 1;
+    }
+    optional urlData url = 49679253;
 }
 /**
  * A watchEndpoint (48687757). The playlist and the place in it are what make the app keep a
@@ -79,6 +87,9 @@ message textRuns {
         string text = 1;
         /** The app draws the run with a bold typeface. */
         optional int32 bold = 2;
+        optional navigationData navigation = 5;
+        /** ARGB text color. */
+        optional uint32 color = 8;
     }
     repeated textRun run = 1;
 }
@@ -148,6 +159,8 @@ message authorRendererData {
             // The 2017 apps show the channel's subscriber count next to the subscribe button.
             optional textRuns shortSubscriberCount = 20;
             optional textRuns longSubscriberCount = 23;
+            // Native notification renderer; decorative only.
+            optional bytes notificationPreferenceButton = 27;
             string identifier = 31;
         }
         repeated subContents content = 55419609;
@@ -233,8 +246,7 @@ message buttonRenderer {
     optional buttonEndpoint navigationEndpoint = 9;
 }
 /**
- * The share endpoint is an Android share intent spelled out: the app puts every extra into an
- * ACTION_SEND intent, sets the type and opens the chooser (class due of YouTube 12.45.56).
+ * Share endpoints: the system ACTION_SEND chooser or the 14.38.53 client's embedded panel.
  */
 message buttonEndpoint {
     message shareIntent {
@@ -247,6 +259,10 @@ message buttonEndpoint {
         string chooserTitle = 4;
     }
     optional shareIntent share = 106983893;
+    message nativeShare {
+        string encodedPanel = 2;
+    }
+    optional nativeShare nativeSharePanel = 85383280;
 }
 message slimMetadataButton {
     message slimMetadataButtonRenderer {
@@ -283,6 +299,26 @@ message slimOwner {
     }
     repeated slimOwnerRenderer owner = 119170535;
 }
+// Native metadata rows shown below the expanded description.
+message videoMetadataRows {
+    message container {
+        message supportedRow {
+            message row {
+                optional textRuns title = 1;
+                repeated textRuns contents = 2;
+            }
+            optional row metadataRow = 71300886;
+        }
+        repeated supportedRow rows = 1;
+    }
+    optional container metadataRowContainer = 71271859;
+}
+message topStandaloneBadge {
+    message collectionBadge {
+        optional textRuns label = 2;
+    }
+    optional collectionBadge badge = 104416691;
+}
 message slimVideoMetadataRenderer {
     optional textRuns title = 3;
     /** Shown while the panel is collapsed, for example "1.2M views". */
@@ -292,6 +328,8 @@ message slimVideoMetadataRenderer {
     repeated slimMetadataButton buttons = 6;
     optional slimOwner owner = 8;
     optional textRuns description = 9;
+    optional videoMetadataRows metadataRows = 10;
+    optional topStandaloneBadge topBadge = 13;
     string videoId = 14;
 }
 message compactVideoRenderer {
@@ -317,14 +355,21 @@ message continuations {
 }
 // Comments, as the 2017 apps read them (renderer ids and field numbers from the app itself:
 // commentThreadRenderer 62285833 holds the comment at 62285947, whose author is field 1, its
-// picture field 2, the text field 4 and the time field 28).
+// picture field 2 and text field 4).
 message commentRenderer {
     optional textRuns author = 1;
     optional thumbnails authorThumbnail = 2;
     optional browseNavigation authorEndpoint = 3;
     optional textRuns content = 4;
+    optional textRuns secondary = 5;
+    optional bytes menu = 8;
     string commentId = 9;
+    optional bytes actionButtons = 10;
     optional textRuns publishedTime = 28;
+    optional int32 avatarSize = 30;
+    optional int32 backgroundStyle = 31;
+    optional bool hideCreatorHeart = 50;
+    repeated bytes displayStyle = 59;
 }
 message commentThreadRenderer {
     message commentWrapper {
@@ -384,13 +429,15 @@ message root {
                         message playlistPanelVideoRenderer {
                             optional textRuns title = 1;
                             optional thumbnails thumbnail = 3;
-                            /** The lighter line under the title: the channel. */
+                            /** The lighter line under the title; used for the video duration. */
                             optional textRuns byline = 4;
                             /** The entry playing right now, which the app marks. */
                             optional int32 selected = 6;
                             optional watchNavigation navData = 7;
                             optional textRuns length = 9;
                             string videoId = 10;
+                            /** menuRenderer wrapper for the video's overflow menu. */
+                            optional bytes menu = 19;
                         }
                         repeated playlistPanelVideoRenderer video = 51779701;
                     }
@@ -403,10 +450,14 @@ message root {
                     /** The same title as a formatted string, which newer apps read instead. */
                     optional textRuns titleText = 7;
                     optional int32 isInfinite = 8;
+                    /** URL used by the playlist Share button in YouTube 14.38.53. */
+                    optional string shareUrl = 13;
                     /** Whose playlist it is; drawn under the title by the apps that have a line
                      * for it. */
                     optional textRuns shortByline = 16;
                     optional textRuns longByline = 17;
+                    /** The playlist-level contextual menu, shown after the Share button. */
+                    optional bytes menu = 26;
                 }
                 repeated playlistPanelRenderer panel = 50631000;
             }

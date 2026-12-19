@@ -49,7 +49,9 @@ public class HttpClient {
     public static String postJson(String urlStr, String jsonBody, String userAgent,
                                   Map<String, String> headers, int connectTimeout, int readTimeout)
             throws IOException {
-        CrashReporter.logHttpRequest("POST", urlStr, jsonBody);
+        boolean commentAction = urlStr.contains("/youtubei/v1/comment/")
+                || (YouTubeAuth.signedIn() && urlStr.contains("/youtubei/v1/next"));
+        CrashReporter.logHttpRequest("POST", urlStr, commentAction ? null : jsonBody);
         HttpURLConnection conn = null;
         try {
             conn = (HttpURLConnection) new URL(urlStr).openConnection();
@@ -82,9 +84,9 @@ public class HttpClient {
                     && status < HttpURLConnection.HTTP_MULT_CHOICE
                     ? conn.getInputStream() : conn.getErrorStream();
             String response = responseStream == null ? "" : readStream(decode(conn, responseStream));
-            CrashReporter.logHttpResponse("POST", urlStr, status, response);
+            CrashReporter.logHttpResponse("POST", urlStr, status, commentAction ? null : response);
             if (status < HttpURLConnection.HTTP_OK || status >= HttpURLConnection.HTTP_MULT_CHOICE) {
-                String details = response.length() > 500 ? response.substring(0, 500) : response;
+                String details = commentAction ? "" : response.length() > 500 ? response.substring(0, 500) : response;
                 throw new IOException("HTTP " + status + " from " + urlStr
                         + (details.isEmpty() ? "" : ": " + details));
             }

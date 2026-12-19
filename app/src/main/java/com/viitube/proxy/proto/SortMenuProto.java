@@ -29,15 +29,22 @@ public final class SortMenuProto extends ProtoMessage {
      */
     public static final class TitleHeader extends ProtoMessage {
         private final String title;
+        private final Integer color;
 
         public TitleHeader(String title) {
+            this(title, null);
+        }
+
+        public TitleHeader(String title, Integer color) {
             this.title = title;
+            this.color = color;
         }
 
         @Override
         public void writeTo(ProtoWriter writer) {
             ProtoWriter run = new ProtoWriter();
             run.writeString(1, title);
+            if (color != null) run.writeUInt32(8, color);
             ProtoWriter text = new ProtoWriter();
             text.writeBytes(1, run.toByteArray());
             ProtoWriter renderer = new ProtoWriter();         // adoz

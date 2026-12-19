@@ -710,7 +710,12 @@ public final class AndroidSearchProto {
         private AndroidSearchProto.TextRuns mHandle;
         private AndroidSearchProto.BrowseNavigation mNavigation;
         private AndroidSearchProto.TextRuns mName;
-        private AndroidSearchProto.Thumbnails mAvatar2;
+        private byte[] mSubscribeButton = EMPTY_BYTES;
+        private boolean hasSubscribeButton;
+        private byte[] mMenu = EMPTY_BYTES;
+        private boolean hasMenu;
+        private byte[] mSearchMenu = EMPTY_BYTES;
+        private boolean hasSearchMenu;
         public ChannelRenderer setId(String value) { mId = value == null ? "" : value; return this; }
         public String getId() { return mId; }
         public ChannelRenderer setAvatar(AndroidSearchProto.Thumbnails value) { mAvatar = value; return this; }
@@ -731,9 +736,15 @@ public final class AndroidSearchProto {
         public ChannelRenderer setName(AndroidSearchProto.TextRuns value) { mName = value; return this; }
         public AndroidSearchProto.TextRuns getName() { return mName; }
         public boolean hasName() { return mName != null; }
-        public ChannelRenderer setAvatar2(AndroidSearchProto.Thumbnails value) { mAvatar2 = value; return this; }
-        public AndroidSearchProto.Thumbnails getAvatar2() { return mAvatar2; }
-        public boolean hasAvatar2() { return mAvatar2 != null; }
+        public ChannelRenderer setSubscribeButton(byte[] value) { mSubscribeButton = value == null ? EMPTY_BYTES : value; hasSubscribeButton = true; return this; }
+        public byte[] getSubscribeButton() { return mSubscribeButton; }
+        public boolean hasSubscribeButton() { return hasSubscribeButton; }
+        public ChannelRenderer setMenu(byte[] value) { mMenu = value == null ? EMPTY_BYTES : value; hasMenu = true; return this; }
+        public byte[] getMenu() { return mMenu; }
+        public boolean hasMenu() { return hasMenu; }
+        public ChannelRenderer setSearchMenu(byte[] value) { mSearchMenu = value == null ? EMPTY_BYTES : value; hasSearchMenu = true; return this; }
+        public byte[] getSearchMenu() { return mSearchMenu; }
+        public boolean hasSearchMenu() { return hasSearchMenu; }
 
         @Override
         public void writeTo(ProtoWriter writer) {
@@ -744,7 +755,9 @@ public final class AndroidSearchProto {
             if (mHandle != null) writer.writeMessage(5, mHandle);
             if (mNavigation != null) writer.writeMessage(6, mNavigation);
             if (mName != null) writer.writeMessage(9, mName);
-            if (mAvatar2 != null) writer.writeMessage(16, mAvatar2);
+            if (hasSubscribeButton) writer.writeBytes(11, mSubscribeButton);
+            if (hasMenu) writer.writeBytes(16, mMenu);
+            if (hasSearchMenu) writer.writeBytes(19, mSearchMenu);
         }
 
         @Override
@@ -786,10 +799,20 @@ public final class AndroidSearchProto {
                         if (mName == null) mName = new AndroidSearchProto.TextRuns();
                         mName.mergeFrom(reader.readMessage());
                         break;
+                    case 11:
+                        if ((tag & 7) != 2) { reader.skip(tag); break; }
+                        mSubscribeButton = reader.readBytes();
+                        hasSubscribeButton = true;
+                        break;
                     case 16:
                         if ((tag & 7) != 2) { reader.skip(tag); break; }
-                        if (mAvatar2 == null) mAvatar2 = new AndroidSearchProto.Thumbnails();
-                        mAvatar2.mergeFrom(reader.readMessage());
+                        mMenu = reader.readBytes();
+                        hasMenu = true;
+                        break;
+                    case 19:
+                        if ((tag & 7) != 2) { reader.skip(tag); break; }
+                        mSearchMenu = reader.readBytes();
+                        hasSearchMenu = true;
                         break;
                     default:
                         reader.skip(tag);
@@ -994,6 +1017,11 @@ public final class AndroidSearchProto {
                         }
                     }
                     private final java.util.List<AndroidSearchProto.Root.Contents.SearchResults.SearchResultsContents.ItemSectionRender> mSection = new java.util.ArrayList<AndroidSearchProto.Root.Contents.SearchResults.SearchResultsContents.ItemSectionRender>();
+                    private byte[] mShelf = EMPTY_BYTES;
+                    private boolean hasShelf;
+                    public SearchResultsContents setShelf(byte[] value) { mShelf = value == null ? EMPTY_BYTES : value; hasShelf = true; return this; }
+                    public byte[] getShelf() { return mShelf; }
+                    public boolean hasShelf() { return hasShelf; }
                     public SearchResultsContents addSection(AndroidSearchProto.Root.Contents.SearchResults.SearchResultsContents.ItemSectionRender value) {
                         if (value == null) throw new NullPointerException("section");
                         mSection.add(value);
@@ -1006,6 +1034,7 @@ public final class AndroidSearchProto {
                     @Override
                     public void writeTo(ProtoWriter writer) {
                         for (int i = 0; i < mSection.size(); i++) writer.writeMessage(50195462, mSection.get(i));
+                        if (hasShelf) writer.writeBytes(51845067, mShelf);
                     }
 
                     @Override
@@ -1016,6 +1045,11 @@ public final class AndroidSearchProto {
                                 case 50195462:
                                     if ((tag & 7) != 2) { reader.skip(tag); break; }
                                     { AndroidSearchProto.Root.Contents.SearchResults.SearchResultsContents.ItemSectionRender item = new AndroidSearchProto.Root.Contents.SearchResults.SearchResultsContents.ItemSectionRender(); item.mergeFrom(reader.readMessage()); mSection.add(item); }
+                                    break;
+                                case 51845067:
+                                    if ((tag & 7) != 2) { reader.skip(tag); break; }
+                                    mShelf = reader.readBytes();
+                                    hasShelf = true;
                                     break;
                                 default:
                                     reader.skip(tag);

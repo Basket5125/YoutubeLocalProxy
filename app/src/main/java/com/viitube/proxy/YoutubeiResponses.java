@@ -48,6 +48,7 @@ final class YoutubeiResponses {
     private static final int ICON_PIVOT_HOME = 406;
     private static final int ICON_PIVOT_TRENDING = 407;
     private static final int ICON_PIVOT_LIBRARY = 410;
+    private static final int ICON_PIVOT_INBOX = 534;
 
     private YoutubeiResponses() { }
 
@@ -61,9 +62,24 @@ final class YoutubeiResponses {
 
     /** The app version of this request's thread, for what only some versions understand. */
     private static final ThreadLocal<Integer> CLIENT_VERSION = new ThreadLocal<Integer>();
+    private static final ThreadLocal<String> CLIENT_VERSION_FULL = new ThreadLocal<String>();
 
-    static void setClientVersion(int major) {
+    static void setClientVersion(int major, String version) {
         CLIENT_VERSION.set(major);
+        CLIENT_VERSION_FULL.set(version);
+    }
+
+    static boolean isClient143853() {
+        return "14.38.53".equals(CLIENT_VERSION_FULL.get());
+    }
+
+    static boolean supportsNativeCommunityPosts() {
+        return isClient143853() || "15.33.34".equals(CLIENT_VERSION_FULL.get());
+    }
+
+    static boolean useModernFeedLayout() {
+        Integer major = CLIENT_VERSION.get();
+        return major != null && major >= 13;
     }
 
     /** The share intent endpoint (106983893) came with 11.x; 10.x leaves such an item dead. */
@@ -87,10 +103,29 @@ final class YoutubeiResponses {
         if ("Sort by".equals(english)) return "Sortuj według";
         if ("What to Watch".equals(english)) return "Polecane";
         if ("History".equals(english)) return "Historia";
+        if ("Recent".equals(english)) return "Ostatnio oglądane";
+        if ("Recently added".equals(english)) return "Ostatnio dodane";
+        if ("Downloads".equals(english)) return "Pobrane";
+        if ("20 recommendations".equals(english)) return "20 polecanych";
+        if ("Purchases".equals(english)) return "Zakupy";
         if ("Popular on YouTube".equals(english)) return "Popularne w YouTube";
         if ("Recommended".equals(english)) return "Polecane";
+        if ("Latest from".equals(english)) return "Najnowsze od";
         if ("My videos".equals(english)) return "Moje filmy";
         if ("Notifications".equals(english)) return "Powiadomienia";
+        if ("Inbox".equals(english)) return "Skrzynka odbiorcza";
+        if ("Messages".equals(english)) return "Wiadomości";
+        if ("Friends".equals(english)) return "Znajomi";
+        if ("Your shared videos will show up here.".equals(english))
+            return "Tutaj pojawią się udostępnione filmy.";
+        if ("Messages on YouTube will be going away after 18 September 2019".equals(english))
+            return "Wiadomości w YouTube zostaną wyłączone po 18 września 2019 r.";
+        if ("LEARN MORE".equals(english)) return "WIĘCEJ INFORMACJI";
+        if ("Notifications are not available here.".equals(english))
+            return "Powiadomienia nie są tutaj dostępne.";
+        if ("Activity".equals(english)) return "Aktywność";
+        if ("Activity is not available here.".equals(english)) return "Aktywność nie jest tutaj dostępna.";
+        if ("Sign in to see notifications".equals(english)) return "Zaloguj się, aby zobaczyć powiadomienia";
         if ("Recommended channel for you".equals(english)) return "Polecany kanał dla Ciebie";
         if ("Best of YouTube".equals(english)) return "Najlepsze w YouTube";
         if ("Upload".equals(english)) return "Prześlij";
@@ -99,11 +134,18 @@ final class YoutubeiResponses {
         if ("Videos only".equals(english)) return "Tylko filmy";
         if ("Music".equals(english)) return "Muzyka";
         if ("Subscriptions".equals(english)) return "Subskrypcje";
+        if ("Don't miss new videos".equals(english)) return "Nie przegap nowych filmów";
+        if ("Sign in to see updates from your favourite YouTube channels".equals(english))
+            return "Zaloguj się, aby zobaczyć nowości z ulubionych kanałów YouTube";
+        if ("SIGN IN".equals(english)) return "ZALOGUJ SIĘ";
+        if ("No subscription videos available.".equals(english)) return "Brak dostępnych filmów z subskrypcji.";
+        if ("ALL".equals(english)) return "WSZYSTKIE";
         if ("Gaming".equals(english)) return "Gry";
         if ("News".equals(english)) return "Wiadomości";
         if ("Movies".equals(english)) return "Filmy";
         if ("Top comments".equals(english)) return "Najlepsze komentarze";
         if ("Add a public comment...".equals(english)) return "Dodaj publiczny komentarz...";
+        if ("Add a public reply...".equals(english)) return "Dodaj publiczną odpowiedź...";
         if ("Newest first".equals(english)) return "Najpierw najnowsze";
         if ("Playlists".equals(english)) return "Playlisty";
         if ("New playlist".equals(english)) return "Nowa playlista";
@@ -111,6 +153,19 @@ final class YoutubeiResponses {
         if ("Liked videos".equals(english)) return "Filmy, które mi się podobają";
         if ("Search".equals(english)) return "Szukaj";
         if ("My channel".equals(english)) return "Mój kanał";
+        if ("Your channel".equals(english)) return "Twój kanał";
+        if ("Account".equals(english)) return "Konto";
+        if ("Time watched".equals(english)) return "Czas oglądania";
+        if ("Get YouTube Premium".equals(english)) return "Kup YouTube Premium";
+        if ("Paid memberships".equals(english)) return "Płatne subskrypcje";
+        if ("Turn on Incognito".equals(english)) return "Włącz tryb incognito";
+        if ("Terms & privacy policy".equals(english)) return "Warunki i polityka prywatności";
+        if ("Help & feedback".equals(english)) return "Pomoc i opinie";
+        if ("Create".equals(english)) return "Utwórz";
+        if ("Video".equals(english)) return "Film";
+        if ("Live".equals(english)) return "Na żywo";
+        if ("Story".equals(english)) return "Relacja";
+        if ("Post".equals(english)) return "Post";
         if ("Switch account".equals(english)) return "Przełącz konto";
         if ("Settings".equals(english)) return "Ustawienia";
         if ("Sign out".equals(english)) return "Wyloguj się";
@@ -120,16 +175,25 @@ final class YoutubeiResponses {
         if ("Date added (newest)".equals(english)) return "Data dodania (najnowsze)";
         if ("views".equals(english)) return "wyświetleń";
         if ("view".equals(english)) return "wyświetlenie";
+        if ("All".equals(english)) return "Wszystkie";
+        if ("Related".equals(english)) return "Podobne";
+        if ("From".equals(english)) return "Od";
+        if ("Recently uploaded".equals(english)) return "Ostatnio przesłane";
         if ("Up next".equals(english)) return "Następny";
         if ("Comments".equals(english)) return "Komentarze";
         if ("Autoplay".equals(english)) return "Autoodtwarzanie";
         if ("Like".equals(english)) return "Lubię";
         if ("Dislike".equals(english)) return "Nie lubię";
         if ("Share".equals(english)) return "Udostępnij";
+        if ("Copy link".equals(english)) return "Kopiuj link";
         if ("Download".equals(english)) return "Pobierz";
         if ("likes".equals(english)) return "polubień";
         if ("About".equals(english)) return "Informacje";
         if ("Channels".equals(english)) return "Kanały";
+        if ("This channel doesn't feature any other channels.".equals(english))
+            return "Ten kanał nie poleca żadnych innych kanałów.";
+        if ("Couldn't load featured channels.".equals(english))
+            return "Nie udało się załadować polecanych kanałów.";
         if ("dislikes".equals(english)) return "nie lubi\u0119";
         if ("comments".equals(english)) return "komentarzy";
         return english;
@@ -517,6 +581,11 @@ final class YoutubeiResponses {
                                 .setUrl(hqThumbnail(video.id)).setWidth(480).setHeight(360)))
                 .setNavData(new VideoListProto.NavigationData().setNavProperties(
                         new VideoListProto.NavigationData.NavData().setNavId(video.id)));
+        if (useModernFeedLayout()) {
+            // 14.38.53 maps style 5 to video_with_context_full_bleed_isolated.
+            card.setCardStyle(new VideoListProto.VideoWithContextRenderer.Style().setType(5));
+            card.setRawMenu(videoMenu(video.id, video.title));
+        }
         VideoListProto.VideoWithContextRenderer.ChannelAvatar.Avatar avatar =
                 new VideoListProto.VideoWithContextRenderer.ChannelAvatar.Avatar()
                         .setThumbnail(browseThumbnails(avatarOrDefault(
@@ -752,16 +821,18 @@ final class YoutubeiResponses {
      * jmy, as cme binds it: videoId 1, thumbnail 2, title 3, details 5 (views and age), length
      * 7, navigation 8, author 10.
      */
-    private static byte[] shelfVideo(InnertubeEndpoint.Video video, long now) {
-        long views = parseCount(video.views);
-        String details = shortCount(views, "views");
-        String age = relativeTime(video.published, now);
-        if (!age.isEmpty()) details = details.isEmpty() ? age : details + " \u00b7 " + age;
+    private static byte[] shelfVideo(InnertubeEndpoint.Video video, long now, boolean showDetails) {
         com.viitube.proxy.proto.ProtoWriter item = new com.viitube.proxy.proto.ProtoWriter();
         item.writeString(1, video.id);
         item.writeBytes(2, browseThumbnails(hqThumbnail(video.id), 480, 360).toByteArray());
         item.writeBytes(3, browseRuns(video.title).toByteArray());
-        item.writeBytes(5, browseRuns(details).toByteArray());
+        if (showDetails) {
+            long views = parseCount(video.views);
+            String details = shortCount(views, "views");
+            String age = relativeTime(video.published, now);
+            if (!age.isEmpty()) details = details.isEmpty() ? age : details + " \u00b7 " + age;
+            item.writeBytes(5, browseRuns(details).toByteArray());
+        }
         String length = lengthText(video.duration);
         if (!length.isEmpty()) item.writeBytes(7, browseRuns(length).toByteArray());
         item.writeBytes(8, new VideoListProto.NavigationData().setNavProperties(
@@ -863,11 +934,20 @@ final class YoutubeiResponses {
                                                                   String channelId,
                                                                   List<InnertubeEndpoint.Video> videos,
                                                                   long now) {
+        return shelfPart(title, subtitle, avatar, channelId, videos, now, true, true);
+    }
+
+    private static VideoListProto.Root.ResponseBody.SingleColumnBrowseResultsRenderer.Tabs.TabRenderer
+            .ContentEntry.ContentData.ContentActualData shelfPart(String title, String subtitle,
+                                                                  String avatar, String channelId,
+                                                                  List<InnertubeEndpoint.Video> videos,
+                                                                  long now, boolean collapsed,
+                                                                  boolean showDetails) {
         com.viitube.proxy.proto.ProtoWriter list = new com.viitube.proxy.proto.ProtoWriter();
         for (int i = 0; i < videos.size() && i < SHELF_MAX; i++) {
-            list.writeBytes(1, rawField(SHELF_VIDEO, shelfVideo(videos.get(i), now)));
+            list.writeBytes(1, rawField(SHELF_VIDEO, shelfVideo(videos.get(i), now, showDetails)));
         }
-        list.writeUInt32(6, SHELF_COLLAPSED);
+        if (collapsed) list.writeUInt32(6, SHELF_COLLAPSED);
         com.viitube.proxy.proto.ProtoWriter raw = new com.viitube.proxy.proto.ProtoWriter();
         if (avatar != null) raw.writeBytes(2, browseThumbnails(avatar, 88, 88).toByteArray());
         if (subtitle != null) raw.writeBytes(12, browseRuns(subtitle).toByteArray());
@@ -920,9 +1000,6 @@ final class YoutubeiResponses {
     /** NavigationEndpoint field of createPlaylistServiceEndpoint (acmx): opens the app's dialog. */
     private static final int CREATE_PLAYLIST_ENDPOINT = 85650004;
 
-    // The Library rows are compactLinkRenderers (acgl: icon 1, thumbnail 2, title 3, endpoint 4,
-    // subtitle 13).
-
     /** FormattedString addp {runs = 1 {text = 1, textColor = 8 (ARGB)}}. */
     private static byte[] coloredText(String text, int argb) {
         com.viitube.proxy.proto.ProtoWriter run = new com.viitube.proxy.proto.ProtoWriter();  // afmq
@@ -936,6 +1013,16 @@ final class YoutubeiResponses {
     /** One Library row: {id, title, count, thumbnail}, with an icon or else the thumbnail. */
     private static VideoListProto.ItemSectionRenderer.IcsContents libraryRow(String[] playlist,
                                                                            String title, int icon) {
+        if (useModernFeedLayout()) {
+            com.viitube.proxy.proto.ProtoWriter image = new com.viitube.proxy.proto.ProtoWriter();
+            if (icon != 0) {
+                image.writeBytes(94583035, rawField(1, iconBytes(icon)));
+            } else {
+                String url = playlist[3].isEmpty() ? DEFAULT_PLAYLIST_THUMB : playlist[3];
+                image.writeBytes(72426385, rawField(1, browseThumbnails(url, 120, 90).toByteArray()));
+            }
+            return libraryCompactRow(title, videoCount(playlist[2]), image.toByteArray(), "VL" + playlist[0]);
+        }
         VideoListProto.AccountTabLink link = new VideoListProto.AccountTabLink()
                 .addText(browseRuns(title))
                 .setSubtitle(browseRuns(videoCount(playlist[2])))
@@ -947,6 +1034,39 @@ final class YoutubeiResponses {
                     120, 90));
         }
         return new VideoListProto.ItemSectionRenderer.IcsContents().addAccountLink(link);
+    }
+
+    private static VideoListProto.ItemSectionRenderer.IcsContents libraryCompactRow(
+            String title, String subtitle, byte[] image, String browseId) {
+        com.viitube.proxy.proto.ProtoWriter row = new com.viitube.proxy.proto.ProtoWriter();
+        row.writeMessage(1, browseRuns(title));
+        if (subtitle != null) row.writeMessage(2, browseRuns(subtitle));
+        row.writeBytes(3, image);
+        if (browseId != null) row.writeMessage(4, browseNavigation(browseId, null, null));
+        return new VideoListProto.ItemSectionRenderer.IcsContents().setCompactList(row.toByteArray());
+    }
+
+    /** A slim native row (icon, title, optional grey subtitle), as the 10.x Account links are. */
+    private static VideoListProto.ItemSectionRenderer.IcsContents libraryShortcut(
+            String title, int icon, String browseId, String subtitle) {
+        VideoListProto.AccountTabLink link = browseLink(tr(title), icon, browseId);
+        if (subtitle != null) link.setSubtitle(browseRuns(subtitle));
+        return new VideoListProto.ItemSectionRenderer.IcsContents().addAccountLink(link);
+    }
+
+    /** "2 unwatched videos", the Watch later row's count. */
+    static String unwatchedCount(String count) {
+        String digits = count.replaceAll("[^0-9]", "");
+        if (digits.isEmpty()) return videoCount(count);
+        if (isPolish()) {
+            String videos = videoCount(count);
+            if (digits.matches("0+")) return "Brak nieobejrzanych filmów";
+            if (digits.matches("0*1")) return "1 nieobejrzany film";
+            return videos.replace(" filmy", " nieobejrzane filmy")
+                    .replace(" filmów", " nieobejrzanych filmów");
+        }
+        if (digits.matches("0+")) return "No unwatched videos";
+        return videoCount(count).replace(" video", " unwatched video");
     }
 
     private static final String DEFAULT_PLAYLIST_THUMB = "https://i.ytimg.com/img/no_thumbnail.jpg";
@@ -971,13 +1091,18 @@ final class YoutubeiResponses {
         return number + " filmów";
     }
 
-    /**
-     * FElibrary for the signed-in account, as 12.x drew it: one "Playlists" section with "New
-     * playlist" (blue, the app's own create dialog), Watch later and Liked videos with their
-     * icons, then the account's playlists as compact rows (thumbnail, title, count).
-     */
-    static byte[] library(List<String[]> playlists) {
-        if (playlists.isEmpty()) return library();
+    /** Library shortcuts and playlists; older clients keep Watch later among their playlists. */
+    static byte[] library(List<String[]> playlists, boolean signedIn, String ownChannel,
+                          List<InnertubeEndpoint.Video> history, long now) {
+        return library(playlists, signedIn, ownChannel, history, now, 0);
+    }
+
+    /** {@code sort}: 0 recently added, 1 A-Z (the Playlists header's menu). */
+    static byte[] library(List<String[]> playlists, boolean signedIn, String ownChannel,
+                          List<InnertubeEndpoint.Video> history, long now, int sort) {
+        boolean shortcuts = signedIn && useModernFeedLayout();
+        boolean recent = shortcuts && !history.isEmpty();
+        if (playlists.isEmpty() && !shortcuts) return library();
         String[] watchLater = null;
         String[] liked = null;
         for (String[] playlist : playlists) {
@@ -985,7 +1110,16 @@ final class YoutubeiResponses {
             else if (playlist[0].equals("LL")) liked = playlist;
         }
         VideoListProto.ItemSectionRenderer section = new VideoListProto.ItemSectionRenderer();
-        section.setHeader(new com.viitube.proxy.proto.SortMenuProto.TitleHeader(tr("Playlists")));
+        if (shortcuts) {
+            String[] labels = {tr("Recently added"), tr("A-Z")};
+            com.viitube.proxy.proto.ProtoMessage[] endpoints = new com.viitube.proxy.proto.ProtoMessage[2];
+            for (int i = 0; i < 2; i++) endpoints[i] = browseNavigation("FElibrary", SORT_PARAMS + i, null);
+            int selected = sort == 1 ? 1 : 0;
+            section.setHeader(new com.viitube.proxy.proto.SortMenuProto(labels[selected], labels, endpoints,
+                    selected).withoutIcon().header(tr("Playlists")));
+        } else {
+            section.setHeader(new com.viitube.proxy.proto.SortMenuProto.TitleHeader(tr("Playlists")));
+        }
         com.viitube.proxy.proto.ProtoWriter create = new com.viitube.proxy.proto.ProtoWriter(); // acdz
         create.writeBytes(CREATE_PLAYLIST_ENDPOINT, new byte[0]);
         section.addIcsContent(new VideoListProto.ItemSectionRenderer.IcsContents().addAccountLink(
@@ -993,18 +1127,58 @@ final class YoutubeiResponses {
                         .setImage(browseThumbnails(ADD_ICON_URL, 96, 96))
                         .setRawTitle(coloredText(tr("New playlist"), IconEndpoint.BLUE))
                         .setRawNavigation(create.toByteArray())));
-        if (watchLater != null) section.addIcsContent(libraryRow(watchLater, tr("Watch later"), ICON_WATCH_LATER));
-        if (liked != null) section.addIcsContent(libraryRow(liked, tr("Liked videos"), ICON_LIKES_PLAYLIST));
+        if (watchLater != null && !shortcuts)
+            section.addIcsContent(libraryRow(watchLater, tr("Watch later"), ICON_WATCH_LATER));
+        List<String[]> others = new java.util.ArrayList<String[]>();
         for (String[] playlist : playlists) {
-            if (playlist == watchLater || playlist == liked) continue;
-            section.addIcsContent(libraryRow(playlist, playlist[1], 0));
+            if (playlist != watchLater && playlist != liked) others.add(playlist);
+        }
+        if (sort == 1) {
+            if (liked != null) others.add(liked);
+            final String[] likedPlaylist = liked;
+            java.util.Collections.sort(others, new java.util.Comparator<String[]>() {
+                @Override
+                public int compare(String[] a, String[] b) {
+                    String left = a == likedPlaylist ? tr("Liked videos") : a[1];
+                    String right = b == likedPlaylist ? tr("Liked videos") : b[1];
+                    return left.compareToIgnoreCase(right);
+                }
+            });
+        } else if (liked != null) {
+            others.add(0, liked);
+        }
+        for (String[] playlist : others) {
+            section.addIcsContent(playlist == liked
+                    ? libraryRow(playlist, tr("Liked videos"), ICON_LIKES_PLAYLIST)
+                    : libraryRow(playlist, playlist[1], 0));
         }
         VideoListProto.Root.ResponseBody.SingleColumnBrowseResultsRenderer.Tabs.TabRenderer
                 .ContentEntry.ContentData.ContentActualData content = tabContent();
-        content.addSection(section);
+        if (shortcuts) {
+            VideoListProto.ItemSectionRenderer links = new VideoListProto.ItemSectionRenderer();
+            links.addIcsContent(libraryShortcut("History", 2, "FEhistory", null));
+            links.addIcsContent(libraryShortcut("Downloads", ICON_DOWNLOAD, null, tr("20 recommendations")));
+            links.addIcsContent(libraryShortcut("My videos", 658,
+                    ownChannel.isEmpty() ? null : ownChannel, null));
+            links.addIcsContent(libraryShortcut("Purchases", 4, null, null));
+            String count = watchLater == null || watchLater[2].isEmpty() ? null : unwatchedCount(watchLater[2]);
+            links.addIcsContent(libraryShortcut("Watch later", ICON_WATCH_LATER, "VLWL", count));
+            content.addSection(links);
+        }
+        if (!shortcuts) content.addSection(section);
+        VideoListProto.Root.ResponseBody.SingleColumnBrowseResultsRenderer.Tabs libraryTab =
+                tab("FElibrary", tr("Library"), true, 0, recent
+                        ? shelfPart(tr("Recent"), null, null, null, history, now, false, false) : content);
+        if (recent) {
+            libraryTab.getTabRender(0).getContentsEntry(0).getContentArray(0).addC(content);
+        }
+        if (shortcuts) {
+            libraryTab.getTabRender(0).getContentsEntry(0).getContentArray(0)
+                    .addC(tabContent().addSection(section));
+        }
         VideoListProto.Root.ResponseBody.SingleColumnBrowseResultsRenderer tabs =
                 new VideoListProto.Root.ResponseBody.SingleColumnBrowseResultsRenderer()
-                        .addTab(tab("FElibrary", tr("Library"), true, 0, content));
+                        .addTab(libraryTab);
         return finishBrowse(browseRoot(), tabs, textHeader(tr("Library")));
     }
 
@@ -1019,14 +1193,84 @@ final class YoutubeiResponses {
         return linkPage("FElibrary", "Library", links);
     }
 
-    /** FEsubscriptions, the third item of the bottom bar. Subscriptions need an account. */
-    static byte[] subscriptions() {
+    /** The native signed-out subscriptions zero-state promo. */
+    private static byte[] subscriptionsPromo() {
+        com.viitube.proxy.proto.ProtoWriter colors = new com.viitube.proxy.proto.ProtoWriter();
+        colors.writeUInt32(1, 0xff065fd4);
+        colors.writeUInt32(2, 0xffffffff);
+        com.viitube.proxy.proto.ProtoWriter button = new com.viitube.proxy.proto.ProtoWriter();
+        button.writeBytes(17, rawField(118483990, colors.toByteArray()));
+        button.writeBytes(5, formattedBytes(tr("SIGN IN")));
+        button.writeBytes(9, rawField(49706687, new byte[0]));
+        com.viitube.proxy.proto.ProtoWriter promo = new com.viitube.proxy.proto.ProtoWriter();
+        promo.writeBytes(1, formattedBytes(tr("Don't miss new videos")));
+        promo.writeBytes(2, formattedBytes(tr("Sign in to see updates from your favourite YouTube channels")));
+        if (isClient143853()) {
+            promo.writeMessage(7, browseThumbnails("http://127.0.0.1:8080/proxy/icon/subscriptions-original-2019.png", 200, 200));
+        } else {
+            promo.writeMessage(7, browseThumbnails("http://127.0.0.1:8080/proxy/icon/subscriptions-2019.png", 200, 200));
+        }
+        promo.writeBytes(8, rawField(65153809, button.toByteArray()));
+        return promo.toByteArray();
+    }
+
+    static byte[] subscriptions(boolean signedIn) {
+        if (!signedIn && useModernFeedLayout()) {
+            VideoListProto.ItemSectionRenderer section = new VideoListProto.ItemSectionRenderer()
+                    .addIcsContent(new VideoListProto.ItemSectionRenderer.IcsContents()
+                            .setBackgroundPromo(subscriptionsPromo()));
+            VideoListProto.Root.ResponseBody.SingleColumnBrowseResultsRenderer.Tabs.TabRenderer
+                    .ContentEntry.ContentData.ContentActualData content = tabContent();
+            content.addSection(section);
+            VideoListProto.Root.ResponseBody.SingleColumnBrowseResultsRenderer tabs =
+                    new VideoListProto.Root.ResponseBody.SingleColumnBrowseResultsRenderer()
+                            .addTab(tab("FEsubscriptions", tr("Subscriptions"), true, 0, content));
+            return finishBrowse(browseRoot(), tabs, textHeader(tr("Subscriptions")));
+        }
         List<VideoListProto.AccountTabLink> links = new java.util.ArrayList<VideoListProto.AccountTabLink>();
-        links.add(browseLink("Subscriptions need an account, which the proxy cannot sign in to",
+        links.add(browseLink(tr(signedIn ? "No subscription videos available."
+                        : "Sign in to see updates from your favourite YouTube channels"),
                 ICON_PIVOT_SUBSCRIPTIONS, null));
         links.add(browseLink("Popular on YouTube", ICON_TAB_TRENDING, "FEtrending"));
         links.add(browseLink("Music", ICON_MIX, "FEmusic"));
         return linkPage("FEsubscriptions", "Subscriptions", links);
+    }
+
+    static byte[] notificationsSignIn() {
+        List<VideoListProto.AccountTabLink> links = new java.util.ArrayList<VideoListProto.AccountTabLink>();
+        links.add(browseLink(tr("Sign in to see notifications"), ICON_TAB_ACCOUNT, null));
+        return linkPage("FEnotifications_inbox", tr("Notifications"), links);
+    }
+
+    private static byte[] inboxPromo() {
+        com.viitube.proxy.proto.ProtoWriter promo = new com.viitube.proxy.proto.ProtoWriter();
+        promo.writeBytes(2, formattedBytes(tr("Your shared videos will show up here.")));
+        // NO_CONVERSATIONS is the client's built-in empty-inbox illustration.
+        promo.writeBytes(3, iconBytes(188));
+        return promo.toByteArray();
+    }
+
+    static byte[] inbox() {
+        VideoListProto.Root.ResponseBody.SingleColumnBrowseResultsRenderer tabs =
+                new VideoListProto.Root.ResponseBody.SingleColumnBrowseResultsRenderer();
+        com.viitube.proxy.proto.ProtoWriter learnMore = new com.viitube.proxy.proto.ProtoWriter();
+        learnMore.writeBytes(5, formattedBytes(tr("LEARN MORE")));
+        VideoListProto.ItemSectionRenderer messages = new VideoListProto.ItemSectionRenderer()
+                .setHeader(new com.viitube.proxy.proto.SortMenuProto.TitleHeader(tr("Friends"), 0xFF167AC6))
+                .addIcsContent(new VideoListProto.ItemSectionRenderer.IcsContents()
+                        .addMessage(new VideoListProto.MessageRenderer()
+                                .setText(browseRuns(tr("Messages on YouTube will be going away after 18 September 2019")))
+                                .setAction(rawField(65153809, learnMore.toByteArray()))))
+                .addIcsContent(new VideoListProto.ItemSectionRenderer.IcsContents()
+                        .setBackgroundPromo(inboxPromo()));
+        VideoListProto.ItemSectionRenderer notifications = new VideoListProto.ItemSectionRenderer()
+                .addIcsContent(new VideoListProto.ItemSectionRenderer.IcsContents()
+                        .addAccountLink(browseLink(tr("Notifications are not available here."),
+                                ICON_PIVOT_INBOX, null)));
+        tabs.addTab(tab("Messages", tr("Messages"), true, 0, tabContent().addSection(messages)));
+        tabs.addTab(tab("Notifications", tr("Notifications"), false, 0,
+                tabContent().addSection(notifications)));
+        return finishBrowse(browseRoot(), tabs, textHeader(tr("Inbox")));
     }
 
     /** FEaccount. Signing in is not supported. */
@@ -1082,7 +1326,10 @@ final class YoutubeiResponses {
             channels.add(new com.viitube.proxy.proto.ChannelBarProto.Channel(
                     channel[0], channel[1], avatarOrDefault(channel[2])));
         }
-        return new com.viitube.proxy.proto.ChannelBarProto(channels).withAll(ALL_CHANNELS);
+        com.viitube.proxy.proto.ChannelBarProto bar =
+                new com.viitube.proxy.proto.ChannelBarProto(channels);
+        if (useModernFeedLayout()) return bar.withTitles().withAllButton(ALL_CHANNELS, tr("ALL"));
+        return bar.withAll(ALL_CHANNELS);
     }
 
     /** The browse id of the list of every subscribed channel (the bar's "ALL"). */
@@ -1110,12 +1357,23 @@ final class YoutubeiResponses {
     /** Apps from this version on get the Community tab of a channel. */
     static final int COMMUNITY_TAB_VERSION = 11;
 
+    private static void channelOwnerActions(VideoListProto.Root.HeaderRender.C4Header header,
+                                            boolean own, boolean client2019, String channelId) {
+        if (own && client2019) {
+            // Field 39 shows the native gear and reserves its row's space. The old in-app
+            // editor API is unsupported, so open Studio's channel details editor instead.
+            header.setProfileEditor(new VideoListProto.BrowseNavigation().setUrl(
+                    new VideoListProto.BrowseNavigation.UrlData().setUrl(
+                            "https://studio.youtube.com/channel/" + channelId + "/editing/details")));
+        }
+    }
+
     static byte[] channel(ChannelEndpoint.ChannelInfo info, List<InnertubeEndpoint.Video> uploads,
                           List<ChannelEndpoint.PlaylistSummary> playlists, long now,
                           String uploadsToken, List<ChannelEndpoint.Post> posts,
                           int clientMajorVersion, String communityToken, String playlistsToken) {
         return channel(info, uploads, playlists, now, uploadsToken, posts, clientMajorVersion,
-                communityToken, playlistsToken, -1);
+                communityToken, playlistsToken, -1, java.util.Collections.<String, String>emptyMap());
     }
 
     /** With {@code videosSort} 0-2 the Videos tab opens selected, sorted as the menu says. */
@@ -1123,7 +1381,7 @@ final class YoutubeiResponses {
                           List<ChannelEndpoint.PlaylistSummary> playlists, long now,
                           String uploadsToken, List<ChannelEndpoint.Post> posts,
                           int clientMajorVersion, String communityToken, String playlistsToken,
-                          int videosSort) {
+                          int videosSort, java.util.Map<String, String> featuredVideoCounts) {
         String channelId = info.id;
         String name = info.name.isEmpty() ? channelId : info.name;
         VideoListProto.Root root = browseRoot();
@@ -1144,6 +1402,7 @@ final class YoutubeiResponses {
                         new VideoListProto.SubscribeButtonData.SubContents.SubAction.Sub2()
                                 .setId(channelId).setParams("c")))
                 .setIdentifier("c4-subscribe");
+        channelNotificationBell(subscribe);
         VideoListProto.Root.HeaderRender.C4Header c4 = new VideoListProto.Root.HeaderRender.C4Header()
                 .setChannelId(channelId)
                 .setChannelName(name)
@@ -1152,6 +1411,7 @@ final class YoutubeiResponses {
         // No subscribe button on the account's own channel.
         boolean own = YouTubeAuth.signedIn() && channelId.equals(YouTubeAuth.ownChannel());
         if (!own) c4.addSubscribeButton(new VideoListProto.SubscribeButtonData().addContent(subscribe));
+        channelOwnerActions(c4, own, isClient143853(), channelId);
         if (!info.banner.isEmpty()) c4.addMobileBanners(browseThumbnails(info.banner, 1060, 175));
         VideoListProto.Root.HeaderRender header = new VideoListProto.Root.HeaderRender().addChannelHeader(c4);
 
@@ -1194,7 +1454,12 @@ final class YoutubeiResponses {
                                 playlist.count, playlist.firstVideoId, playlist.thumbnail)));
             }
             for (String[] channel : shelf.channels) {
-                featuredChannels.add(channel);
+                String videos = featuredVideoCounts.get(channel[0]);
+                if (videos != null && !videos.isEmpty() && (channel.length < 5 || channel[4].isEmpty())) {
+                    featuredChannels.add(new String[]{channel[0], channel[1], channel[2], channel[3], videos});
+                } else {
+                    featuredChannels.add(channel);
+                }
                 shelfContents.addContent(new VideoListProto.ShelfRenderer.Contents.ShelfContents.ShelfContentsContents()
                         .addChannel(browseChannel(channel)));
             }
@@ -1236,47 +1501,6 @@ final class YoutubeiResponses {
             tabs.addTab(videos);
         }
 
-        if (clientMajorVersion >= COMMUNITY_TAB_VERSION && !posts.isEmpty()) {
-            VideoListProto.ItemSectionRenderer section = new VideoListProto.ItemSectionRenderer();
-            for (ChannelEndpoint.Post post : posts) {
-                section.addIcsContent(new VideoListProto.ItemSectionRenderer.IcsContents()
-                        .addPost(communityPost(post)));
-            }
-            VideoListProto.Root.ResponseBody.SingleColumnBrowseResultsRenderer.Tabs.TabRenderer
-                    .ContentEntry.ContentData.ContentActualData content = tabContent();
-            content.addSection(section);
-            tabs.addTab(tab("Community", "Community", false, 0, content, communityToken));
-        }
-
-        if (clientMajorVersion >= COMMUNITY_TAB_VERSION && (!info.description.isEmpty()
-                || !info.views.isEmpty() || !info.links.isEmpty())) {
-            // The About view (hkn) reads field 1 (description), 6 (the line under it: country),
-            // 4 and 5 (the stats block: joined, views) and 2 (links, each opening its address).
-            VideoListProto.AboutRenderer about = new VideoListProto.AboutRenderer()
-                    .addChannelDescription(linkedBrowseRuns(info.description));
-            if (!info.country.isEmpty()) about.addJoinDate(browseRuns(info.country));
-            if (!info.joined.isEmpty()) about.setStatsLine(browseRuns(info.joined));
-            StringBuilder counts = new StringBuilder(info.views);
-            for (String part : new String[]{info.subscribers, info.uploads}) {
-                if (part.isEmpty()) continue;
-                if (counts.length() > 0) counts.append(" · ");
-                counts.append(part);
-            }
-            if (counts.length() > 0) about.addTotalViews(browseRuns(counts.toString()));
-            for (String[] link : info.links) {
-                String label = link[0].isEmpty() ? link[1] : link[0] + ": " + link[1];
-                String url = link[1].toLowerCase(Locale.US).startsWith("http") ? link[1] : "https://" + link[1];
-                about.addSite(new VideoListProto.AboutRenderer.ExternalSite().addName(browseRuns(label))
-                        .setEndpoint(new AndroidFullNextProto.NavigationData().setUrl(url)));
-            }
-            VideoListProto.ItemSectionRenderer section = new VideoListProto.ItemSectionRenderer();
-            section.addIcsContent(new VideoListProto.ItemSectionRenderer.IcsContents().addAbout(about));
-            VideoListProto.Root.ResponseBody.SingleColumnBrowseResultsRenderer.Tabs.TabRenderer
-                    .ContentEntry.ContentData.ContentActualData content = tabContent();
-            content.addSection(section);
-            tabs.addTab(tab("About", tr("About"), false, 0, content));
-        }
-
         if (!playlists.isEmpty()) {
             VideoListProto.ItemSectionRenderer section = new VideoListProto.ItemSectionRenderer();
             for (ChannelEndpoint.PlaylistSummary playlist : playlists) {
@@ -1290,21 +1514,81 @@ final class YoutubeiResponses {
             tabs.addTab(tab("Playlists", "Playlists", false, 0, content, playlistsToken));
         }
 
-        // Channels: the channels the Home tab features (youtube.com dropped the tab itself).
-        if (!featuredChannels.isEmpty()) {
+        if (clientMajorVersion >= COMMUNITY_TAB_VERSION && !posts.isEmpty()) {
             VideoListProto.ItemSectionRenderer section = new VideoListProto.ItemSectionRenderer();
-            java.util.Set<String> seen = new java.util.HashSet<String>();
-            for (String[] channel : featuredChannels) {
-                if (!seen.add(channel[0])) continue;
+            for (ChannelEndpoint.Post post : posts) {
                 section.addIcsContent(new VideoListProto.ItemSectionRenderer.IcsContents()
-                        .addChannel(browseChannel(channel)));
+                        .addPost(communityPost(post)));
             }
             VideoListProto.Root.ResponseBody.SingleColumnBrowseResultsRenderer.Tabs.TabRenderer
                     .ContentEntry.ContentData.ContentActualData content = tabContent();
             content.addSection(section);
-            tabs.addTab(tab("Channels", tr("Channels"), false, 0, content));
+            tabs.addTab(tab("Community", "Community", false, 0, content, communityToken));
+        }
+
+        tabs.addTab(featuredChannelsTab(featuredChannels, info.homeLoaded));
+
+        if (clientMajorVersion >= COMMUNITY_TAB_VERSION && (!info.description.isEmpty()
+                || !info.joined.isEmpty() || !info.views.isEmpty() || !info.links.isEmpty())) {
+            VideoListProto.AboutRenderer about = channelAbout(info);
+            VideoListProto.ItemSectionRenderer section = new VideoListProto.ItemSectionRenderer();
+            section.setHeader(new com.viitube.proxy.proto.SortMenuProto.TitleHeader(tr("About")));
+            section.addIcsContent(new VideoListProto.ItemSectionRenderer.IcsContents().addAbout(about));
+            VideoListProto.Root.ResponseBody.SingleColumnBrowseResultsRenderer.Tabs.TabRenderer
+                    .ContentEntry.ContentData.ContentActualData content = tabContent();
+            content.addSection(section);
+            tabs.addTab(tab("About", tr("About"), false, 0, content));
         }
         return finishBrowse(root, tabs, header);
+    }
+
+    private static VideoListProto.Root.ResponseBody.SingleColumnBrowseResultsRenderer.Tabs featuredChannelsTab(
+            List<String[]> channels, boolean homeLoaded) {
+        VideoListProto.ItemSectionRenderer section = new VideoListProto.ItemSectionRenderer();
+        java.util.Set<String> seen = new java.util.HashSet<String>();
+        for (String[] channel : channels) {
+            if (!seen.add(channel[0])) continue;
+            section.addIcsContent(new VideoListProto.ItemSectionRenderer.IcsContents()
+                    .addChannel(featuredChannel(channel)));
+        }
+        if (seen.isEmpty()) {
+            String message = homeLoaded ? "This channel doesn't feature any other channels."
+                    : "Couldn't load featured channels.";
+            section.addIcsContent(new VideoListProto.ItemSectionRenderer.IcsContents()
+                    .addMessage(new VideoListProto.MessageRenderer().setText(browseRuns(tr(message)))));
+        }
+        VideoListProto.Root.ResponseBody.SingleColumnBrowseResultsRenderer.Tabs.TabRenderer
+                .ContentEntry.ContentData.ContentActualData content = tabContent();
+        content.addSection(section);
+        return tab("Channels", tr("Channels"), false, 0, content);
+    }
+
+    private static VideoListProto.AboutRenderer channelAbout(ChannelEndpoint.ChannelInfo info) {
+        VideoListProto.AboutRenderer about = new VideoListProto.AboutRenderer()
+                .addChannelDescription(linkedBrowseRuns(info.description));
+        if (!info.joined.isEmpty()) about.addJoinDate(browseRuns(info.joined));
+        if (!info.views.isEmpty()) {
+            java.util.regex.Matcher number = java.util.regex.Pattern
+                    .compile("\\p{Nd}+(?:[,.\\u00a0\\u202f ]\\p{Nd}+)*").matcher(info.views);
+            VideoListProto.TextRuns views = new VideoListProto.TextRuns();
+            if (number.find()) {
+                if (number.start() > 0) views.addRun(new VideoListProto.TextRuns.TextRun()
+                        .setText(info.views.substring(0, number.start())));
+                views.addRun(new VideoListProto.TextRuns.TextRun().setText(number.group()).setBold(1));
+                if (number.end() < info.views.length()) views.addRun(new VideoListProto.TextRuns.TextRun()
+                        .setText(info.views.substring(number.end())));
+            } else {
+                views.addRun(new VideoListProto.TextRuns.TextRun().setText(info.views));
+            }
+            about.addTotalViews(views);
+        }
+        for (String[] link : info.links) {
+            String label = link[0].isEmpty() ? link[1] : link[0];
+            String url = link[1].toLowerCase(Locale.US).startsWith("http") ? link[1] : "https://" + link[1];
+            about.addSite(new VideoListProto.AboutRenderer.ExternalSite().addName(browseRuns(label))
+                    .setEndpoint(new AndroidFullNextProto.NavigationData().setUrl(url)));
+        }
+        return about;
     }
 
     /** A page listing channels ({id, name, avatar}), as cards opening them. */
@@ -1338,6 +1622,22 @@ final class YoutubeiResponses {
         return renderer;
     }
 
+    private static VideoListProto.ChannelRenderer featuredChannel(String[] channel) {
+        VideoListProto.ChannelRenderer renderer = browseChannel(channel);
+        if (!isClient143853()) return renderer;
+        String counts = subscriberText(channel[3]);
+        String videos = channel.length > 4 ? channel[4] : "";
+        if (!videos.isEmpty()) {
+            if (videos.matches("[0-9][0-9, .]*")) videos = videoCount(videos);
+            counts += (counts.isEmpty() ? "" : " · ") + videos;
+        }
+        renderer.setName(null).setAvatar2(null).setSubCount(counts.isEmpty() ? null : browseRuns(counts));
+        if (!(YouTubeAuth.signedIn() && channel[0].equals(YouTubeAuth.ownChannel()))) {
+            renderer.setSubscribeButton(browseSubscribeButton(channel[0], "featured-subscribe").toByteArray());
+        }
+        return renderer;
+    }
+
     /**
      * One post of a channel's Community tab, as the post renderer the apps draw with their
      * comment view: who wrote it with their picture, the text, when it was written, and the
@@ -1349,19 +1649,31 @@ final class YoutubeiResponses {
                 .setAuthor(browseRuns(post.author))
                 .setAuthorThumbnail(browseThumbnails(avatarOrDefault(post.avatar), 88, 88))
                 .setContent(post.runs.isEmpty() ? browseRuns(post.text) : postRuns(post.runs));
+        if (supportsNativeCommunityPosts()) {
+            // commentRenderer.displayStyles = 59; style 1 selects the native backstage_post layout.
+            renderer.addRawField(59, iconBytes(1));
+        }
         if (!post.authorId.isEmpty()) {
             renderer.setAuthorEndpoint(browseNavigation(post.authorId, null, null));
         }
-        boolean toolbar = !post.likeAction.isEmpty() && !post.dislikeAction.isEmpty();
+        boolean poll = supportsNativeCommunityPosts() && post.poll != null;
+        String published = post.published;
+        boolean toolbar = YouTubeAuth.signedIn()
+                && !post.likeAction.isEmpty() && !post.dislikeAction.isEmpty();
         if (toolbar) {
             // The comment view's own row: like and dislike toggles with the like count next to
             // them, and the comment count on the reply button.
-            renderer.setPublishedTime(browseRuns(post.published));
+            renderer.setPublishedTime(browseRuns(published));
             renderer.addRawField(10, postActionButtons(post));
+            renderer.addRawField(28, formattedBytes(post.likes.isEmpty() ? "0" : post.likes));
+        } else if (supportsNativeCommunityPosts() && !YouTubeAuth.signedIn()) {
+            renderer.setPublishedTime(browseRuns(published));
+            renderer.addRawField(10, signedOutCommentButtons(post.likes, post.comments, null,
+                    rawField(49706687, new byte[0]), true));
             renderer.addRawField(28, formattedBytes(post.likes.isEmpty() ? "0" : post.likes));
         } else {
             StringBuilder line = new StringBuilder();
-            if (!post.published.isEmpty()) line.append(post.published);
+            if (!published.isEmpty()) line.append(published);
             // Likes, dislikes and comments, the counts the post's line showed. YouTube no longer
             // publishes dislikes and Return YouTube Dislike only knows videos, so that one is 0.
             if (line.length() > 0) line.append(" \u00b7 ");
@@ -1373,16 +1685,19 @@ final class YoutubeiResponses {
             if (line.length() > 0) renderer.setPublishedTime(browseRuns(line.toString()));
         }
         if (!post.id.isEmpty()) renderer.addRawField(8, postMenu(post));
-        if (!post.image.isEmpty()) {
+        if (poll) {
+            renderer.setPoll(true);
+            renderer.addRawField(24, rawField(99391126, post.poll.renderer()));
+        } else if (!post.image.isEmpty()) {
             VideoListProto.CommunityPostRenderer.Attachment.Image image =
                     new VideoListProto.CommunityPostRenderer.Attachment.Image()
-                            .setPicture(browseThumbnails(post.image, 480, 480));
+                            .setPicture(browseThumbnails(post.image, post.imageWidth, post.imageHeight));
             // A tap opens the picture at full size, in the app's viewer (it takes the largest
             // copy of the picture up to 4096 pixels).
             String full = post.imageFull.isEmpty() ? post.image : post.imageFull;
             if (!post.imageFull.isEmpty() && !post.imageFull.equals(post.image)) {
                 image.getPicture().addThumb(new VideoListProto.Thumbnails.Thumbnail()
-                        .setUrl(post.imageFull).setWidth(1440).setHeight(1440));
+                        .setUrl(post.imageFull).setWidth(post.imageFullWidth).setHeight(post.imageFullHeight));
             }
             image.setEndpoint(new AndroidFullNextProto.NavigationData().setUrl(full));
             renderer.setImageViewer(true);
@@ -1408,7 +1723,7 @@ final class YoutubeiResponses {
         String base = post.likes.isEmpty() ? "0" : post.likes;
         return actionButtons(post.voteStatus, post.likeAction, post.unlikeAction, post.dislikeAction,
                 post.undislikeAction, liked ? base : bumpCount(base, 1),
-                liked ? bumpCount(base, -1) : base, post.comments);
+                liked ? bumpCount(base, -1) : base, post.comments, null, null, true);
     }
 
     /**
@@ -1418,17 +1733,22 @@ final class YoutubeiResponses {
      */
     private static byte[] actionButtons(String voteStatus, String likeAction, String unlikeAction,
                                         String dislikeAction, String undislikeAction,
-                                        String withLike, String withoutLike, String replies) {
+                                        String withLike, String withoutLike, String replies,
+                                        byte[] creatorHeart, byte[] replyEndpoint, boolean showReply) {
         com.viitube.proxy.proto.ProtoWriter buttons = new com.viitube.proxy.proto.ProtoWriter(); // aceb
         buttons.writeBytes(1, rawField(79971800, postToggle("LIKE".equals(voteStatus), ICON_LIKE,
                 ICON_LIKE_SELECTED, likeAction, withLike, unlikeAction, withoutLike)));
-        com.viitube.proxy.proto.ProtoWriter reply = new com.viitube.proxy.proto.ProtoWriter();   // abxa
-        if (replies != null && !replies.isEmpty()) reply.writeBytes(5, formattedBytes(replies));
-        reply.writeBytes(8, iconBytes(ICON_COMMENT));
-        buttons.writeBytes(2, rawField(65153809, reply.toByteArray()));
+        if (showReply) {
+            com.viitube.proxy.proto.ProtoWriter reply = new com.viitube.proxy.proto.ProtoWriter();
+            if (replies != null && !replies.isEmpty()) reply.writeBytes(5, formattedBytes(replies));
+            reply.writeBytes(8, iconBytes(ICON_COMMENT));
+            if (replyEndpoint != null) reply.writeBytes(9, replyEndpoint);
+            buttons.writeBytes(2, rawField(65153809, reply.toByteArray()));
+        }
         buttons.writeBytes(7, rawField(79971800, postToggle("DISLIKE".equals(voteStatus),
                 ICON_DISLIKE, ICON_DISLIKE_SELECTED, dislikeAction, withoutLike,
                 undislikeAction, withoutLike)));
+        if (creatorHeart != null) buttons.writeBytes(15, creatorHeart);
         return rawField(66744747, buttons.toByteArray());                            // acec
     }
 
@@ -1449,6 +1769,34 @@ final class YoutubeiResponses {
         return toggle.toByteArray();
     }
 
+    private static byte[] signedOutCommentButtons(String likes, String replies, byte[] creatorHeart,
+                                                  byte[] replyEndpoint, boolean showReply) {
+        com.viitube.proxy.proto.ProtoWriter buttons = new com.viitube.proxy.proto.ProtoWriter();
+        buttons.writeBytes(1, rawField(79971800, signedOutCommentToggle(ICON_LIKE, ICON_LIKE_SELECTED, likes)));
+        if (showReply) {
+            com.viitube.proxy.proto.ProtoWriter reply = new com.viitube.proxy.proto.ProtoWriter();
+            if (replies != null && !replies.isEmpty()) reply.writeBytes(5, formattedBytes(replies));
+            reply.writeBytes(8, iconBytes(ICON_COMMENT));
+            if (replyEndpoint != null) reply.writeBytes(9, replyEndpoint);
+            buttons.writeBytes(2, rawField(65153809, reply.toByteArray()));
+        }
+        buttons.writeBytes(7, rawField(79971800, signedOutCommentToggle(ICON_DISLIKE, ICON_DISLIKE_SELECTED, "")));
+        if (creatorHeart != null) buttons.writeBytes(15, creatorHeart);
+        return rawField(66744747, buttons.toByteArray());
+    }
+
+    private static byte[] signedOutCommentToggle(int icon, int selectedIcon, String count) {
+        com.viitube.proxy.proto.ProtoWriter toggle = new com.viitube.proxy.proto.ProtoWriter();
+        byte[] signIn = rawField(49706687, new byte[0]);
+        toggle.writeBytes(5, iconBytes(icon));
+        if (count != null && !count.isEmpty()) toggle.writeBytes(6, formattedBytes(count));
+        toggle.writeBytes(7, signIn);
+        toggle.writeBytes(8, iconBytes(selectedIcon));
+        toggle.writeBytes(10, signIn);
+        toggle.writeBytes(17, signIn);
+        return toggle.toByteArray();
+    }
+
     /**
      * performCommentActionEndpoint aemq {action = 1, actions = 2}. The app reads the first of
      * the actions without checking there is one, so it always carries the count update: acdz
@@ -1466,10 +1814,13 @@ final class YoutubeiResponses {
     /**
      * The post's ⋮ menu (commentRenderer field 8, menuRenderer aeal 66439850 -> aeaj {items = 1,
      * each aeah 66441108 -> menu item aeai {text = 1, icon = 2, endpoint = 3}}): Share, which
-     * hands the post's address to Android's share sheet.
+     * shares the post's address.
      */
     private static byte[] postMenu(ChannelEndpoint.Post post) {
-        String address = "https://www.youtube.com/post/" + post.id;
+        return shareMenu("https://www.youtube.com/post/" + post.id);
+    }
+
+    private static byte[] shareMenu(String address) {
         com.viitube.proxy.proto.ProtoWriter share = new com.viitube.proxy.proto.ProtoWriter();   // aeai
         share.writeBytes(1, formattedBytes(tr("Share")));
         share.writeBytes(2, iconBytes(ICON_SHARE));
@@ -1478,10 +1829,29 @@ final class YoutubeiResponses {
                 .setChooserTitle(tr("Share"))
                 .addExtras(new AndroidFullNextProto.ButtonEndpoint.ShareIntent.Extra()
                         .setKey("android.intent.extra.TEXT").setValue(address));
-        share.writeBytes(3, new AndroidFullNextProto.ButtonEndpoint().setShare(intent).toByteArray());
+        AndroidFullNextProto.ButtonEndpoint endpoint = isClient143853()
+                ? nativeShareEndpoint(address, "")
+                : new AndroidFullNextProto.ButtonEndpoint().setShare(intent);
+        share.writeBytes(3, endpoint.toByteArray());
         com.viitube.proxy.proto.ProtoWriter menu = new com.viitube.proxy.proto.ProtoWriter();    // aeaj
         menu.writeBytes(1, rawField(66441108, share.toByteArray()));
         return rawField(66439850, menu.toByteArray());                                 // aeal
+    }
+
+    private static byte[] commentMenu(InnertubeEndpoint.Comment comment, String address) {
+        String action = CommentActions.deleteAction(comment);
+        if (action.isEmpty()) return shareMenu(address);
+        com.viitube.proxy.proto.ProtoWriter share = new com.viitube.proxy.proto.ProtoWriter();
+        share.writeBytes(1, formattedBytes(tr("Share")));
+        share.writeBytes(2, iconBytes(ICON_SHARE));
+        share.writeBytes(3, nativeShareEndpoint(address, "").toByteArray());
+        com.viitube.proxy.proto.ProtoWriter delete = new com.viitube.proxy.proto.ProtoWriter();
+        delete.writeBytes(1, formattedBytes(tr("Delete")));
+        delete.writeBytes(3, rawField(PERFORM_COMMENT_ACTION, stringField(1, action)));
+        com.viitube.proxy.proto.ProtoWriter menu = new com.viitube.proxy.proto.ProtoWriter();
+        menu.writeBytes(1, rawField(66441108, share.toByteArray()));
+        menu.writeBytes(1, rawField(66441108, delete.toByteArray()));
+        return rawField(66439850, menu.toByteArray());
     }
 
     /** The addToPlaylistEndpoint of a NavigationEndpoint (acdz 69487224, abpa {videoId = 1}). */
@@ -1697,15 +2067,51 @@ final class YoutubeiResponses {
                 .setId(channel.id)
                 .setName(searchRuns(channel.name))
                 .setAvatar(searchThumbnails(avatarOrDefault(channel.avatar), 88, 88))
-                .setAvatar2(searchThumbnails(avatarOrDefault(channel.avatar), 176, 176))
                 .setNavigation(new AndroidSearchProto.BrowseNavigation().addData(
                         new AndroidSearchProto.BrowseNavigation.BrowseData()
                                 .setBrowseId(channel.id)
                                 .setCanonicalBaseUrl("/channel/" + channel.id)));
         String subscribers = subscriberText(channel.subscribers);
-        if (!subscribers.isEmpty()) renderer.setSubCount(searchRuns(subscribers));
-        if (!channel.handle.isEmpty()) renderer.setHandle(searchRuns(channel.handle));
+        if (isClient143853()) {
+            String counts = subscribers;
+            if (!channel.videos.isEmpty()) {
+                String videos = channel.videos.matches("[0-9][0-9, .]*")
+                        ? videoCount(channel.videos) : channel.videos;
+                counts += (counts.isEmpty() ? "" : " · ") + videos;
+            }
+            if (!counts.isEmpty()) renderer.setSubCount(searchRuns(counts));
+            boolean own = YouTubeAuth.signedIn() && channel.id.equals(YouTubeAuth.ownChannel());
+            if (!own) {
+                renderer.setSubscribeButton(browseSubscribeButton(channel.id, "search-subscribe").toByteArray());
+            }
+            renderer.setSearchMenu(shareMenu("https://www.youtube.com/channel/" + channel.id));
+        } else {
+            if (!subscribers.isEmpty()) renderer.setSubCount(searchRuns(subscribers));
+            if (!channel.handle.isEmpty()) renderer.setHandle(searchRuns(channel.handle));
+            renderer.setMenu(searchThumbnails(avatarOrDefault(channel.avatar), 176, 176).toByteArray());
+        }
         return renderer;
+    }
+
+    private static VideoListProto.SubscribeButtonData browseSubscribeButton(String channelId, String identifier) {
+        VideoListProto.SubscribeButtonData.SubContents subscribe =
+                new VideoListProto.SubscribeButtonData.SubContents()
+                        .setChannelId(channelId)
+                        .setInt3(YouTubeAuth.signedIn() && AccountActions.isSubscribed(channelId) ? 1 : 0)
+                        .setInt4(1).setInt6(0).setInt8(0)
+                        .addSubscribeButton(browseRunsBold("SUBSCRIBE"))
+                        .addSubscribedLabel(browseRunsBold("SUBSCRIBED"))
+                        .addSubscribeLabel(browseRunsBold("SUBSCRIBE"))
+                        .addUnsubscribeLabel(browseRunsBold("UNSUBSCRIBE"))
+                        .addAction(new VideoListProto.SubscribeButtonData.SubContents.SubAction().addSubscr1(
+                                new VideoListProto.SubscribeButtonData.SubContents.SubAction.Sub1()
+                                        .setId(channelId).setParams("b")))
+                        .addAction(new VideoListProto.SubscribeButtonData.SubContents.SubAction().addSubscr2(
+                                new VideoListProto.SubscribeButtonData.SubContents.SubAction.Sub2()
+                                        .setId(channelId).setParams("c")))
+                        .setIdentifier(identifier);
+        channelNotificationBell(subscribe);
+        return new VideoListProto.SubscribeButtonData().addContent(subscribe);
     }
 
     /** The playlist cards; tapping one opens the playlist with browse VL<id>. */
@@ -1743,6 +2149,21 @@ final class YoutubeiResponses {
                 .ItemSectionRender.ItemSectionRenderContents();
     }
 
+    private static byte[] searchLatestShelf(InnertubeEndpoint.SearchChannel channel, long now) {
+        com.viitube.proxy.proto.ProtoWriter list = new com.viitube.proxy.proto.ProtoWriter();
+        for (int i = 0; i < channel.latest.size() && i < SHELF_MAX; i++) {
+            list.writeBytes(1, rawField(SHELF_VIDEO, shelfVideo(channel.latest.get(i), now, true)));
+        }
+        list.writeUInt32(6, 2);
+        com.viitube.proxy.proto.ProtoWriter content = new com.viitube.proxy.proto.ProtoWriter();
+        content.writeBytes(5, rawField(VERTICAL_LIST, list.toByteArray()));
+        return new VideoListProto.ShelfRenderer()
+                .setHeader(new VideoListProto.ShelfRenderer.ShelfHeader().addContent(
+                        new VideoListProto.ShelfRenderer.ShelfHeader.Contents()
+                                .setShelfName(tr("Latest from") + " " + channel.name)))
+                .setRaw(content.toByteArray()).toByteArray();
+    }
+
     /**
      * One page of results: the channels and playlists YouTube found first, then the videos. The
      * token is what the app sends back when the last result is on screen; it is empty on the
@@ -1774,10 +2195,19 @@ final class YoutubeiResponses {
             List<InnertubeEndpoint.SearchChannel> channels,
             List<InnertubeEndpoint.SearchPlaylist> playlists,
             long now, String continuationToken) {
+        AndroidSearchProto.Root.Contents.SearchResults results =
+                new AndroidSearchProto.Root.Contents.SearchResults();
         AndroidSearchProto.Root.Contents.SearchResults.SearchResultsContents.ItemSectionRender section =
                 new AndroidSearchProto.Root.Contents.SearchResults.SearchResultsContents.ItemSectionRender();
         for (InnertubeEndpoint.SearchChannel channel : channels) {
             section.addContent(searchItem().addChannel(searchChannel(channel)));
+            if (isClient143853() && !channel.latest.isEmpty()) {
+                results.addContent(new AndroidSearchProto.Root.Contents.SearchResults.SearchResultsContents()
+                        .addSection(section));
+                results.addContent(new AndroidSearchProto.Root.Contents.SearchResults.SearchResultsContents()
+                        .setShelf(searchLatestShelf(channel, now)));
+                section = new AndroidSearchProto.Root.Contents.SearchResults.SearchResultsContents.ItemSectionRender();
+            }
         }
         for (InnertubeEndpoint.SearchPlaylist playlist : playlists) {
             section.addContent(searchItem().addPlaylist(searchPlaylist(playlist)));
@@ -1785,10 +2215,10 @@ final class YoutubeiResponses {
         for (InnertubeEndpoint.Video video : videos) {
             section.addContent(searchItem().addVideo(searchVideo(video, now)));
         }
-        AndroidSearchProto.Root.Contents.SearchResults results =
-                new AndroidSearchProto.Root.Contents.SearchResults().addContent(
-                        new AndroidSearchProto.Root.Contents.SearchResults.SearchResultsContents()
-                                .addSection(section));
+        if (section.getContentCount() > 0 || results.getContentCount() == 0) {
+            results.addContent(new AndroidSearchProto.Root.Contents.SearchResults.SearchResultsContents()
+                    .addSection(section));
+        }
         if (continuationToken != null && !continuationToken.isEmpty()) {
             results.addContinuation(searchContinuations(continuationToken));
         }
@@ -1800,6 +2230,9 @@ final class YoutubeiResponses {
     /** Addresses in a description: full links, "www." ones and bare "site.tld/path" ones. */
     private static final java.util.regex.Pattern LINK = java.util.regex.Pattern.compile(
             "(?i)\\b(?:https?://|www\\.)[^\\s<>\"]+|\\b[a-z0-9][a-z0-9.-]*\\.[a-z]{2,6}/[^\\s<>\"]*");
+    private static final java.util.regex.Pattern HASHTAG = java.util.regex.Pattern.compile(
+            "(?<![\\p{L}\\p{M}\\p{N}_#])#[\\p{L}\\p{M}\\p{N}_]+");
+    private static final int HASHTAG_BLUE = 0xff065fd4;
 
     /** A text cut into {piece, address} pairs; the address is null for plain text. */
     private static List<String[]> linkPieces(String text) {
@@ -1838,6 +2271,73 @@ final class YoutubeiResponses {
         return runs;
     }
 
+    private static List<String> descriptionHashtags(String text) {
+        List<String> tags = new java.util.ArrayList<String>();
+        java.util.Set<String> seen = new java.util.HashSet<String>();
+        for (String[] piece : linkPieces(text)) {
+            if (piece[1] != null) continue;
+            java.util.regex.Matcher matcher = HASHTAG.matcher(piece[0]);
+            while (matcher.find()) {
+                String tag = matcher.group();
+                if (seen.add(tag.toLowerCase(Locale.US))) tags.add(tag);
+            }
+        }
+        return tags;
+    }
+
+    private static void addHashtagRuns(AndroidFullNextProto.TextRuns runs, String text) {
+        for (String[] piece : linkPieces(text)) {
+            if (piece[1] != null) {
+                runs.addRun(new AndroidFullNextProto.TextRuns.TextRun().setText(piece[0])
+                        .setNavigation(new AndroidFullNextProto.NavigationData().setUrl(piece[1])));
+                continue;
+            }
+            java.util.regex.Matcher matcher = HASHTAG.matcher(piece[0]);
+            int last = 0;
+            while (matcher.find()) {
+                if (matcher.start() > last) {
+                    runs.addRun(new AndroidFullNextProto.TextRuns.TextRun()
+                            .setText(piece[0].substring(last, matcher.start())));
+                }
+                String tag = matcher.group();
+                runs.addRun(new AndroidFullNextProto.TextRuns.TextRun().setText(tag)
+                        .setColor(HASHTAG_BLUE)
+                        .setNavigation(new AndroidFullNextProto.NavigationData().setSearchQuery(tag)));
+                last = matcher.end();
+            }
+            if (last < piece[0].length()) {
+                runs.addRun(new AndroidFullNextProto.TextRuns.TextRun().setText(piece[0].substring(last)));
+            }
+        }
+    }
+
+    private static byte[] watchHashtagBadge(String title, String description) {
+        if (!isClient143853() || !descriptionHashtags(title).isEmpty()) return null;
+        List<String> tags = descriptionHashtags(description);
+        if (tags.isEmpty()) return null;
+        AndroidFullNextProto.TextRuns runs = new AndroidFullNextProto.TextRuns();
+        for (int i = 0; i < tags.size() && i < 3; i++) {
+            if (i != 0) runs.addRun(new AndroidFullNextProto.TextRuns.TextRun().setText(" "));
+            addHashtagRuns(runs, tags.get(i));
+        }
+        com.viitube.proxy.proto.ProtoWriter badge = new com.viitube.proxy.proto.ProtoWriter();
+        badge.writeMessage(2, runs);
+        return rawField(104416691, badge.toByteArray());
+    }
+
+    private static AndroidFullNextProto.TextRuns watchDescription(String description) {
+        if (!isClient143853()) return linkedRuns(description);
+        AndroidFullNextProto.TextRuns runs = new AndroidFullNextProto.TextRuns();
+        addHashtagRuns(runs, description);
+        return runs;
+    }
+
+    private static String descriptionWithPublishedDate(String description, String published) {
+        String body = description == null ? "" : description;
+        if (published == null || published.isEmpty()) return body;
+        return body.isEmpty() ? published : published + "\n\n" + body;
+    }
+
     /** The same for the browse answers (a channel's About description). */
     private static VideoListProto.TextRuns linkedBrowseRuns(String text) {
         VideoListProto.TextRuns runs = new VideoListProto.TextRuns();
@@ -1869,7 +2369,8 @@ final class YoutubeiResponses {
                         .setBrowseId(channelId).setCanonicalBaseUrl("/channel/" + channelId));
     }
 
-    static AndroidFullNextProto.CompactVideoRenderer nextVideo(InnertubeEndpoint.Video video, long now) {
+    /** Compact recommendation card on the watch page; publish time is omitted intentionally. */
+    static AndroidFullNextProto.CompactVideoRenderer nextVideo(InnertubeEndpoint.Video video) {
         long views = parseCount(video.views);
         AndroidFullNextProto.AuthorData.AuthorDataContent content =
                 new AndroidFullNextProto.AuthorData.AuthorDataContent().setAuthorDisplayName(video.channel);
@@ -1880,7 +2381,6 @@ final class YoutubeiResponses {
                 .setVideoId(video.id)
                 .setThumblist(nextThumbnails(hqThumbnail(video.id), 480, 360))
                 .setTitleData(nextRuns(video.title))
-                .setPublishedTimeText(nextRuns(relativeTime(video.published, now)))
                 .setViewCountText(nextRuns(fullCount(views, "view", "views")))
                 .setLengthText(nextRuns(lengthText(video.duration)))
                 .setShortViewCounts(nextRuns(shortCount(views, "views")))
@@ -1932,6 +2432,11 @@ final class YoutubeiResponses {
                         .setPlaylistId(queue.playlistId)
                         .setCurrentIndex(queue.index)
                         .setTotalVideos(Math.max(queue.total, queue.videos.size()));
+        Integer major = CLIENT_VERSION.get();
+        if (major != null && major >= 14) {
+            String shareUrl = "https://www.youtube.com/playlist?list=" + queue.playlistId;
+            panel.setShareUrl(shareUrl).setRawMenu(shareMenu(shareUrl));
+        }
         int total = Math.max(queue.total, queue.videos.size());
         String byline = total + (total == 1 ? " video" : " videos")
                 + (queue.author.isEmpty() ? "" : " \u00b7 " + queue.author);
@@ -1949,8 +2454,8 @@ final class YoutubeiResponses {
                             .setVideoId(video.id)
                             .setTitle(nextRuns(video.title))
                             .setThumbnail(nextThumbnails(hqThumbnail(video.id), 480, 360))
-                            .setByline(nextRuns(video.channel))
-                            .setLength(nextRuns(lengthText(video.duration)))
+                            .setByline(nextRuns(lengthText(video.duration)))
+                            .setRawMenu(videoMenu(video.id, video.title))
                             .setNavData(watchNavigation(video.id, queue.playlistId, i));
             if (i == queue.index) entry.setSelected(1);
             panel.addItem(new AndroidFullNextProto.Root.Contents.SingleColumnWatchNextResults
@@ -2100,6 +2605,11 @@ final class YoutubeiResponses {
             com.viitube.proxy.proto.ProtoWriter box = new com.viitube.proxy.proto.ProtoWriter();  // acfi
             box.writeBytes(3, browseThumbnails(avatarOrDefault(photo), 88, 88).toByteArray());
             box.writeBytes(4, formattedBytes(tr("Add a public comment...")));
+            if (isClient143853()) {
+                String params = CommentActions.remember("comment/create_comment",
+                        InnertubeEndpoint.createCommentParams(videoId), videoId);
+                addCommentSubmit(box, 68212148, params);
+            }
             header.writeBytes(2, rawField(93764576, box.toByteArray()));
         }
         header.writeBytes(3, rawField(76818770, menu.toByteArray()));
@@ -2107,12 +2617,12 @@ final class YoutubeiResponses {
     }
 
     private static AndroidFullNextProto.ShelfRenderer relatedShelf(
-            List<InnertubeEndpoint.Video> related, long now) {
+            List<InnertubeEndpoint.Video> related) {
         AndroidFullNextProto.ShelfRenderer.Contents.ShelfContents items =
                 new AndroidFullNextProto.ShelfRenderer.Contents.ShelfContents();
         for (InnertubeEndpoint.Video video : related) {
             items.addItem(new AndroidFullNextProto.ShelfRenderer.Contents.ShelfContents.Items()
-                    .addVideo(nextVideo(video, now)));
+                    .addVideo(nextVideo(video)));
         }
         return new AndroidFullNextProto.ShelfRenderer()
                 .setTitle(nextRuns(tr("Up next")))
@@ -2122,6 +2632,34 @@ final class YoutubeiResponses {
                         new AndroidFullNextProto.ToggleButtonRenderer()
                                 .setDefaultText(nextRuns(tr("Autoplay")))
                                 .setToggledText(nextRuns(tr("Autoplay")))));
+    }
+
+    /** The watch page accepts related chips only as the header of a horizontal shelf. */
+    private static void addWatchFilterChips(
+            AndroidFullNextProto.Root.Contents.SingleColumnWatchNextResults
+                    .SingleColumnWatchNextResultsContents.Results results, String channelName) {
+        if (!isClient143853()) return;
+        List<String> labels = new java.util.ArrayList<String>();
+        labels.add(tr("All"));
+        labels.add(tr("Related"));
+        if (channelName != null && !channelName.trim().isEmpty()) {
+            labels.add(tr("From") + " " + channelName);
+        }
+        labels.add(tr("Recently uploaded"));
+        com.viitube.proxy.proto.ProtoWriter cloud = new com.viitube.proxy.proto.ProtoWriter();
+        for (int i = 0; i < labels.size(); i++) {
+            com.viitube.proxy.proto.ProtoWriter chip = new com.viitube.proxy.proto.ProtoWriter();
+            chip.writeBytes(2, formattedBytes(labels.get(i)));
+            if (i == 0) chip.writeBool(9, true);
+            cloud.writeBytes(1, rawField(91394224, chip.toByteArray()));
+        }
+        com.viitube.proxy.proto.ProtoWriter relatedCloud = new com.viitube.proxy.proto.ProtoWriter();
+        relatedCloud.writeBytes(1, rawField(90823135, cloud.toByteArray()));
+        com.viitube.proxy.proto.ProtoWriter shelf = new com.viitube.proxy.proto.ProtoWriter();
+        shelf.writeBytes(5, rawField(51431404, new byte[0]));
+        shelf.writeBool(23, true);
+        shelf.writeBytes(39, rawField(188360221, relatedCloud.toByteArray()));
+        results.addContent(listEntry().setRaw(rawField(51845067, shelf.toByteArray())));
     }
 
     /**
@@ -2138,12 +2676,12 @@ final class YoutubeiResponses {
         String channelId = video.channelId;
         long views = parseCount(video.views);
         long likes = parseCount(video.likes);
+        String published = publishedOn(video.published, page.dateText);
 
         AndroidFullNextProto.VideoMetadataRenderer metadata = new AndroidFullNextProto.VideoMetadataRenderer()
                 .setTitle(nextRuns(video.title))
                 .setViewCount(nextRuns(fullCount(views, "view", "views")))
-                .setDescription(linkedRuns(video.description))
-                .setPublishDate(nextRuns(publishedOn(video.published, page.dateText)))
+                .setDescription(linkedRuns(descriptionWithPublishedDate(video.description, published)))
                 .setVideoId(video.id)
                 .setShortViewCount(nextRuns(shortCount(views, "views")))
                 .setAllowRatings(1)
@@ -2190,9 +2728,10 @@ final class YoutubeiResponses {
         // what carries "Up next" and the app's own Autoplay switch above them; the older apps
         // get the plain section they have always had.
         if (clientMajorVersion >= AUTOPLAY_SWITCH_VERSION && !page.related.isEmpty()) {
-            results.addContent(listEntry().addShelf(relatedShelf(page.related, now)));
+            addWatchFilterChips(results, video.channel);
+            results.addContent(listEntry().addShelf(relatedShelf(page.related)));
         } else {
-            results.addContent(listEntry().addItemSectionRender(relatedSection(page.related, now)));
+            results.addContent(listEntry().addItemSectionRender(relatedSection(page.related)));
         }
         // The comments come after the related videos, under a header of their own. The list of
         // related videos then ends after one page - the token of the list goes to the comments
@@ -2307,12 +2846,12 @@ final class YoutubeiResponses {
 
     private static AndroidFullNextProto.Root.Contents.SingleColumnWatchNextResults
             .SingleColumnWatchNextResultsContents.Results.ResultsContents.ItemSectionRenderer
-            relatedSection(List<InnertubeEndpoint.Video> related, long now) {
+            relatedSection(List<InnertubeEndpoint.Video> related) {
         AndroidFullNextProto.Root.Contents.SingleColumnWatchNextResults
                 .SingleColumnWatchNextResultsContents.Results.ResultsContents.ItemSectionRenderer section =
                 nextSection();
         for (InnertubeEndpoint.Video item : related) {
-            section.addContent(nextSectionContents().addNextVideo(nextVideo(item, now)));
+            section.addContent(nextSectionContents().addNextVideo(nextVideo(item)));
         }
         return section;
     }
@@ -2320,17 +2859,17 @@ final class YoutubeiResponses {
     /** One comment, as the apps of 2015-2017 draw it, with a "View N replies" line under it. */
     private static AndroidFullNextProto.CommentThreadRenderer commentThread(
             InnertubeEndpoint.Comment comment, long now) {
+        byte[] replyEndpoint = commentReplyEndpoint(comment, now);
         AndroidFullNextProto.CommentThreadRenderer thread = new AndroidFullNextProto.CommentThreadRenderer()
                 .setComment(new AndroidFullNextProto.CommentThreadRenderer.CommentWrapper()
-                        .setComment(commentRenderer(comment, now)));
+                        .setComment(commentRenderer(comment, now, replyEndpoint, false, true)));
         long replies = parseCount(comment.replyCount);
         if (replies > 0) {
             // commentRepliesRenderer acez (thread field 2, union acfd 65060753): its button
-            // (field 8, a buttonRenderer abxa {text = 5}) is the "View N replies" line the thread
-            // view (rbg -> rba) draws under the comment. It opens nothing yet: the app's replies
-            // panel (showEngagementPanel) is not served.
+            // Field 8 is the button drawn under the comment; the 2019 client executes field 9.
             com.viitube.proxy.proto.ProtoWriter button = new com.viitube.proxy.proto.ProtoWriter(); // abxa
             button.writeBytes(5, formattedBytes(viewReplies(comment.replyCount, replies)));
+            if (replyEndpoint != null) button.writeBytes(9, replyEndpoint);
             com.viitube.proxy.proto.ProtoWriter renderer = new com.viitube.proxy.proto.ProtoWriter(); // acez
             renderer.writeBytes(8, rawField(65153809, button.toByteArray()));
             thread.setRawReplies(rawField(65060753, renderer.toByteArray()));
@@ -2347,7 +2886,8 @@ final class YoutubeiResponses {
     }
 
     private static AndroidFullNextProto.CommentRenderer commentRenderer(
-            InnertubeEndpoint.Comment comment, long now) {
+            InnertubeEndpoint.Comment comment, long now, byte[] replyEndpoint,
+            boolean parent, boolean showReply) {
         AndroidFullNextProto.CommentRenderer renderer = new AndroidFullNextProto.CommentRenderer()
                 .setCommentId(comment.id)
                 .setAuthor(nextRuns(comment.author))
@@ -2360,17 +2900,81 @@ final class YoutubeiResponses {
         // is why the time used to be missing). Keep the time there; the counts go on the buttons.
         String age = relativeTime(comment.published, now);
         if (!age.isEmpty()) renderer.setSecondary(nextRuns(age));
-        if (!comment.likeAction.isEmpty() && !comment.dislikeAction.isEmpty()) {
+        byte[] creatorHeart = null;
+        if (isClient143853()) {
+            // Style 2 uses the client's default comment background instead of the grey one.
+            if (parent) renderer.setBackgroundStyle(2);
+            if (!showReply) renderer.setAvatarSize(2);
+            com.viitube.proxy.proto.ProtoWriter layout = new com.viitube.proxy.proto.ProtoWriter();
+            layout.writeInt32(1, 5);
+            renderer.addRawField(59, layout.toByteArray());
+            if (!comment.pinnedText.isEmpty()) {
+                // Field 33 is the "pinned" badge: a badge union (126313810) holding its text (2).
+                com.viitube.proxy.proto.ProtoWriter pinned = new com.viitube.proxy.proto.ProtoWriter();
+                pinned.writeBytes(2, formattedBytes(comment.pinnedText));
+                com.viitube.proxy.proto.ProtoWriter badge = new com.viitube.proxy.proto.ProtoWriter();
+                badge.writeBytes(126313810, pinned.toByteArray());
+                renderer.addRawField(33, badge.toByteArray());
+            }
+            if (comment.authorIsCreator) {
+                com.viitube.proxy.proto.ProtoWriter palette = new com.viitube.proxy.proto.ProtoWriter();
+                palette.writeUInt32(1, 0xff606060);
+                palette.writeUInt32(2, 0xffffffff);
+                com.viitube.proxy.proto.ProtoWriter authorBadge = new com.viitube.proxy.proto.ProtoWriter();
+                authorBadge.writeBytes(2, rawField(118483990, palette.toByteArray()));
+                renderer.addRawField(39, rawField(127214311, authorBadge.toByteArray()));
+            }
+            if (comment.creatorHearted) {
+                com.viitube.proxy.proto.ProtoWriter heart = new com.viitube.proxy.proto.ProtoWriter();
+                heart.writeMessage(1, nextThumbnails(avatarOrDefault(comment.creatorThumbnail), 48, 48));
+                com.viitube.proxy.proto.ProtoWriter heartPalette = new com.viitube.proxy.proto.ProtoWriter();
+                heartPalette.writeUInt32(2, 0xffff0000);
+                heart.writeBytes(3, rawField(118483990, heartPalette.toByteArray()));
+                if (!comment.heartTooltip.isEmpty()) heart.writeString(4, comment.heartTooltip);
+                heart.writeBool(5, true);
+                creatorHeart = rawField(128905810, heart.toByteArray());
+            }
+            if (InnertubeEndpoint.isValidVideoId(comment.videoId)
+                    && !comment.id.equals(comment.authorId)
+                    && comment.id.matches("[A-Za-z0-9_.-]+")) {
+                renderer.addRawField(8, commentMenu(comment, "https://www.youtube.com/watch?v="
+                        + comment.videoId + "&lc=" + comment.id));
+            }
+        }
+        if (isClient143853() && (!YouTubeAuth.signedIn()
+                || comment.likeAction.isEmpty() || comment.dislikeAction.isEmpty())) {
+            renderer.addRawField(10, signedOutCommentButtons(comment.likeCount, comment.replyCount,
+                    creatorHeart, replyEndpoint, showReply));
+            if (!comment.likeCount.isEmpty()) renderer.addRawField(28, formattedBytes(comment.likeCount));
+        } else if (!comment.likeAction.isEmpty() && !comment.dislikeAction.isEmpty()) {
             // Like / dislike / reply row with the counts (commentRenderer fields 10 and 28).
             boolean liked = "LIKE".equals(comment.voteStatus);
             String without = comment.likeCount.isEmpty() ? "0" : comment.likeCount;
             String with = comment.likeCountLiked.isEmpty() ? bumpCount(without, 1) : comment.likeCountLiked;
             renderer.addRawField(10, actionButtons(comment.voteStatus, comment.likeAction,
                     comment.unlikeAction, comment.dislikeAction, comment.undislikeAction, with,
-                    without, comment.replyCount));
+                    without, comment.replyCount, creatorHeart, replyEndpoint, showReply));
             renderer.addRawField(28, formattedBytes(liked ? with : without));
+        } else if (creatorHeart != null) {
+            renderer.addRawField(10, rawField(66744747, rawField(15, creatorHeart)));
         }
         return renderer;
+    }
+
+    private static byte[] commentReplyEndpoint(InnertubeEndpoint.Comment comment, long now) {
+        if (!isClient143853()
+                || (comment.replyToken.isEmpty() && !comment.replyCount.trim().isEmpty()
+                    && !comment.replyCount.trim().equals("0"))
+                || !InnertubeEndpoint.isValidVideoId(comment.videoId)
+                || !comment.id.matches("[A-Za-z0-9_-]+")) return null;
+        byte[] parent = new AndroidFullNextProto.CommentThreadRenderer()
+                .setComment(new AndroidFullNextProto.CommentThreadRenderer.CommentWrapper()
+                        .setComment(commentRenderer(comment, now, null, true, true))).toByteArray();
+        String id = new ReplyPage(comment.videoId, comment.id, comment.replyToken, parent).browseId();
+        com.viitube.proxy.proto.ProtoWriter command = new com.viitube.proxy.proto.ProtoWriter();
+        command.writeString(1, id);
+        command.writeBytes(3, formattedBytes(tr("Replies")));
+        return rawField(141942083, command.toByteArray());
     }
 
     /**
@@ -2423,6 +3027,69 @@ final class YoutubeiResponses {
                         .addItemSectionContinuation(section)).toByteArray();
     }
 
+    /** A native comments header containing a non-posting reply simplebox. */
+    private static void addCommentSubmit(com.viitube.proxy.proto.ProtoWriter box, int endpoint, String params) {
+        if (params.isEmpty()) return;
+        com.viitube.proxy.proto.ProtoWriter action = new com.viitube.proxy.proto.ProtoWriter();
+        action.writeString(1, params);
+        com.viitube.proxy.proto.ProtoWriter button = new com.viitube.proxy.proto.ProtoWriter();
+        button.writeBytes(7, rawField(endpoint, action.toByteArray()));
+        box.writeBytes(1, rawField(65153809, button.toByteArray()));
+    }
+
+    private static byte[] replyComposerHeader(ReplyPage page) {
+        com.viitube.proxy.proto.ProtoWriter box = new com.viitube.proxy.proto.ProtoWriter();     // acfi
+        box.writeBytes(3, browseThumbnails(avatarOrDefault(YouTubeAuth.accountPhoto()), 48, 48).toByteArray());
+        box.writeBytes(4, formattedBytes(tr("Add a public reply...")));
+        // The native reply avatar size, rather than the larger parent-comment size.
+        box.writeInt32(12, 2);
+        if (isClient143853()) {
+            String params = CommentActions.remember("comment/create_comment_reply",
+                    CommentActions.replyParams(page.videoId, page.commentId), page.videoId);
+            addCommentSubmit(box, 66712070, params);
+        }
+        com.viitube.proxy.proto.ProtoWriter header = new com.viitube.proxy.proto.ProtoWriter();
+        header.writeBytes(2, rawField(93764576, box.toByteArray()));
+        return rawField(105977417, header.toByteArray());
+    }
+
+    /** A native browse tab for the replies engagement panel, or its next page. */
+    static byte[] repliesPage(ReplyPage page, List<InnertubeEndpoint.Comment> replies, long now,
+                              String continuationToken, boolean first) {
+        com.viitube.proxy.proto.ProtoWriter section = new com.viitube.proxy.proto.ProtoWriter();
+        com.viitube.proxy.proto.ProtoWriter list = new com.viitube.proxy.proto.ProtoWriter();
+        if (first) {
+            com.viitube.proxy.proto.ProtoWriter parent = new com.viitube.proxy.proto.ProtoWriter();
+            parent.writeRawBytes(page.parent);
+            parent.writeBool(10, true);
+            section.writeBytes(1, rawField(62285833, parent.toByteArray()));
+            if (YouTubeAuth.signedIn()) {
+                // A section header is drawn before its contents, so give the parent its own section.
+                list.writeBytes(1, rawField(50195462, section.toByteArray()));
+                section = new com.viitube.proxy.proto.ProtoWriter();
+                section.writeBytes(5, replyComposerHeader(page));
+            }
+        }
+        for (InnertubeEndpoint.Comment reply : replies) {
+            AndroidFullNextProto.CommentThreadRenderer thread = new AndroidFullNextProto.CommentThreadRenderer()
+                    .setHideDivider(true)
+                    .setComment(new AndroidFullNextProto.CommentThreadRenderer.CommentWrapper()
+                            .setComment(commentRenderer(reply, now, null, false, false)));
+            section.writeBytes(1, rawField(62285833, thread.toByteArray()));
+        }
+        list.writeBytes(1, rawField(50195462, section.toByteArray()));
+        if (continuationToken != null && !continuationToken.isEmpty()) {
+            com.viitube.proxy.proto.ProtoWriter token = new com.viitube.proxy.proto.ProtoWriter();
+            token.writeString(1, continuationToken);
+            list.writeBytes(2, rawField(52047593, token.toByteArray()));
+        }
+        if (!first) return rawField(10, rawField(49399797, list.toByteArray()));
+        com.viitube.proxy.proto.ProtoWriter tab = new com.viitube.proxy.proto.ProtoWriter();
+        tab.writeInt32(3, 1);
+        tab.writeBytes(4, rawField(49399797, list.toByteArray()));
+        return rawField(9, rawField(58173949, rawField(1, rawField(58174010, tab.toByteArray()))));
+    }
+
     /** The token the app sends back to ask for the comments of a video. */
     private static AndroidFullNextProto.NextRequest commentRequest(String token) {
         return new AndroidFullNextProto.NextRequest().addContinuation(
@@ -2436,7 +3103,7 @@ final class YoutubeiResponses {
                 .SingleColumnWatchNextResultsContents.Results results =
                 new AndroidFullNextProto.Root.Contents.SingleColumnWatchNextResults
                         .SingleColumnWatchNextResultsContents.Results()
-                        .addContent(listEntry().addItemSectionRender(relatedSection(related, now)));
+                        .addContent(listEntry().addItemSectionRender(relatedSection(related)));
         if (continuationToken != null && !continuationToken.isEmpty()) {
             results.addContinuation(nextContinuations(continuationToken));
         }
@@ -2465,6 +3132,9 @@ final class YoutubeiResponses {
                                         .SubscribeButtonData.SubContents.SubAction.Sub2()
                                         .setId(channelId).setParams("c")))
                         .setIdentifier("watch-subscribe");
+        if (isClient143853()) {
+            subscribe.setInt8(1).setNotificationPreferenceButton(notificationBell(264));
+        }
         long count = parseCount(subscribers);
         if (count > 0) {
             // Field 20 is the line of the expanded panel and field 23 the one of the collapsed
@@ -2475,11 +3145,47 @@ final class YoutubeiResponses {
         return subscribe;
     }
 
-    /**
-     * The share sheet of the system, as the 2017 apps build it: every extra of an ACTION_SEND
-     * intent, its type and the title of the chooser.
-     */
+    private static void channelNotificationBell(VideoListProto.SubscribeButtonData.SubContents subscribe) {
+        if (isClient143853()) {
+            subscribe.setInt8(1).setNotificationPreferenceButton(notificationBell(269));
+        }
+    }
+
+    private static byte[] notificationBell(int icon) {
+        com.viitube.proxy.proto.ProtoWriter button = new com.viitube.proxy.proto.ProtoWriter();
+        button.writeInt32(3, 1);
+        button.writeBytes(8, iconBytes(icon));
+        com.viitube.proxy.proto.ProtoWriter state = new com.viitube.proxy.proto.ProtoWriter();
+        state.writeInt32(1, 1);
+        state.writeInt32(2, 1);
+        state.writeBytes(3, rawField(65153809, button.toByteArray()));
+        com.viitube.proxy.proto.ProtoWriter toggle = new com.viitube.proxy.proto.ProtoWriter();
+        toggle.writeBytes(1, state.toByteArray());
+        toggle.writeInt32(2, 1);
+        return rawField(136076983, toggle.toByteArray());
+    }
+
+    /** The 14.38.53 client can open its own share panel from an embedded response. */
+    private static AndroidFullNextProto.ButtonEndpoint nativeShareEndpoint(String url, String title) {
+        com.viitube.proxy.proto.ProtoWriter app = new com.viitube.proxy.proto.ProtoWriter();
+        app.writeMessage(3, new AndroidFullNextProto.ButtonEndpoint.ShareIntent.Extra()
+                .setKey("android.intent.extra.TEXT").setValue(url));
+        if (!title.isEmpty()) app.writeMessage(3, new AndroidFullNextProto.ButtonEndpoint.ShareIntent.Extra()
+                .setKey("android.intent.extra.SUBJECT").setValue(title));
+        com.viitube.proxy.proto.ProtoWriter panel = new com.viitube.proxy.proto.ProtoWriter();
+        panel.writeString(2, url);
+        panel.writeBytes(5, formattedBytes(tr("Share")));
+        panel.writeBytes(6, formattedBytes(tr("Copy link")));
+        panel.writeBytes(7, rawField(61096701, app.toByteArray()));
+        byte[] response = rawField(2, rawField(64907033, panel.toByteArray()));
+        String encoded = android.util.Base64.encodeToString(response,
+                android.util.Base64.URL_SAFE | android.util.Base64.NO_WRAP);
+        return new AndroidFullNextProto.ButtonEndpoint().setNativeSharePanel(encoded);
+    }
+
+    /** Older clients use the system share sheet. */
     private static AndroidFullNextProto.ButtonEndpoint shareEndpoint(String videoId, String title) {
+        if (isClient143853()) return nativeShareEndpoint("https://youtu.be/" + videoId, title);
         AndroidFullNextProto.ButtonEndpoint.ShareIntent share =
                 new AndroidFullNextProto.ButtonEndpoint.ShareIntent()
                         .setType("text/plain")
@@ -2553,6 +3259,18 @@ final class YoutubeiResponses {
     /** Apps from this version on draw a Download button in the row under a video. */
     private static final int DOWNLOAD_BUTTON_VERSION = 14;
 
+    private static byte[] categoryMetadataRows(String category) {
+        if (!isClient143853() || category == null || category.trim().isEmpty()) return null;
+        com.viitube.proxy.proto.ProtoWriter valueRun = new com.viitube.proxy.proto.ProtoWriter();
+        valueRun.writeString(1, category.trim());
+        valueRun.writeUInt32(8, 0xff065fd4);
+        com.viitube.proxy.proto.ProtoWriter row = new com.viitube.proxy.proto.ProtoWriter();
+        row.writeBytes(1, formattedBytes(tr("Category")));
+        row.writeBytes(2, rawField(1, valueRun.toByteArray()));
+        byte[] supportedRow = rawField(71300886, row.toByteArray());
+        return rawField(71271859, rawField(1, supportedRow));
+    }
+
     private static AndroidFullNextProto.SlimVideoMetadataRenderer slimMetadata(
             InnertubeEndpoint.WatchPage page,
             AndroidFullNextProto.AuthorRendererData.SubscribeButtonData.SubContents subscribe,
@@ -2561,8 +3279,8 @@ final class YoutubeiResponses {
         long views = parseCount(video.views);
         long likes = parseCount(video.likes);
         String published = publishedOn(video.published, page.dateText);
+        String description = descriptionWithPublishedDate(video.description, published);
         String expanded = fullCount(views, "view", "views");
-        if (!published.isEmpty()) expanded = expanded + " \u00b7 " + published;
 
         AndroidFullNextProto.SlimVideoMetadataRenderer slim =
                 new AndroidFullNextProto.SlimVideoMetadataRenderer()
@@ -2570,7 +3288,10 @@ final class YoutubeiResponses {
                         .setCollapsedSubtitle(nextRuns(shortCount(views, "views")))
                         .setExpandedSubtitle(nextRuns(expanded))
                         .setVideoId(video.id);
-        if (!video.description.isEmpty()) slim.setDescription(linkedRuns(video.description));
+        byte[] hashtagBadge = watchHashtagBadge(video.title, video.description);
+        if (hashtagBadge != null) slim.setTopBadge(hashtagBadge);
+        if (!description.isEmpty()) slim.setDescription(watchDescription(description));
+        slim.setMetadataRows(categoryMetadataRows(video.category));
         long dislikes = parseCount(video.dislikes);
         slim.addButtons(likeButton(video.id, true, likes, tr("Like"), "LIKE".equals(page.likeStatus)));
         slim.addButtons(likeButton(video.id, false, dislikes, tr("Dislike"), "DISLIKE".equals(page.likeStatus)));
@@ -2616,6 +3337,9 @@ final class YoutubeiResponses {
         String author = "";
         String description = "";
         long viewCount;
+        boolean isLiveContent = true;
+        String storyboardSpec = "";
+        AndroidPlayerProto.Root.InfoCards infoCards;
         /** Set when there is nothing to play; the app shows it instead of starting the player. */
         String error = "";
         final java.util.List<StreamFormat> formats = new java.util.ArrayList<StreamFormat>();
@@ -2736,7 +3460,28 @@ final class YoutubeiResponses {
                 "video/mp4; codecs=\"avc1." + level + ", mp4a.40.2\"");
     }
 
-    static byte[] player(PlayerInfo info) {
+    static boolean validStoryboardSpec(String spec) {
+        if (spec == null || spec.length() > 16384) return false;
+        String[] parts = spec.split("\\|", -1);
+        if (parts.length < 2 || !parts[0].startsWith("https://")) return false;
+        for (int i = 1; i < parts.length; i++) {
+            String[] fields = parts[i].split("#", -1);
+            if (fields.length != 8 || fields[6].isEmpty() || fields[7].isEmpty()) return false;
+            try {
+                for (int j = 0; j < 5; j++) {
+                    if (Integer.parseInt(fields[j]) <= 0) return false;
+                }
+                if (Long.parseLong(fields[5]) < 0
+                        || (long) Integer.parseInt(fields[3]) * Integer.parseInt(fields[4])
+                        > Integer.MAX_VALUE) return false;
+            } catch (NumberFormatException e) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    static byte[] player(PlayerInfo info, int clientMajorVersion) {
         AndroidPlayerProto.Root root = new AndroidPlayerProto.Root();
         AndroidPlayerProto.Root.PlayabilityStatus playability = new AndroidPlayerProto.Root.PlayabilityStatus();
         if (info.error.isEmpty() && !info.formats.isEmpty()) {
@@ -2747,6 +3492,29 @@ final class YoutubeiResponses {
                     ? "This video is not available on this device" : info.error);
         }
         root.addPlayability(playability);
+
+        if ((clientMajorVersion == 14 || clientMajorVersion == 15)
+                && info.error.isEmpty() && !info.formats.isEmpty() && info.infoCards != null) {
+            root.setCards(info.infoCards);
+        }
+
+        if (clientMajorVersion == 14 && info.error.isEmpty() && !info.formats.isEmpty()
+                && !info.isLiveContent && info.lengthSeconds > 0
+                && info.lengthSeconds <= Integer.MAX_VALUE / 1000
+                && validStoryboardSpec(info.storyboardSpec)) {
+            root.addStoryboard(new AndroidPlayerProto.Root.StoryboardData()
+                    .addPlayerStoryboardSpec(new AndroidPlayerProto.Root.StoryboardData
+                            .PlayerStoryboardSpecRenderer().setSpec(info.storyboardSpec)));
+        }
+
+        if (clientMajorVersion == 14 && info.error.isEmpty()
+                && !info.formats.isEmpty() && !info.isLiveContent) {
+            root.addPlayerconfigmsg(new AndroidPlayerProto.Root.PlayerConfig()
+                    .setMediaPlayer(new AndroidPlayerProto.Root.PlayerConfig.MediaPlayerConfig()
+                            .setPlaybackSpeedSupported(true))
+                    .setPlaybackSpeed(new AndroidPlayerProto.Root.PlayerConfig.PlaybackSpeedConfig()
+                            .setEnabled(true)));
+        }
 
         if (!info.formats.isEmpty()) {
             AndroidPlayerProto.Root.PlayerFormats formats = new AndroidPlayerProto.Root.PlayerFormats()
@@ -2846,16 +3614,17 @@ final class YoutubeiResponses {
     }
 
     /**
-     * The classic bottom bar of the 2017 apps, as an item of the guide answer: Home, Trending,
-     * Library and Account. The app reads the pivot bar out of the guide response it keeps on
-     * disk, so it appears on the next start of the app.
+     * The classic bottom bar of the 2017 apps. Older clients keep their four items.
      */
-    private static AndroidGuideProto.Root.Items.PivotBarRenderer pivotBar() {
-        return new AndroidGuideProto.Root.Items.PivotBarRenderer()
+    private static AndroidGuideProto.Root.Items.PivotBarRenderer pivotBar(int clientMajorVersion) {
+        AndroidGuideProto.Root.Items.PivotBarRenderer bar = new AndroidGuideProto.Root.Items.PivotBarRenderer()
                 .addItems(pivotItem("FEwhat_to_watch", "Home", ICON_PIVOT_HOME))
                 .addItems(pivotItem("FEtrending", "Trending", ICON_PIVOT_TRENDING))
-                .addItems(pivotItem("FEsubscriptions", "Subscriptions", ICON_PIVOT_SUBSCRIPTIONS))
-                .addItems(pivotItem("FElibrary", "Library", ICON_PIVOT_LIBRARY));
+                .addItems(pivotItem("FEsubscriptions", "Subscriptions", ICON_PIVOT_SUBSCRIPTIONS));
+        if (clientMajorVersion >= 14) {
+            bar.addItems(pivotItem("FEproxy_inbox", tr("Inbox"), ICON_PIVOT_INBOX));
+        }
+        return bar.addItems(pivotItem("FElibrary", "Library", ICON_PIVOT_LIBRARY));
     }
 
     static byte[] guide(int clientMajorVersion) {
@@ -2878,7 +3647,7 @@ final class YoutubeiResponses {
         }
         root.addItem(new AndroidGuideProto.Root.Items().addGuideSection(best));
         if (clientMajorVersion >= PIVOT_BAR_VERSION) {
-            root.addItem(new AndroidGuideProto.Root.Items().addPivotBar(pivotBar()));
+            root.addItem(new AndroidGuideProto.Root.Items().addPivotBar(pivotBar(clientMajorVersion)));
         }
         return root.toByteArray();
     }

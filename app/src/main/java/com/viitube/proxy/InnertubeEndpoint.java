@@ -431,7 +431,20 @@ public class InnertubeEndpoint implements Endpoint {
         String name = "";
         String handle = "";
         String subscribers = "";
+        String videos = "";
         String avatar = "";
+        final List<Video> latest = new ArrayList<Video>();
+
+        SearchChannel copy() {
+            SearchChannel copy = new SearchChannel();
+            copy.id = id;
+            copy.name = name;
+            copy.handle = handle;
+            copy.subscribers = subscribers;
+            copy.videos = videos;
+            copy.avatar = avatar;
+            return copy;
+        }
     }
 
     private static final class LoadedSearch {
@@ -518,7 +531,7 @@ public class InnertubeEndpoint implements Endpoint {
         // The cards YouTube puts between the first results; later pages are videos only.
         if (startIndex <= 1) {
             synchronized (loaded) {
-                page.channels = new ArrayList<SearchChannel>(loaded.channels);
+                for (SearchChannel channel : loaded.channels) page.channels.add(channel.copy());
                 page.playlists = new ArrayList<SearchPlaylist>(loaded.playlists);
             }
         }
@@ -672,6 +685,8 @@ public class InnertubeEndpoint implements Endpoint {
                 if (channel.handle.isEmpty()) channel.handle = value;
             } else if (value.toLowerCase(Locale.US).contains("subscriber")) {
                 if (channel.subscribers.isEmpty()) channel.subscribers = value;
+            } else if (value.toLowerCase(Locale.US).contains("video")) {
+                if (channel.videos.isEmpty()) channel.videos = value;
             }
         }
         channel.avatar = absoluteUrl(thumbnail(renderer));
@@ -837,7 +852,46 @@ public class InnertubeEndpoint implements Endpoint {
         String dateText = "";
         /** The signed-in account's rating of the video: LIKE, DISLIKE or INDIFFERENT ("" signed out). */
         String likeStatus = "";
+        boolean metadataReady;
         final List<Video> related = new ArrayList<Video>();
+    }
+
+    private static final java.util.Map<String, String[]> COMMENT_CREATORS =
+            new java.util.LinkedHashMap<String, String[]>(16, 0.75f, true) {
+                @Override
+                protected boolean removeEldestEntry(java.util.Map.Entry<String, String[]> eldest) {
+                    return size() > MemoryBudget.entries(32);
+                }
+            };
+
+    static void completeCommentCreatorAvatars(String videoId, List<Comment> comments) {
+        String[] creator;
+        synchronized (COMMENT_CREATORS) {
+            creator = COMMENT_CREATORS.get(videoId);
+        }
+        if (creator == null) return;
+        for (Comment comment : comments) {
+            if (comment.creatorHearted && comment.creatorThumbnail.isEmpty()) {
+                comment.creatorThumbnail = creator[0];
+            }
+            if (!creator[1].isEmpty() && !creator[1].startsWith("@")) {
+                comment.pinnedText = replacePinnedHandle(comment.pinnedText, creator[1]);
+            }
+        }
+    }
+
+    static String pinnedHandle(String text) {
+        java.util.regex.Matcher match = java.util.regex.Pattern.compile(
+                "@[\\p{L}\\p{M}\\p{N}](?:[\\p{L}\\p{M}\\p{N}_.-]*[\\p{L}\\p{M}\\p{N}])?")
+                .matcher(text);
+        return match.find() ? match.group() : "";
+    }
+
+    static String replacePinnedHandle(String text, String name) {
+        String handle = pinnedHandle(text);
+        if (handle.isEmpty() || name == null || name.isEmpty() || name.startsWith("@")) return text;
+        int start = text.indexOf(handle);
+        return text.substring(0, start) + name + text.substring(start + handle.length());
     }
 
     /**
@@ -890,6 +944,7 @@ public class InnertubeEndpoint implements Endpoint {
         // Applied here, on the request thread; a lookup that is too slow keeps filling the cache.
         try {
             metadata.get(4, TimeUnit.SECONDS).run();
+            page.metadataReady = true;
         } catch (Exception e) {
             android.util.Log.w("InnertubeEndpoint", "Watch metadata unavailable for " + videoId + ": " + e);
         }
@@ -902,6 +957,10 @@ public class InnertubeEndpoint implements Endpoint {
         }
         if (page.video.thumbnail.isEmpty()) {
             page.video.thumbnail = "https://i.ytimg.com/vi/" + videoId + "/hqdefault.jpg";
+        }
+        String creatorName = page.video.channel.equals(page.video.channelId) ? "" : page.video.channel;
+        synchronized (COMMENT_CREATORS) {
+            COMMENT_CREATORS.put(videoId, new String[]{page.ownerAvatar, creatorName});
         }
         return page;
     }
@@ -1025,6 +1084,7 @@ public class InnertubeEndpoint implements Endpoint {
     /** One comment as the feeds and the protobuf answers need it. */
     static final class Comment {
         String id = "";
+        String videoId = "";
         String author = "";
         String authorId = "";
         String avatar = "";
@@ -1035,6 +1095,8 @@ public class InnertubeEndpoint implements Endpoint {
         String likeCount = "";
         /** The number of replies as YouTube wrote it, empty when none. */
         String replyCount = "";
+        /** The continuation for this comment's replies, as returned by YouTube. */
+        String replyToken = "";
         /** youtube.com's performCommentActionEndpoint tokens of the comment's toolbar. */
         String likeAction = "";
         String unlikeAction = "";
@@ -1044,6 +1106,38 @@ public class InnertubeEndpoint implements Endpoint {
         String voteStatus = "";
         /** The like count with the account's like in it ("likeCountLiked"). */
         String likeCountLiked = "";
+        /** "Pinned by Creator" when the creator pinned the comment, else empty. */
+        String pinnedText = "";
+        boolean creatorHearted;
+        boolean authorIsCreator;
+        String creatorThumbnail = "";
+        String heartTooltip = "";
+
+        Comment copy() {
+            Comment result = new Comment();
+            result.id = id;
+            result.videoId = videoId;
+            result.author = author;
+            result.authorId = authorId;
+            result.avatar = avatar;
+            result.text = text;
+            result.published = published;
+            result.likeCount = likeCount;
+            result.replyCount = replyCount;
+            result.replyToken = replyToken;
+            result.likeAction = likeAction;
+            result.unlikeAction = unlikeAction;
+            result.dislikeAction = dislikeAction;
+            result.undislikeAction = undislikeAction;
+            result.voteStatus = voteStatus;
+            result.likeCountLiked = likeCountLiked;
+            result.pinnedText = pinnedText;
+            result.creatorHearted = creatorHearted;
+            result.authorIsCreator = authorIsCreator;
+            result.creatorThumbnail = creatorThumbnail;
+            result.heartTooltip = heartTooltip;
+            return result;
+        }
     }
 
     /**
@@ -1061,9 +1155,14 @@ public class InnertubeEndpoint implements Endpoint {
                 JSONObject mutation = mutations.optJSONObject(i);
                 JSONObject payload = mutation == null ? null : mutation.optJSONObject("payload");
                 if (payload == null) continue;
-                entities.put(mutation.optString("entityKey", ""), payload);
+                String key = mutation.optString("entityKey", "");
+                if (!key.isEmpty()) entities.put(key, payload);
+                JSONObject statePayload = payload.optJSONObject("engagementToolbarStateEntityPayload");
+                if (statePayload != null) {
+                    String payloadKey = statePayload.optString("key", "");
+                    if (!payloadKey.isEmpty()) entities.put(payloadKey, payload);
+                }
             }
-            if (entities.isEmpty()) return;
             List<JSONObject> views = new ArrayList<JSONObject>();
             collectObjects(response, "commentViewModel", views, 500);
             java.util.Map<String, JSONObject> byId = new java.util.HashMap<String, JSONObject>();
@@ -1073,10 +1172,22 @@ public class InnertubeEndpoint implements Endpoint {
                 String id = model.optString("commentId", "");
                 if (!id.isEmpty()) byId.put(id, model);
             }
+            List<JSONObject> commentThreads = new ArrayList<JSONObject>();
+            collectObjects(response, "commentThreadRenderer", commentThreads, 500);
+            java.util.Map<String, JSONObject> repliesById = new java.util.HashMap<String, JSONObject>();
+            for (JSONObject commentThread : commentThreads) {
+                JSONObject view = commentThread.optJSONObject("commentViewModel");
+                JSONObject model = view == null ? null : view.optJSONObject("commentViewModel");
+                if (model == null) model = view;
+                String id = model == null ? "" : model.optString("commentId", "");
+                JSONObject replies = commentThread.optJSONObject("replies");
+                JSONObject replyRenderer = replies == null ? null : replies.optJSONObject("commentRepliesRenderer");
+                if (!id.isEmpty() && replyRenderer != null) repliesById.put(id, replyRenderer);
+            }
             for (JSONObject thread : threads) {
                 JSONObject model = byId.get(thread.optString("commentId", ""));
-                if (model == null) continue;
-                JSONObject surface = entities.get(model.optString("toolbarSurfaceKey", ""));
+                String surfaceKey = model == null ? "" : model.optString("toolbarSurfaceKey", "");
+                JSONObject surface = entities.get(surfaceKey);
                 surface = surface == null ? null : surface.optJSONObject("engagementToolbarSurfaceEntityPayload");
                 if (surface != null) {
                     thread.put("likeAction", commandAction(surface, "likeCommand"));
@@ -1084,16 +1195,47 @@ public class InnertubeEndpoint implements Endpoint {
                     thread.put("dislikeAction", commandAction(surface, "dislikeCommand"));
                     thread.put("undislikeAction", commandAction(surface, "undislikeCommand"));
                 }
-                JSONObject state = entities.get(model.optString("toolbarStateKey", ""));
+                if (model != null && model.opt("pinnedText") instanceof String) {
+                    thread.put("pinnedText", model.optString("pinnedText", ""));
+                }
+                if (thread.optString("replyCount", "").isEmpty()) {
+                    JSONObject replies = repliesById.get(thread.optString("commentId", ""));
+                    if (replies != null) {
+                        String count = commentCountLabel(runs(replies.optJSONObject("moreText")));
+                        JSONObject viewReplies = replies.optJSONObject("viewReplies");
+                        JSONObject button = viewReplies == null ? null : viewReplies.optJSONObject("buttonRenderer");
+                        if (count.isEmpty() && button != null) {
+                            count = commentCountLabel(runs(button.optJSONObject("text")));
+                        }
+                        if (!count.isEmpty()) thread.put("replyCount", count);
+                    }
+                }
+                String stateKey = model == null ? "" : model.optString("toolbarStateKey", "");
+                JSONObject state = entities.get(stateKey);
                 state = state == null ? null : state.optJSONObject("engagementToolbarStateEntityPayload");
+                if (state == null) {
+                    state = entities.get(thread.optString("toolbarStateKey", ""));
+                    state = state == null ? null : state.optJSONObject("engagementToolbarStateEntityPayload");
+                }
                 if (state != null) {
                     String like = state.optString("likeState", "");
                     thread.put("voteStatus", like.endsWith("_LIKED") ? "LIKE"
                             : like.endsWith("_DISLIKED") ? "DISLIKE" : "INDIFFERENT");
+                    String heart = state.optString("heartState", "");
+                    if (!heart.isEmpty()) {
+                        thread.put("creatorHearted", heart.endsWith("_HEARTED") && !heart.endsWith("UNHEARTED"));
+                    }
+                }
+                // Signed-in responses can omit heartState; the toolbar's creator avatar then marks a heart.
+                if (!thread.has("creatorHearted")
+                        && (!thread.optString("creatorThumbnailUrl", "").isEmpty()
+                        || !thread.optString("heartActiveTooltip", "").isEmpty()
+                        || thread.optString("heartState", "").endsWith("_HEARTED"))) {
+                    thread.put("creatorHearted", true);
                 }
             }
         } catch (JSONException e) {
-            // The comments stay without their toolbar.
+            android.util.Log.w("InnertubeEndpoint", "Could not attach comment toolbar state", e);
         }
     }
 
@@ -1102,6 +1244,12 @@ public class InnertubeEndpoint implements Endpoint {
         JSONObject inner = command == null ? null : command.optJSONObject("innertubeCommand");
         JSONObject endpoint = inner == null ? null : inner.optJSONObject("performCommentActionEndpoint");
         return endpoint == null ? "" : endpoint.optString("action", "");
+    }
+
+    private static JSONObject findLabel(JSONObject badge) {
+        JSONObject inner = badge.optJSONObject("pinnedCommentBadgeRenderer");
+        JSONObject label = inner == null ? null : inner.optJSONObject("label");
+        return label;
     }
 
     /** The fields of one thread, whichever of the three shapes YouTube used for it. */
@@ -1136,6 +1284,7 @@ public class InnertubeEndpoint implements Endpoint {
             JSONObject browseEndpoint = authorEndpoint == null ? null : authorEndpoint.optJSONObject("browseEndpoint");
             String authorId = browseEndpoint == null ? "" : browseEndpoint.optString("browseId", "");
             if (authorId.isEmpty() && authorData != null) authorId = authorData.optString("channelId", "");
+            if (authorId.isEmpty() && authorData != null) authorId = findFirst(authorData, "browseId");
             String publishedAt = renderer.optString("publishedAt", "");
             if (publishedAt.isEmpty()) publishedAt = runs(publishedText);
             publishedAt = toAtomDate(publishedAt);
@@ -1157,12 +1306,35 @@ public class InnertubeEndpoint implements Endpoint {
         // Like and reply counts: from the normalized entity fields, or the classic renderer's own.
         comment.likeCount = renderer.optString("likeCount", "");
         if (comment.likeCount.isEmpty()) comment.likeCount = runs(renderer.optJSONObject("voteCount"));
+        if (comment.likeCount.isEmpty()) {
+            comment.likeCount = commentCountLabel(renderer.optString("likeCountA11y", ""));
+        }
         comment.likeAction = renderer.optString("likeAction", "");
         comment.unlikeAction = renderer.optString("unlikeAction", "");
         comment.dislikeAction = renderer.optString("dislikeAction", "");
         comment.undislikeAction = renderer.optString("undislikeAction", "");
         comment.voteStatus = renderer.optString("voteStatus", "");
         comment.likeCountLiked = renderer.optString("likeCountLiked", "");
+        comment.creatorHearted = renderer.optBoolean("creatorHearted", false);
+        comment.authorIsCreator = renderer.optBoolean("authorIsChannelOwner", false)
+                || (authorData != null && authorData.optBoolean("isCreator", false));
+        comment.creatorThumbnail = absoluteUrl(renderer.optString("creatorThumbnailUrl", ""));
+        comment.heartTooltip = renderer.optString("heartActiveTooltip", "");
+        JSONObject buttons = renderer.optJSONObject("actionButtons");
+        JSONObject actionRenderer = buttons == null ? null : buttons.optJSONObject("commentActionButtonsRenderer");
+        JSONObject heart = actionRenderer == null ? null : actionRenderer.optJSONObject("creatorHeart");
+        JSONObject heartRenderer = heart == null ? null : heart.optJSONObject("creatorHeartRenderer");
+        if (heartRenderer != null) {
+            comment.creatorHearted = heartRenderer.optBoolean("isHearted", false);
+            comment.creatorThumbnail = absoluteUrl(thumbnailUrl(heartRenderer.optJSONObject("creatorThumbnail")));
+            comment.heartTooltip = heartRenderer.optString("heartedTooltip", "");
+        }
+        comment.pinnedText = renderer.optString("pinnedText", "");
+        if (comment.pinnedText.isEmpty()) {
+            JSONObject badge = renderer.optJSONObject("pinnedCommentBadge");
+            comment.pinnedText = badge == null ? findFirst(renderer, "pinnedText")
+                    : runs(findLabel(badge));
+        }
         comment.replyCount = renderer.optString("replyCount", "");
         if (comment.replyCount.isEmpty()) {
             JSONObject replies = thread.optJSONObject("replies");
@@ -1184,11 +1356,47 @@ public class InnertubeEndpoint implements Endpoint {
         long loadedAt;
         /** youtube.com's short comment count ("2.4M"), from the first page's header. */
         volatile String count = "";
+        volatile String createParams = "";
     }
 
     /** The short comment count of a video ("9 tys."), "" when its comments are not read yet. */
     static String commentsCount(String videoId) {
         return commentsEntry(videoId, false).count;
+    }
+
+    static String createCommentParams(String videoId) {
+        return YouTubeAuth.signedIn() ? commentsEntry(videoId, false).createParams : "";
+    }
+
+    static void invalidateComments(String videoId) {
+        synchronized (COMMENTS) {
+            COMMENTS.remove(videoId);
+            COMMENTS.remove(videoId + "_n");
+            COMMENTS.remove(videoId + "_a");
+            COMMENTS.remove(videoId + "_n_a");
+        }
+        synchronized (REPLIES) {
+            REPLIES.clear();
+        }
+    }
+
+    static void clearCommentMemory() {
+        synchronized (COMMENTS) {
+            COMMENTS.clear();
+        }
+        synchronized (REPLIES) {
+            REPLIES.clear();
+        }
+        synchronized (REPLY_TOKENS) {
+            REPLY_TOKENS.clear();
+        }
+    }
+
+    private static String commentCountLabel(String text) {
+        java.util.regex.Matcher number = java.util.regex.Pattern
+                .compile("[0-9][0-9,.]*(?:\\s*[KMB])?", java.util.regex.Pattern.CASE_INSENSITIVE)
+                .matcher(text);
+        return number.find() ? number.group().trim() : "";
     }
 
     private static final long COMMENTS_MAX_AGE_MS = 15L * 60 * 1000;
@@ -1229,7 +1437,15 @@ public class InnertubeEndpoint implements Endpoint {
     /** With {@code newest} the comments come newest first, as youtube.com's "Newest" sorts them. */
     static List<Comment> comments(String videoId, int limit, Config config, boolean newest)
             throws Exception {
+        return comments(videoId, limit, config, newest, false);
+    }
+
+    static List<Comment> comments(String videoId, int limit, Config config, boolean newest,
+                                  boolean anonymousHearts)
+            throws Exception {
+        boolean signedIn = anonymousHearts && YouTubeAuth.signedIn();
         LoadedComments loaded = commentsEntry(videoId, newest);
+        List<Comment> out = new ArrayList<Comment>();
         synchronized (loaded) {
             JSONObject requestContext = commentRequestContext(config, videoId).getJSONObject("context");
             for (int request = 0; request < COMMENT_REQUESTS && loaded.comments.size() < limit; request++) {
@@ -1244,16 +1460,58 @@ public class InnertubeEndpoint implements Endpoint {
                 if (loaded.count.isEmpty()) {
                     List<JSONObject> headers = new ArrayList<JSONObject>(1);
                     collectObjects(response, "commentsHeaderRenderer", headers, 1);
-                    if (!headers.isEmpty()) loaded.count = runs(headers.get(0).optJSONObject("commentsCount"));
+                    if (!headers.isEmpty()) {
+                        JSONObject header = headers.get(0);
+                        if (YouTubeAuth.signedIn()) {
+                            loaded.createParams = findFirst(header.optJSONObject("createRenderer"),
+                                    "createCommentParams");
+                        }
+                        String count = commentCountLabel(runs(header.optJSONObject("countText")));
+                        if (count.isEmpty()) {
+                            count = commentCountLabel(runs(header.optJSONObject("commentsCount")));
+                        }
+                        loaded.count = count;
+                    }
                 }
                 addComments(response, loaded, limit + COMMENT_PAGE);
                 String next = findCommentsContinuation(response);
                 // A page that brings nothing new, or points at itself, is the end of the list.
                 loaded.continuation = next.equals(token) || loaded.comments.size() == before ? "" : next;
             }
-            List<Comment> out = new ArrayList<Comment>();
-            for (int i = 0; i < loaded.comments.size() && i < limit; i++) out.add(loaded.comments.get(i));
-            return out;
+            for (int i = 0; i < loaded.comments.size() && i < limit; i++) {
+                Comment comment = loaded.comments.get(i).copy();
+                comment.videoId = videoId;
+                out.add(comment);
+            }
+        }
+        if (signedIn && !out.isEmpty()) {
+            try {
+                YouTubeAuth.setAnonymous(true);
+                mergeCreatorHearts(out, comments(videoId, limit, config, newest));
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                throw e;
+            } catch (Exception e) {
+                android.util.Log.w("InnertubeEndpoint", "Could not load anonymous creator hearts", e);
+            } finally {
+                YouTubeAuth.setAnonymous(false);
+            }
+        }
+        completeCommentCreatorAvatars(videoId, out);
+        return out;
+    }
+
+    private static void mergeCreatorHearts(List<Comment> signed, List<Comment> anonymous) {
+        java.util.Map<String, Comment> hearts = new java.util.HashMap<String, Comment>();
+        for (Comment comment : anonymous) {
+            if (comment.creatorHearted && !comment.id.isEmpty()) hearts.put(comment.id, comment);
+        }
+        for (Comment comment : signed) {
+            Comment heart = hearts.get(comment.id);
+            if (heart == null) continue;
+            comment.creatorHearted = true;
+            if (comment.creatorThumbnail.isEmpty()) comment.creatorThumbnail = heart.creatorThumbnail;
+            if (comment.heartTooltip.isEmpty()) comment.heartTooltip = heart.heartTooltip;
         }
     }
 
@@ -1304,13 +1562,13 @@ public class InnertubeEndpoint implements Endpoint {
             String token = replyContinuation(renderer);
             if (!token.isEmpty()) {
                 synchronized (REPLY_TOKENS) {
-                    REPLY_TOKENS.put(id, token);
+                    REPLY_TOKENS.put(replyCacheKey(id), token);
                 }
             }
         }
     }
 
-    /** The token of a continuationItemRenderer under {@code node}: its endpoint, or its "Show more" button. */
+    /** The replies continuation, either in a continuation item or the view-replies button. */
     private static String replyContinuation(Object node) {
         List<JSONObject> items = new ArrayList<JSONObject>();
         collectObjects(node, "continuationItemRenderer", items, 4);
@@ -1326,30 +1584,53 @@ public class InnertubeEndpoint implements Endpoint {
             String token = command == null ? "" : command.optString("token", "");
             if (!token.isEmpty()) return token;
         }
+        List<JSONObject> buttons = new ArrayList<JSONObject>();
+        collectObjects(node, "viewReplies", buttons, 4);
+        for (JSONObject button : buttons) {
+            List<JSONObject> commands = new ArrayList<JSONObject>();
+            collectObjects(button, "continuationCommand", commands, 4);
+            for (JSONObject command : commands) {
+                String token = command.optString("token", "");
+                if (!token.isEmpty()) return token;
+            }
+        }
         return "";
     }
 
     /** Whether the comment has replies this tweak can read (its comments page was read first). */
     static boolean hasReplies(String commentId) {
         synchronized (REPLY_TOKENS) {
-            return REPLY_TOKENS.containsKey(commentId);
+            return REPLY_TOKENS.containsKey(replyCacheKey(commentId));
         }
+    }
+
+    private static String replyCacheKey(String commentId) {
+        return commentId + (YouTubeAuth.signedIn() ? "_a" : "_anonymous");
     }
 
     /** Up to {@code limit} replies of a comment, oldest first, as youtube.com lists them. */
     static List<Comment> replies(String commentId, int limit, Config config) throws Exception {
+        return replies(commentId, "", limit, config);
+    }
+
+    static List<Comment> replies(String commentId, String replyToken, int limit, Config config)
+            throws Exception {
         String first;
         synchronized (REPLY_TOKENS) {
-            first = REPLY_TOKENS.get(commentId);
+            first = REPLY_TOKENS.get(replyCacheKey(commentId));
+            if ((first == null || first.isEmpty()) && !replyToken.isEmpty()) {
+                first = replyToken;
+                REPLY_TOKENS.put(replyCacheKey(commentId), first);
+            }
         }
         List<Comment> out = new ArrayList<Comment>();
         if (first == null) return out;
         LoadedReplies loaded;
         synchronized (REPLIES) {
-            loaded = REPLIES.get(commentId);
+            loaded = REPLIES.get(replyCacheKey(commentId));
             if (loaded == null || System.currentTimeMillis() - loaded.loadedAt > COMMENTS_MAX_AGE_MS) {
                 loaded = new LoadedReplies();
-                REPLIES.put(commentId, loaded);
+                REPLIES.put(replyCacheKey(commentId), loaded);
             }
         }
         synchronized (loaded) {
@@ -1384,7 +1665,7 @@ public class InnertubeEndpoint implements Endpoint {
     static boolean hasMoreReplies(String commentId, int shown) {
         LoadedReplies loaded;
         synchronized (REPLIES) {
-            loaded = REPLIES.get(commentId);
+            loaded = REPLIES.get(replyCacheKey(commentId));
         }
         if (loaded == null) return hasReplies(commentId);
         synchronized (loaded) {
@@ -1404,6 +1685,10 @@ public class InnertubeEndpoint implements Endpoint {
         for (JSONObject thread : threads) {
             Comment comment = parseComment(thread);
             if (comment.text.isEmpty() && comment.author.isEmpty()) continue;
+            synchronized (REPLY_TOKENS) {
+                String token = REPLY_TOKENS.get(replyCacheKey(comment.id));
+                if (token != null) comment.replyToken = token;
+            }
             boolean known = false;
             for (Comment seen : loaded.comments) {
                 if (!comment.id.isEmpty() && comment.id.equals(seen.id)) {
@@ -2552,6 +2837,10 @@ public class InnertubeEndpoint implements Endpoint {
                                     content == null ? "" : content.optString("content", "")))
                             .put("publishedAt", properties.optString("publishedTime", ""))
                             .put("author", author == null ? new JSONObject() : author)
+                            .put("toolbarStateKey", properties.optString("toolbarStateKey", ""))
+                            .put("creatorThumbnailUrl", toolbar == null ? "" : toolbar.optString("creatorThumbnailUrl", ""))
+                            .put("heartState", toolbar == null ? "" : toolbar.optString("heartState", ""))
+                            .put("heartActiveTooltip", toolbar == null ? "" : toolbar.optString("heartActiveTooltip", ""))
                             .put("likeCountA11y", toolbar == null ? "" : toolbar.optString("likeCountA11y", ""))
                             .put("likeCount", toolbar == null ? "" : toolbar.optString("likeCountNotliked", ""))
                             .put("likeCountLiked", toolbar == null ? "" : toolbar.optString("likeCountLiked", ""))

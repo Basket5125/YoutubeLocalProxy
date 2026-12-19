@@ -54,6 +54,10 @@ final class YouTubeAuth {
         if (anonymous) ANONYMOUS.set(Boolean.TRUE); else ANONYMOUS.remove();
     }
 
+    static boolean isAnonymousRequest() {
+        return Boolean.TRUE.equals(ANONYMOUS.get());
+    }
+
     static boolean signedIn() {
         if (Boolean.TRUE.equals(ANONYMOUS.get())) return false;
         return !sapisid.isEmpty() && !cookieHeader.isEmpty();
@@ -126,7 +130,12 @@ final class YouTubeAuth {
         }
         cookieHeader = header.toString();
         sapisid = apisid;
-        prefs.edit().putString("cookies", cookieHeader).putString("sapisid", sapisid).commit();
+        ownChannel = "";
+        CommentActions.clear();
+        InnertubeEndpoint.clearCommentMemory();
+        ChannelEndpoint.clearCommunity();
+        prefs.edit().putString("cookies", cookieHeader).putString("sapisid", sapisid)
+                .remove("channel").commit();
         InnertubeEndpoint.forgetAccountLists();
         return true;
     }
@@ -140,6 +149,9 @@ final class YouTubeAuth {
     }
 
     static synchronized void signOut() {
+        CommentActions.clear();
+        InnertubeEndpoint.clearCommentMemory();
+        ChannelEndpoint.clearCommunity();
         cookieHeader = "";
         sapisid = "";
         datasyncId = "";

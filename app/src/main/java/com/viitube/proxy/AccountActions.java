@@ -83,6 +83,11 @@ final class AccountActions {
         if (path.equals("playlist/get_add_to_playlist")) return addToPlaylist(body, config);
         if (path.equals("playlist/create")) return createPlaylist(body, config);
         if (path.equals("comment/perform_comment_action")) {
+            List<String> actions = topLevelStrings(body, 2);
+            if (actions.contains(DummyPoll.ACTION)) {
+                if (actions.size() != 1) android.util.Log.w(TAG, "Mixed dummy poll actions ignored");
+                return DONE;
+            }
             performCommentAction(body, config);
             return DONE;
         }

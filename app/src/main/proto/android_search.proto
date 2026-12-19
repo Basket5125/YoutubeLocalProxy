@@ -75,7 +75,10 @@ message channelRenderer {
     optional textRuns handle = 5;
     optional browseNavigation navigation = 6;
     optional textRuns name = 9;
-    optional thumbnails avatar2 = 16;
+    // Field 19 is the menu union used by the 2019 search-channel renderer.
+    optional bytes subscribeButton = 11;
+    optional bytes menu = 16;
+    optional bytes searchMenu = 19;
 }
 // The app asks for the next page when the last result is on screen: it takes the token out of
 // the section list's continuations and sends it back, and expects the answer in
@@ -99,6 +102,7 @@ message root {
                     repeated contents content = 1;
                 }
                 repeated itemSectionRender section = 50195462;
+                optional bytes shelf = 51845067;
             }
             repeated contents content = 1;
             repeated continuations continuation = 2;

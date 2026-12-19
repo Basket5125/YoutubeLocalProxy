@@ -233,7 +233,7 @@ port, with the same data as the GData feeds:
 | --- | --- |
 | `POST /youtubei/v1/browse` `FEwhat_to_watch` | Home. Apps from version 12 get one Home tab and navigate with the bottom bar (below); version 11 gets Home, Trending and Account tabs above the feed, older apps Home and Music. |
 | `browse` `FEtrending`, `FEmusic` | The popular chart and the region's music chart. |
-| `browse` `FEsubscriptions`, `FElibrary`, `FEaccount` | The pages behind the bottom bar's other items: links to the feeds this proxy serves, since signing in is not supported. |
+| `browse` `FEsubscriptions`, `FElibrary`, `FEaccount` | Bottom-bar pages and account feeds. Versions 13+ are sent a sign-in prompt for signed-out subscriptions; sign in through the proxy's Settings first to supply its account session. |
 | `browse` `UC...` (or `@handle`) | Channel header (avatar, banner, subscribers), latest uploads, Videos, Community (apps from version 11) and Playlists tabs. |
 | `browse` `VL...` | Playlist header and up to 100 videos. |
 | `POST /youtubei/v1/next` | Watch page: title, views, date, likes, description, channel with avatar and subscribers, related videos, the queue of the playlist the video is played from and what to play when it ends. |
@@ -249,7 +249,15 @@ port, with the same data as the GData feeds:
 These apps ignore two of the messages the 2015-2016 apps used, so they are answered differently:
 
 - **The bottom bar.** YouTube 12 navigates with the classic bar at the bottom of the screen
-  (Home, Trending, Subscriptions, Library), not with tabs above the feed. The app takes it from
+  (Home, Trending, Subscriptions, Library), not with tabs above the feed. From version 14, a
+  decorative Inbox sits between Subscriptions and Library, with Messages and Notifications tabs.
+  Its Friends, Learn more and Notifications are placeholders; private messages are no longer
+  supported by YouTube. When a video supplies compatible storyboard
+  data, version 14 can also show seek-preview thumbnails; if the playback response omits it, the
+  proxy makes a separate short-timeout player request. Version 14 also receives the native
+  bar-style miniplayer setting in the guide response. After the guide loads, fully close and reopen
+  YouTube to activate its cold configuration.
+  The app takes the bottom bar from
   the `guide` answer: an item with a `pivotBarRenderer` (field `117866661`), whose entries
   (`pivotBarItemRenderer`, `117501096`) each carry an identifier, a browse endpoint, a title and
   an icon - the app reads the icon without checking for null, so every entry has one
@@ -265,14 +273,43 @@ These apps ignore two of the messages the 2015-2016 apps used, so they are answe
   `hzx`, layout `video_feed_entry`): a wide thumbnail with the duration over it, the title under
   it (field 1) and one line of "Channel - views - age" (field 2), with the watch endpoint in
   field 7 and the video id in field 14. The 2015-2016 apps keep the compact renderer, whose card
-  is a small thumbnail next to the title.
+  is a small thumbnail next to the title. Versions 13+ are sent the 14.38.53 full-bleed card
+  style for edge-to-edge thumbnails in portrait and a three-dot menu with Share and, when signed
+  in, Save to playlist; older versions keep their existing layout.
+- **Subscriptions channel bar.** Versions 13+ are sent larger channel pictures with names and
+  an ALL button opening the subscriptions list. Older clients keep their existing channel bar.
+  These renderer formats were verified against 14.38.53; rendering may differ in other versions.
+- **Search channel cards.** Version 14.38.53 receives subscriber and video counts when available,
+  a subscribe button, and a menu for sharing the channel.
+- **Channel tab cards.** Version 14.38.53 shows subscriber and video counts when available and
+  the native subscribe button, without search menus or upload shelves.
+- **Library playlists.** Versions 13+ receive two-line rows with square, cropped thumbnails and
+  the video count below the title; older clients retain their original compact links. Signed-in
+  users also get History, My videos (their channel), and Watch later shortcuts above playlists;
+  Downloads and Purchases are decorative; the "20 recommendations" subtitle is a placeholder.
+  The playlist menu offers Recently added and A-Z. The Watch later subtitle labels the available
+  playlist count as unwatched; the upstream count does not distinguish watched videos.
+  When available, signed-in YouTube watch history appears in a Recent shelf with video menus.
+  Playback progress and resume positions are not supported.
+- **Camera button.** The signed-in version 14 top bar opens the client's native camera/gallery
+  screen, including its permission prompt when access has not been granted. Video uploading itself
+  is not supported by the proxy. The optional second Create menu in proxy Settings uses the
+  14.38.53 client's native sheet; Video opens the gallery, while Live, Story and Post are placeholders.
+- **Account menu.** Version 14.38.53 receives the 2019 account layout. YouTube Studio opens its
+  website or an app that handles its link. Your channel, Switch account and Settings retain their
+  existing actions; the other added entries are decorative.
+- **Account switcher.** Version 14.38.53 shows the signed-in email and, when available, the
+  channel's subscriber count. Signed-out requests do not receive the proxy account's details.
 - **The watch page.** Version 12 parses `videoMetadataRenderer` but has no view for it, which is
   why its watch page showed nothing but the related videos. It displays
   `slimVideoMetadataRenderer` (`119167901`) instead: title, the collapsed subtitle ("1.2M
   views"), the expanded subtitle (full view count and publish date), the buttons under the video
   (like with its count, dislike, share, add to), the channel row (`slimOwnerRenderer`, `119170535`, with avatar, name, subscriber
   count and subscribe button) and the description, which the app shows once the panel is
-  expanded with the arrow next to the title.
+  expanded with the arrow next to the title. On YouTube 14.38.53, decorative All, Related,
+  From creator and Recently uploaded chips appear above Up next; they do not filter videos.
+  The bells beside subscription buttons on the watch page, channel page, search and channel-tab
+  cards are decorative and do not change notification settings.
 
 Older apps keep the previous messages; the version comes from the request context, with the
 `x-youtube-client-version` header as a fallback.
@@ -400,6 +437,14 @@ though it brings its video along. The audio is always the original track - an an
 stream per dubbed language and only the link says which is which (`xtags=acont=original` against
 `acont=dubbed:lang=pl`), so a Polish video is no longer played with its English AI dub.
 
+For version 14, non-live player responses experimentally enable the app's native playback speed
+selector. Its availability also depends on the client and device; it has not been verified on a
+device. Live videos and other client versions keep their existing behavior.
+
+On versions 14 and 15, compatible video info cards are shown using the native card button and
+timed teaser when YouTube supplies card data. The cards are visual dummies: selecting a suggested
+video does not navigate. Their appearance has not been verified on a device.
+
 **Show comments** in the app puts them under the video for apps from version 12, and is on by
 default. They are fetched next to the watch page and waited for at most four seconds, so a video
 with slow comments still opens at once.
@@ -420,6 +465,16 @@ YouTube rather than guessed from the page just sent. The data is the same lookup
 comment feed uses, which today means YouTube's comment entities rather than the old renderers. With comments switched off the token stays with the related videos and
 that list is the endless one again.
 
+On 14.38.53, a comment with a YouTube replies continuation, or no replies, can open the native
+Replies panel, including while signed out. The panel loads the parent comment and pages of replies; its
+parent uses the client's alternate background, and reply rows use the native smaller avatar and
+have share menus without a reply button. Threads in the panel hide their divider lines. On 14.38.53,
+signed-in users can submit comments and replies where YouTube provides the needed comment target,
+and delete their own comments when their channel is known. These actions have not yet been verified
+on a device; editing comments is not implemented. Signed-in comments
+also use matching anonymous comment data for creator hearts when it is available; comment order
+can differ between the two feeds.
+
 Every section is its own entry of the section list. The app reads an entry as a single renderer
 and merges what arrives inside one of them, so sections written into the same entry become one
 section and two headers become a single header.
@@ -432,13 +487,17 @@ both next to the results of the watch page:
   field 3, the playlist field 5 and how long it is field 6; the name also goes in field 7 as a
   formatted string and "N videos - channel" in fields 16 and 17, which is what the later apps
   draw under it. Each entry is a `playlistPanelVideoRenderer` (`51779701`)
-  with the title in field 1, the thumbnail in 3, the channel in 4, "this one is playing" in 6,
-  its watch endpoint in 7, the length in 9 and the video in 10. The app turns those entries into
-  its own queue (`ups`, `gwf`) and walks down it, so the next video of a playlist starts when one
-  ends, and tapping an entry jumps to it. The watch endpoints carry the playlist and the place in
+  with the title in field 1, the thumbnail in 3, the duration in the byline field 4,
+  "this one is playing" in 6, its watch endpoint in 7, the video in 10 and its menu in 19. The
+  app turns those entries into its own queue (`ups`, `gwf`) and walks down it, so the next video
+  of a playlist starts when one ends, and tapping an entry jumps to it. The watch endpoints carry
+  the playlist and the place in
   it, which is what the apps send back in fields 4 and 7 of the next `/next` request, so the
   queue survives every move; the proxy reads the place from there and falls back to looking the
-  video up in the playlist when a playlist changed in between. Mixes (`RD...`) are left out:
+  video up in the playlist when a playlist changed in between. In YouTube 14.38.53, the panel
+  header also uses field 13 for playlist sharing and field 26 for its overflow menu, which contains
+  a Share action. The app controls the order of its Repeat and Shuffle buttons.
+  Mixes (`RD...`) are left out:
   YouTube makes them up for one video and they cannot be read as a playlist.
 - The **autoplay set** (`autoplayRenderer`, `46659098`, field 3): the app reads the set whose
   mode is 1 and takes the endpoint in field 2 for AUTOPLAY, field 3 for the next button, field 4
@@ -468,6 +527,18 @@ draw a comment with - `commentThreadRenderer` (`62285833`) around a `commentRend
 `backstage_post` layout and reads the picture of a post out of the attachment in field 24
 (`backstageImageRenderer`, `120744665`). Twenty posts, loaded next to the header, the uploads and
 the playlists; a channel without posts simply has no such tab.
+On 14.38.53 and 15.33.34 the native post display style selects the larger action row and
+full-width image presentation, including the picture badge. On 14.38.53, supported images have
+rounded corners on Android 5.1 and later.
+Post images keep YouTube's supplied width and height. Signed-out posts use the native action row,
+with like and dislike prompting sign-in.
+Text polls are simulated: selecting an option only changes the local display and never
+submits a vote. Percentages use YouTube's supplied ratios when available, or equal placeholders
+otherwise; the selection is not saved by the proxy.
+
+Every channel also has a **Channels tab**, listing featured channels from its Home shelves. If
+there are none, it shows an empty message; if the Home data cannot be loaded, it reports that
+instead and retries on the next visit.
 
 **Subtitles** are served to every app, and **Offer subtitles** in the settings turns them off.
 The player answer carries the tracks of the video
@@ -487,9 +558,9 @@ The row under a video is Like, Dislike, Share and Save, and from **version 14** 
 button between Share and Save (icon `147`, one the app has a drawable for). The older apps do
 not get it, because their row has no place for a fifth button.
 
-The **Share** button under a video opens the system share sheet: its endpoint (`106983893`) is an
-ACTION_SEND intent spelled out as a message - the extras, the type and the chooser title - which
-the app puts together itself.
+The **Share** button under a video uses YouTube's own share panel on 14.38.53, including Copy link
+and installed sharing apps. Older clients use the system share sheet. The playlist panel's separate
+share icon is controlled by the YouTube client and still opens the system sheet.
 
 **Clear cache** in the app empties everything the proxy keeps: the feeds, search results,
 playlists, channel profiles, player answers and protobuf answers in memory, and the files under

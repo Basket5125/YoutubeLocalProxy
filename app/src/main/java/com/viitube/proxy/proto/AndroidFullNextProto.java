@@ -55,7 +55,9 @@ public final class AndroidFullNextProto {
         private AndroidFullNextProto.NavigationData.NavData mNavProperties;
         /** urlEndpoint (49679253): its field 1 is the address the app opens in the browser. */
         private String mUrl = "";
+        private String mSearchQuery = "";
         public NavigationData setUrl(String value) { mUrl = value == null ? "" : value; return this; }
+        public NavigationData setSearchQuery(String value) { mSearchQuery = value == null ? "" : value; return this; }
         public NavigationData setNavProperties(AndroidFullNextProto.NavigationData.NavData value) { mNavProperties = value; return this; }
         public AndroidFullNextProto.NavigationData.NavData getNavProperties() { return mNavProperties; }
         public boolean hasNavProperties() { return mNavProperties != null; }
@@ -64,6 +66,11 @@ public final class AndroidFullNextProto {
         public void writeTo(ProtoWriter writer) {
             if (mNavProperties != null) writer.writeMessage(48687757, mNavProperties);
             if (mUrl.length() > 0) writer.writeMessage(49679253, new UrlEndpoint(mUrl));
+            if (mSearchQuery.length() > 0) {
+                ProtoWriter search = new ProtoWriter();
+                search.writeString(1, mSearchQuery);
+                writer.writeBytes(48687709, search.toByteArray());
+            }
         }
 
         @Override
@@ -75,6 +82,18 @@ public final class AndroidFullNextProto {
                         if ((tag & 7) != 2) { reader.skip(tag); break; }
                         if (mNavProperties == null) mNavProperties = new AndroidFullNextProto.NavigationData.NavData();
                         mNavProperties.mergeFrom(reader.readMessage());
+                        break;
+                    case 48687709:
+                    case 49679253:
+                        if ((tag & 7) != 2) { reader.skip(tag); break; }
+                        ProtoReader endpoint = reader.readMessage();
+                        while (endpoint.hasMore()) {
+                            int endpointTag = endpoint.readTag();
+                            if (endpointTag == 10) {
+                                if ((tag >>> 3) == 48687709) mSearchQuery = endpoint.readString();
+                                else mUrl = endpoint.readString();
+                            } else endpoint.skip(endpointTag);
+                        }
                         break;
                     default:
                         reader.skip(tag);
@@ -486,9 +505,12 @@ public final class AndroidFullNextProto {
             private String mText = "";
             private int mBold = 0;
             private boolean hasBold;
+            private int mColor;
+            private boolean hasColor;
             public TextRun setText(String value) { mText = value == null ? "" : value; return this; }
             public String getText() { return mText; }
             public TextRun setBold(int value) { mBold = value; hasBold = true; return this; }
+            public TextRun setColor(int value) { mColor = value; hasColor = true; return this; }
             /** Field 5: where tapping this run goes (a link in a description). */
             private AndroidFullNextProto.NavigationData mNavigation;
             public TextRun setNavigation(AndroidFullNextProto.NavigationData value) { mNavigation = value; return this; }
@@ -500,6 +522,7 @@ public final class AndroidFullNextProto {
                 if (mText.length() > 0) writer.writeString(1, mText);
                 if (hasBold) writer.writeInt32(2, mBold);
                 if (mNavigation != null) writer.writeMessage(5, mNavigation);
+                if (hasColor) writer.writeUInt32(8, mColor);
             }
 
             @Override
@@ -515,6 +538,16 @@ public final class AndroidFullNextProto {
                             if ((tag & 7) != 0) { reader.skip(tag); break; }
                             mBold = reader.readInt32();
                             hasBold = true;
+                            break;
+                        case 5:
+                            if ((tag & 7) != 2) { reader.skip(tag); break; }
+                            if (mNavigation == null) mNavigation = new AndroidFullNextProto.NavigationData();
+                            mNavigation.mergeFrom(reader.readMessage());
+                            break;
+                        case 8:
+                            if ((tag & 7) != 0) { reader.skip(tag); break; }
+                            mColor = reader.readInt32();
+                            hasColor = true;
                             break;
                         default:
                             reader.skip(tag);
@@ -1099,6 +1132,7 @@ public final class AndroidFullNextProto {
                 private final java.util.List<AndroidFullNextProto.AuthorRendererData.SubscribeButtonData.SubContents.SubAction> mAction = new java.util.ArrayList<AndroidFullNextProto.AuthorRendererData.SubscribeButtonData.SubContents.SubAction>();
                 private AndroidFullNextProto.TextRuns mShortSubscriberCount;
                 private AndroidFullNextProto.TextRuns mLongSubscriberCount;
+                private byte[] mNotificationPreferenceButton;
                 private String mIdentifier = "";
                 public SubContents setSubscribeButton(AndroidFullNextProto.TextRuns value) { mSubscribeButton = value; return this; }
                 public AndroidFullNextProto.TextRuns getSubscribeButton() { return mSubscribeButton; }
@@ -1140,6 +1174,8 @@ public final class AndroidFullNextProto {
                 public SubContents setLongSubscriberCount(AndroidFullNextProto.TextRuns value) { mLongSubscriberCount = value; return this; }
                 public AndroidFullNextProto.TextRuns getLongSubscriberCount() { return mLongSubscriberCount; }
                 public boolean hasLongSubscriberCount() { return mLongSubscriberCount != null; }
+                public SubContents setNotificationPreferenceButton(byte[] value) { mNotificationPreferenceButton = value; return this; }
+                public byte[] getNotificationPreferenceButton() { return mNotificationPreferenceButton; }
                 public SubContents setIdentifier(String value) { mIdentifier = value == null ? "" : value; return this; }
                 public String getIdentifier() { return mIdentifier; }
 
@@ -1157,6 +1193,7 @@ public final class AndroidFullNextProto {
                     for (int i = 0; i < mAction.size(); i++) writer.writeMessage(18, mAction.get(i));
                     if (mShortSubscriberCount != null) writer.writeMessage(20, mShortSubscriberCount);
                     if (mLongSubscriberCount != null) writer.writeMessage(23, mLongSubscriberCount);
+                    if (mNotificationPreferenceButton != null) writer.writeBytes(27, mNotificationPreferenceButton);
                     if (mIdentifier.length() > 0) writer.writeString(31, mIdentifier);
                 }
 
@@ -1222,6 +1259,10 @@ public final class AndroidFullNextProto {
                                 if ((tag & 7) != 2) { reader.skip(tag); break; }
                                 if (mLongSubscriberCount == null) mLongSubscriberCount = new AndroidFullNextProto.TextRuns();
                                 mLongSubscriberCount.mergeFrom(reader.readMessage());
+                                break;
+                            case 27:
+                                if ((tag & 7) != 2) { reader.skip(tag); break; }
+                                mNotificationPreferenceButton = reader.readBytes();
                                 break;
                             case 31:
                                 if ((tag & 7) != 2) { reader.skip(tag); break; }
@@ -2295,6 +2336,8 @@ public final class AndroidFullNextProto {
         }
         private AndroidFullNextProto.ButtonEndpoint.ShareIntent mShare;
         public ButtonEndpoint setShare(AndroidFullNextProto.ButtonEndpoint.ShareIntent value) { mShare = value; return this; }
+        private String mNativeSharePanel;
+        public ButtonEndpoint setNativeSharePanel(String value) { mNativeSharePanel = value; return this; }
         /** addToPlaylistServiceEndpoint (69487224, abpa): {videoId = 1}; opens "Save to playlist". */
         private String mAddToPlaylistVideoId;
         public ButtonEndpoint setAddToPlaylist(String videoId) { mAddToPlaylistVideoId = videoId; return this; }
@@ -2304,6 +2347,11 @@ public final class AndroidFullNextProto {
         @Override
         public void writeTo(ProtoWriter writer) {
             if (mShare != null) writer.writeMessage(106983893, mShare);
+            if (mNativeSharePanel != null) {
+                ProtoWriter panel = new ProtoWriter();
+                panel.writeString(2, mNativeSharePanel);
+                writer.writeBytes(85383280, panel.toByteArray());
+            }
             if (mAddToPlaylistVideoId != null) {
                 ProtoWriter addTo = new ProtoWriter();
                 addTo.writeString(1, mAddToPlaylistVideoId);
@@ -2320,6 +2368,17 @@ public final class AndroidFullNextProto {
                         if ((tag & 7) != 2) { reader.skip(tag); break; }
                         if (mShare == null) mShare = new AndroidFullNextProto.ButtonEndpoint.ShareIntent();
                         mShare.mergeFrom(reader.readMessage());
+                        break;
+                    case 85383280:
+                        if ((tag & 7) != 2) { reader.skip(tag); break; }
+                        ProtoReader panel = reader.readMessage();
+                        while (panel.hasMore()) {
+                            int field = panel.readTag();
+                            if ((field >>> 3) == 2 && (field & 7) == 2)
+                                mNativeSharePanel = panel.readString();
+                            else
+                                panel.skip(field);
+                        }
                         break;
                     default:
                         reader.skip(tag);
@@ -2598,6 +2657,8 @@ public final class AndroidFullNextProto {
         private final java.util.List<AndroidFullNextProto.SlimMetadataButton> mButtons = new java.util.ArrayList<AndroidFullNextProto.SlimMetadataButton>();
         private AndroidFullNextProto.SlimOwner mOwner;
         private AndroidFullNextProto.TextRuns mDescription;
+        private byte[] mMetadataRows;
+        private byte[] mTopBadge;
         private String mVideoId = "";
         public SlimVideoMetadataRenderer setTitle(AndroidFullNextProto.TextRuns value) { mTitle = value; return this; }
         public AndroidFullNextProto.TextRuns getTitle() { return mTitle; }
@@ -2622,6 +2683,8 @@ public final class AndroidFullNextProto {
         public SlimVideoMetadataRenderer setDescription(AndroidFullNextProto.TextRuns value) { mDescription = value; return this; }
         public AndroidFullNextProto.TextRuns getDescription() { return mDescription; }
         public boolean hasDescription() { return mDescription != null; }
+        public SlimVideoMetadataRenderer setMetadataRows(byte[] value) { mMetadataRows = value; return this; }
+        public SlimVideoMetadataRenderer setTopBadge(byte[] value) { mTopBadge = value; return this; }
         public SlimVideoMetadataRenderer setVideoId(String value) { mVideoId = value == null ? "" : value; return this; }
         public String getVideoId() { return mVideoId; }
 
@@ -2633,6 +2696,8 @@ public final class AndroidFullNextProto {
             for (int i = 0; i < mButtons.size(); i++) writer.writeMessage(6, mButtons.get(i));
             if (mOwner != null) writer.writeMessage(8, mOwner);
             if (mDescription != null) writer.writeMessage(9, mDescription);
+            if (mMetadataRows != null) writer.writeBytes(10, mMetadataRows);
+            if (mTopBadge != null) writer.writeBytes(13, mTopBadge);
             if (mVideoId.length() > 0) writer.writeString(14, mVideoId);
         }
 
@@ -2669,6 +2734,14 @@ public final class AndroidFullNextProto {
                         if ((tag & 7) != 2) { reader.skip(tag); break; }
                         if (mDescription == null) mDescription = new AndroidFullNextProto.TextRuns();
                         mDescription.mergeFrom(reader.readMessage());
+                        break;
+                    case 10:
+                        if ((tag & 7) != 2) { reader.skip(tag); break; }
+                        mMetadataRows = reader.readBytes();
+                        break;
+                    case 13:
+                        if ((tag & 7) != 2) { reader.skip(tag); break; }
+                        mTopBadge = reader.readBytes();
                         break;
                     case 14:
                         if ((tag & 7) != 2) { reader.skip(tag); break; }
@@ -3010,6 +3083,12 @@ public final class AndroidFullNextProto {
         private AndroidFullNextProto.TextRuns mContent;
         private String mCommentId = "";
         private AndroidFullNextProto.TextRuns mPublishedTime;
+        private int mBackgroundStyle;
+        public CommentRenderer setBackgroundStyle(int value) { mBackgroundStyle = value; return this; }
+        private int mAvatarSize;
+        public CommentRenderer setAvatarSize(int value) { mAvatarSize = value; return this; }
+        private boolean mHideCreatorHeart;
+        public CommentRenderer setHideCreatorHeart(boolean value) { mHideCreatorHeart = value; return this; }
         /** Field 5: the subtitle line under the author (time, and the like/reply counts). */
         private AndroidFullNextProto.TextRuns mSecondary;
         public CommentRenderer setSecondary(AndroidFullNextProto.TextRuns v) { mSecondary = v; return this; }
@@ -3044,6 +3123,9 @@ public final class AndroidFullNextProto {
             // which one shows the like count vs the reply count is checked on the device.
             if (mSecondary != null) writer.writeMessage(5, mSecondary);
             if (mPublishedTime != null) writer.writeMessage(28, mPublishedTime);
+            if (mAvatarSize != 0) writer.writeInt32(30, mAvatarSize);
+            if (mBackgroundStyle != 0) writer.writeInt32(31, mBackgroundStyle);
+            if (mHideCreatorHeart) writer.writeBool(50, true);
             for (int i = 0; i < mRawFields.size(); i++) {
                 writer.writeBytes((Integer) mRawFields.get(i)[0], (byte[]) mRawFields.get(i)[1]);
             }
@@ -3095,6 +3177,18 @@ public final class AndroidFullNextProto {
                         if ((tag & 7) != 2) { reader.skip(tag); break; }
                         if (mPublishedTime == null) mPublishedTime = new AndroidFullNextProto.TextRuns();
                         mPublishedTime.mergeFrom(reader.readMessage());
+                        break;
+                    case 30:
+                        if ((tag & 7) != 0) { reader.skip(tag); break; }
+                        mAvatarSize = reader.readInt32();
+                        break;
+                    case 31:
+                        if ((tag & 7) != 0) { reader.skip(tag); break; }
+                        mBackgroundStyle = reader.readInt32();
+                        break;
+                    case 50:
+                        if ((tag & 7) != 0) { reader.skip(tag); break; }
+                        mHideCreatorHeart = reader.readBool();
                         break;
                     default:
                         reader.skip(tag);
@@ -3156,10 +3250,15 @@ public final class AndroidFullNextProto {
         private byte[] mRawReplies;
         public CommentThreadRenderer setRawReplies(byte[] value) { mRawReplies = value; return this; }
 
+        // Hand-added: the app's Lartg field 10 (bool) hides the line drawn under the thread.
+        private boolean mHideDivider;
+        public CommentThreadRenderer setHideDivider(boolean value) { mHideDivider = value; return this; }
+
         @Override
         public void writeTo(ProtoWriter writer) {
             if (mComment != null) writer.writeMessage(1, mComment);
             if (mRawReplies != null) writer.writeBytes(2, mRawReplies);
+            if (mHideDivider) writer.writeBool(10, true);
         }
 
         @Override
@@ -3610,6 +3709,7 @@ public final class AndroidFullNextProto {
                                 private AndroidFullNextProto.WatchNavigation mNavData;
                                 private AndroidFullNextProto.TextRuns mLength;
                                 private String mVideoId = "";
+                                private byte[] mRawMenu;
                                 public PlaylistPanelVideoRenderer setTitle(AndroidFullNextProto.TextRuns value) { mTitle = value; return this; }
                                 public AndroidFullNextProto.TextRuns getTitle() { return mTitle; }
                                 public boolean hasTitle() { return mTitle != null; }
@@ -3630,6 +3730,7 @@ public final class AndroidFullNextProto {
                                 public boolean hasLength() { return mLength != null; }
                                 public PlaylistPanelVideoRenderer setVideoId(String value) { mVideoId = value == null ? "" : value; return this; }
                                 public String getVideoId() { return mVideoId; }
+                                public PlaylistPanelVideoRenderer setRawMenu(byte[] value) { mRawMenu = value; return this; }
 
                                 @Override
                                 public void writeTo(ProtoWriter writer) {
@@ -3640,6 +3741,7 @@ public final class AndroidFullNextProto {
                                     if (mNavData != null) writer.writeMessage(7, mNavData);
                                     if (mLength != null) writer.writeMessage(9, mLength);
                                     if (mVideoId.length() > 0) writer.writeString(10, mVideoId);
+                                    if (mRawMenu != null) writer.writeBytes(19, mRawMenu);
                                 }
 
                                 @Override
@@ -3680,6 +3782,10 @@ public final class AndroidFullNextProto {
                                             case 10:
                                                 if ((tag & 7) != 2) { reader.skip(tag); break; }
                                                 mVideoId = reader.readString();
+                                                break;
+                                            case 19:
+                                                if ((tag & 7) != 2) { reader.skip(tag); break; }
+                                                mRawMenu = reader.readBytes();
                                                 break;
                                             default:
                                                 reader.skip(tag);
@@ -3739,6 +3845,8 @@ public final class AndroidFullNextProto {
                         private boolean hasIsInfinite;
                         private AndroidFullNextProto.TextRuns mShortByline;
                         private AndroidFullNextProto.TextRuns mLongByline;
+                        private String mShareUrl = "";
+                        private byte[] mRawMenu;
                         public PlaylistPanelRenderer setTitle(String value) { mTitle = value == null ? "" : value; return this; }
                         public String getTitle() { return mTitle; }
                         public PlaylistPanelRenderer addItem(AndroidFullNextProto.Root.Contents.SingleColumnWatchNextResults.PlaylistPanel.PlaylistPanelRenderer.Items value) {
@@ -3767,6 +3875,8 @@ public final class AndroidFullNextProto {
                         public PlaylistPanelRenderer setLongByline(AndroidFullNextProto.TextRuns value) { mLongByline = value; return this; }
                         public AndroidFullNextProto.TextRuns getLongByline() { return mLongByline; }
                         public boolean hasLongByline() { return mLongByline != null; }
+                        public PlaylistPanelRenderer setShareUrl(String value) { mShareUrl = value == null ? "" : value; return this; }
+                        public PlaylistPanelRenderer setRawMenu(byte[] value) { mRawMenu = value; return this; }
 
                         // Hand-added: 10.x reads the line under the title from field 18, not 16/17.
                         private AndroidFullNextProto.TextRuns mOwnerByline;
@@ -3784,6 +3894,8 @@ public final class AndroidFullNextProto {
                             if (mShortByline != null) writer.writeMessage(16, mShortByline);
                             if (mLongByline != null) writer.writeMessage(17, mLongByline);
                             if (mOwnerByline != null) writer.writeMessage(18, mOwnerByline);
+                            if (mShareUrl.length() > 0) writer.writeString(13, mShareUrl);
+                            if (mRawMenu != null) writer.writeBytes(26, mRawMenu);
                         }
 
                         @Override
@@ -3830,6 +3942,14 @@ public final class AndroidFullNextProto {
                                         if ((tag & 7) != 2) { reader.skip(tag); break; }
                                         if (mLongByline == null) mLongByline = new AndroidFullNextProto.TextRuns();
                                         mLongByline.mergeFrom(reader.readMessage());
+                                        break;
+                                    case 13:
+                                        if ((tag & 7) != 2) { reader.skip(tag); break; }
+                                        mShareUrl = reader.readString();
+                                        break;
+                                    case 26:
+                                        if ((tag & 7) != 2) { reader.skip(tag); break; }
+                                        mRawMenu = reader.readBytes();
                                         break;
                                     default:
                                         reader.skip(tag);
