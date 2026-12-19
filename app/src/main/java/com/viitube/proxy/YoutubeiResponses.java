@@ -113,6 +113,15 @@ final class YoutubeiResponses {
         if ("Latest from".equals(english)) return "Najnowsze od";
         if ("My videos".equals(english)) return "Moje filmy";
         if ("Notifications".equals(english)) return "Powiadomienia";
+        if ("Comments".equals(english)) return "Komentarze";
+        if ("Comments on".equals(english)) return "Komentarze do";
+        if ("Highlighted comment".equals(english)) return "Wyróżniony komentarz";
+        if ("Highlighted reply".equals(english)) return "Wyróżniona odpowiedź";
+        if ("Couldn't load the remaining comments.".equals(english))
+            return "Nie udało się wczytać pozostałych komentarzy.";
+        if ("Remember to keep comments respectful and to follow our ".equals(english))
+            return "Pamiętaj o szacunku w komentarzach i przestrzeganiu naszych ";
+        if ("Community Guidelines".equals(english)) return "Wytycznych dla społeczności";
         if ("Inbox".equals(english)) return "Skrzynka odbiorcza";
         if ("Messages".equals(english)) return "Wiadomości";
         if ("Friends".equals(english)) return "Znajomi";
@@ -3145,20 +3154,59 @@ final class YoutubeiResponses {
         return rawField(9, rawField(58173949, rawField(1, rawField(58174010, tab.toByteArray()))));
     }
 
-    static byte[] highlightedCommentPage(InnertubeEndpoint.Comment comment, String title, long now) {
+    static byte[] highlightedCommentPage(InnertubeEndpoint.Comment comment, String title, String videoId,
+                                         boolean reply, List<InnertubeEndpoint.Comment> comments,
+                                         long now, String continuationToken, boolean first, boolean loadError) {
         com.viitube.proxy.proto.ProtoWriter list = new com.viitube.proxy.proto.ProtoWriter();
-        if (title != null && !title.trim().isEmpty()) {
-            String shortened = title.trim();
-            if (shortened.length() > 120) shortened = shortened.substring(0, 120) + "...";
+        if (first && title != null && !title.trim().isEmpty()) {
             com.viitube.proxy.proto.ProtoWriter context = new com.viitube.proxy.proto.ProtoWriter();
-            context.writeMessage(5, new com.viitube.proxy.proto.SortMenuProto.TitleHeader(
-                    tr("Comments on") + " \"" + shortened + "\""));
-            list.writeBytes(1, rawField(50195462, context.toByteArray()));
+            context.writeBytes(1, formattedBytes(tr("Comments on") + " \"" + title.trim() + "\""));
+            if (InnertubeEndpoint.isValidVideoId(videoId)) {
+                context.writeMessage(2, browseThumbnails(hqThumbnail(videoId), 480, 270));
+                context.writeMessage(3, new VideoListProto.NavigationData().setNavProperties(
+                        new VideoListProto.NavigationData.NavData().setNavId(videoId)));
+            }
+            // Native commentVideoThumbnailHeaderRenderer.
+            list.writeBytes(1, rawField(207007878, context.toByteArray()));
+        }
+        if (first) {
+            VideoListProto.TextRuns guidance = new VideoListProto.TextRuns()
+                    .addRun(new VideoListProto.TextRuns.TextRun().setText(
+                            tr("Remember to keep comments respectful and to follow our ")))
+                    .addRun(new VideoListProto.TextRuns.TextRun().setText(tr("Community Guidelines"))
+                            .setNavigation(new VideoListProto.BrowseNavigation().setUrl(
+                                    new VideoListProto.BrowseNavigation.UrlData().setUrl(
+                                            "https://www.youtube.com/howyoutubeworks/policies/community-guidelines/"))));
+            VideoListProto.ItemSectionRenderer notice = new VideoListProto.ItemSectionRenderer()
+                    .addIcsContent(new VideoListProto.ItemSectionRenderer.IcsContents()
+                            .addMessage(new VideoListProto.MessageRenderer().setText(guidance)));
+            list.writeBytes(1, rawField(50195462, notice.toByteArray()));
         }
         com.viitube.proxy.proto.ProtoWriter section = new com.viitube.proxy.proto.ProtoWriter();
-        section.writeMessage(5, new com.viitube.proxy.proto.SortMenuProto.TitleHeader(tr("Highlighted comment")));
-        section.writeBytes(1, rawField(62285833, commentThread(comment, now).toByteArray()));
+        if (first) {
+            AndroidFullNextProto.CommentThreadRenderer highlighted = commentThread(comment, now);
+            // Comment renderer field 12 binds to the client's linked-comment badge.
+            highlighted.getComment().getComment().addRawField(12,
+                    formattedBytes(tr(reply ? "Highlighted reply" : "Highlighted comment")));
+            section.writeBytes(1, rawField(62285833, highlighted.toByteArray()));
+        }
+        for (InnertubeEndpoint.Comment other : comments) {
+            section.writeBytes(1, rawField(62285833, commentThread(other, now).toByteArray()));
+        }
         list.writeBytes(1, rawField(50195462, section.toByteArray()));
+        if (loadError) {
+            VideoListProto.ItemSectionRenderer error = new VideoListProto.ItemSectionRenderer()
+                    .addIcsContent(new VideoListProto.ItemSectionRenderer.IcsContents()
+                            .addMessage(new VideoListProto.MessageRenderer().setText(
+                                    browseRuns(tr("Couldn't load the remaining comments.")))));
+            list.writeBytes(1, rawField(50195462, error.toByteArray()));
+        }
+        if (continuationToken != null && !continuationToken.isEmpty()) {
+            com.viitube.proxy.proto.ProtoWriter token = new com.viitube.proxy.proto.ProtoWriter();
+            token.writeString(1, continuationToken);
+            list.writeBytes(2, rawField(52047593, token.toByteArray()));
+        }
+        if (!first) return rawField(10, rawField(49399797, list.toByteArray()));
         com.viitube.proxy.proto.ProtoWriter tab = new com.viitube.proxy.proto.ProtoWriter();
         tab.writeInt32(3, 1);
         tab.writeBytes(4, rawField(49399797, list.toByteArray()));

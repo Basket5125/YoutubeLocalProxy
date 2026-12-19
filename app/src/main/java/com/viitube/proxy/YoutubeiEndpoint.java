@@ -599,6 +599,7 @@ public class YoutubeiEndpoint implements Endpoint {
     /** Top comments continued in their own section (apps from 12 on). */
     private static final String SECTION_COMMENTS_TOKEN = "ci";
     private static final String REPLIES_TOKEN = "cr";
+    private static final String NOTIFICATION_COMMENTS_TOKEN = "nc";
 
     /** The reload tokens of the comments' sort menu: top comments, newest first. */
     static String commentsSortToken(String videoId, boolean newest) {
@@ -750,22 +751,29 @@ public class YoutubeiEndpoint implements Endpoint {
             if (token != null && REPLIES_TOKEN.equals(token[0])) {
                 return repliesPage(token[2], tokenOffset(token), config);
             }
+            if (token != null && NOTIFICATION_COMMENTS_TOKEN.equals(token[0])) {
+                return notificationCommentsPage(token[2], tokenOffset(token), config, false);
+            }
             return browseContinuation(request.getContinuation(), config, context);
         }
         if (id.startsWith(ReplyPage.PREFIX)) return repliesPage(id, 0, config);
         if (id.startsWith(NotificationCommentPage.PREFIX)) {
             NotificationCommentPage page = NotificationCommentPage.parse(id);
+            InnertubeEndpoint.HighlightedComment result;
             try {
-                InnertubeEndpoint.HighlightedComment result = InnertubeEndpoint.notificationComment(page, config);
-                List<InnertubeEndpoint.Comment> one = new ArrayList<InnertubeEndpoint.Comment>();
-                one.add(result.comment);
-                resolveCommentNames(one, config);
-                if (!page.videoId.isEmpty()) InnertubeEndpoint.completeCommentCreatorAvatars(page.videoId, one);
-                return protobuf(YoutubeiResponses.highlightedCommentPage(result.comment, result.title,
-                        System.currentTimeMillis()));
+                result = InnertubeEndpoint.notificationComment(page, config);
             } catch (Exception error) {
                 android.util.Log.w(TAG, "Could not load notification comment", error);
                 return protobuf(YoutubeiResponses.highlightedCommentUnavailable());
+            }
+            try {
+                return notificationCommentsPage(page.browseId(), 0, config, true, result);
+            } catch (Exception error) {
+                android.util.Log.w(TAG, "Could not load remaining comments", error);
+                return protobuf(YoutubeiResponses.highlightedCommentPage(result.comment, result.title, page.videoId,
+                        page.commentId.indexOf('.') >= 0, java.util.Collections.<InnertubeEndpoint.Comment>emptyList(),
+                        System.currentTimeMillis(), continuationToken(NOTIFICATION_COMMENTS_TOKEN, 0, page.browseId()),
+                        true, true));
             }
         }
         if (id.isEmpty()) id = "FEwhat_to_watch";
@@ -1897,6 +1905,55 @@ public class YoutubeiEndpoint implements Endpoint {
 
     /** Comments per page; the apps ask for the next ones as the list is scrolled. */
     private static final int COMMENT_PAGE = 20;
+
+    private NanoHTTPD.Response notificationCommentsPage(String argument, int offset, Config config,
+                                                         boolean first) throws Exception {
+        return notificationCommentsPage(argument, offset, config, first, null);
+    }
+
+    private NanoHTTPD.Response notificationCommentsPage(String argument, int offset, Config config,
+                                                         boolean first,
+                                                         InnertubeEndpoint.HighlightedComment highlighted)
+            throws Exception {
+        int separator = argument.indexOf('|');
+        String pageId = separator < 0 ? argument : argument.substring(0, separator);
+        NotificationCommentPage target = NotificationCommentPage.parse(pageId);
+        List<InnertubeEndpoint.Comment> page = new ArrayList<InnertubeEndpoint.Comment>();
+        String next = "";
+        if (!target.videoId.isEmpty()) {
+            if (separator >= 0) throw new IOException("Invalid video comments continuation");
+            List<InnertubeEndpoint.Comment> loaded = InnertubeEndpoint.comments(target.videoId,
+                    offset + COMMENT_PAGE, config, false, YoutubeiResponses.isClient143853());
+            int start = Math.min(offset, loaded.size());
+            int end = Math.min(loaded.size(), offset + COMMENT_PAGE);
+            for (int i = start; i < end; i++) {
+                if (!target.commentId.equals(loaded.get(i).id)) page.add(loaded.get(i));
+            }
+            boolean more = InnertubeEndpoint.hasMoreComments(target.videoId, end, false);
+            next = nextToken(NOTIFICATION_COMMENTS_TOKEN, offset, end - start, more, pageId);
+        } else {
+            String upstream = separator < 0 ? "" : java.net.URLDecoder.decode(
+                    argument.substring(separator + 1), "UTF-8");
+            if (upstream.length() > 16384) throw new IOException("Invalid post comments continuation");
+            InnertubeEndpoint.NotificationPostComments loaded =
+                    InnertubeEndpoint.notificationPostComments(target, upstream, config);
+            for (InnertubeEndpoint.Comment comment : loaded.comments) {
+                if (!target.commentId.equals(comment.id)) page.add(comment);
+            }
+            if (!loaded.continuation.isEmpty() && !loaded.comments.isEmpty()
+                    && offset + loaded.comments.size() < MAX_OFFSET) {
+                next = continuationToken(NOTIFICATION_COMMENTS_TOKEN, offset + loaded.comments.size(),
+                        pageId + "|" + java.net.URLEncoder.encode(loaded.continuation, "UTF-8"));
+            }
+        }
+        if (first) page.add(0, highlighted.comment);
+        resolveCommentNames(page, config);
+        if (!target.videoId.isEmpty()) InnertubeEndpoint.completeCommentCreatorAvatars(target.videoId, page);
+        InnertubeEndpoint.Comment selected = first ? page.remove(0) : null;
+        return protobuf(YoutubeiResponses.highlightedCommentPage(selected, first ? highlighted.title : "",
+                target.videoId, target.commentId.indexOf('.') >= 0, page,
+                System.currentTimeMillis(), next, first, false));
+    }
 
     private NanoHTTPD.Response repliesPage(String browseId, int offset, Config config) throws Exception {
         ReplyPage page = ReplyPage.parse(browseId);

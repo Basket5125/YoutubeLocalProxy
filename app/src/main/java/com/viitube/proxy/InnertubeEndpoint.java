@@ -2004,6 +2004,25 @@ public class InnertubeEndpoint implements Endpoint {
         String title = "";
     }
 
+    static final class NotificationPostComments {
+        final List<Comment> comments = new ArrayList<Comment>();
+        String continuation = "";
+    }
+
+    static NotificationPostComments notificationPostComments(NotificationCommentPage page, String continuation,
+                                                               Config config) throws Exception {
+        if (!page.valid() || page.postParams.isEmpty()) throw new IOException("Invalid post comment page");
+        String token = continuation.isEmpty() ? highlightedPostContinuation(page.postParams, "") : continuation;
+        JSONObject response = post("browse", context(config).put("continuation", token), config);
+        LoadedComments loaded = new LoadedComments();
+        addComments(response, loaded, 200);
+        NotificationPostComments result = new NotificationPostComments();
+        result.comments.addAll(loaded.comments);
+        String next = findCommentsContinuation(response);
+        if (!next.equals(token)) result.continuation = next;
+        return result;
+    }
+
     static HighlightedComment notificationComment(NotificationCommentPage page, Config config)
             throws Exception {
         if (!page.valid()) throw new IOException("Invalid notification comment");
@@ -2112,7 +2131,7 @@ public class InnertubeEndpoint implements Endpoint {
         ByteArrayOutputStream options = new ByteArrayOutputStream();
         writeProtoVarintField(options, 6, 0);
         writeProtoVarintField(options, 15, 2);
-        writeProtoString(options, 16, commentId);
+        if (!commentId.isEmpty()) writeProtoString(options, 16, commentId);
         writeProtoVarintField(options, 25, 0);
         writeProtoString(options, 29, post);
         writeProtoString(options, 30, channel);

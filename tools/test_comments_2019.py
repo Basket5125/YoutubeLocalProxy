@@ -70,6 +70,7 @@ class Comments2019Check {
                 .setUrl(url).setWidth(w).setHeight(h));
     }
     static String avatarOrDefault(String s) { return s.isEmpty() ? "avatar" : s; }
+    static String hqThumbnail(String id) { return "https://i.ytimg.com/vi/" + id + "/hqdefault.jpg"; }
     static VideoListProto.TextRuns browseRuns(String text) {
         return new VideoListProto.TextRuns().addRun(new VideoListProto.TextRuns.TextRun().setText(text));
     }
@@ -254,20 +255,56 @@ class Comments2019Check {
         check(commentCountLabel("Comments 1.2K").equals("1.2K"), "short comment count");
         check(commentCountLabel("Comments").isEmpty(), "unknown comment count");
         InnertubeEndpoint.Comment c = new InnertubeEndpoint.Comment();
-        byte[] highlighted = highlightedCommentPage(c, "The video", 0);
+        InnertubeEndpoint.Comment other = new InnertubeEndpoint.Comment();
+        other.id = "Ugz456";
+        other.text = "Another comment";
+        byte[] highlighted = highlightedCommentPage(c, "The video", c.videoId, false,
+                java.util.Arrays.asList(other), 0, "next-page", true, false);
         check(string(field(field(field(field(reader(highlighted), 13), 50236216), 1), 1), 1)
                 .equals("Comments"), "comments page title");
         ProtoReader commentTab = field(field(field(field(reader(highlighted), 9), 58173949), 1), 58174010);
         ProtoReader commentList = field(field(commentTab, 4), 49399797);
-        ProtoReader contextSection = field(field(commentList, 1), 50195462);
-        check(string(field(field(field(field(contextSection, 5), 61393757), 1), 1), 1)
-                .equals("Comments on \\"The video\\""), "comment context");
+        ProtoReader contextSection = field(field(commentList, 1), 207007878);
+        check(string(field(field(contextSection, 1), 1), 1)
+                .equals("Comments on \\"The video\\""), "native video comment context");
+        check(has(contextSection, 2), "video thumbnail");
+        ProtoReader guidance = field(field(field(commentList, 1), 50195462), 1);
+        field(guidance, 58508690);
         ProtoReader highlightedSection = field(field(commentList, 1), 50195462);
-        check(string(field(field(field(field(highlightedSection, 5), 61393757), 1), 1), 1)
-                .equals("Highlighted comment"), "highlighted label");
         ProtoReader highlightedRow = field(field(highlightedSection, 1), 62285833);
         ProtoReader highlightedComment = field(field(highlightedRow, 1), 62285947);
         check(string(field(field(highlightedComment, 4), 1), 1).equals(c.text), "highlighted comment text");
+        check(string(field(field(highlightedComment, 12), 1), 1).equals("Highlighted comment"),
+                "native highlighted comment badge");
+        ProtoReader regular = field(field(highlightedSection, 1), 62285833);
+        ProtoReader regularComment = field(field(regular, 1), 62285947);
+        check(string(field(field(regularComment, 4), 1), 1).equals(other.text), "additional comment");
+        check(!has(regularComment, 12), "additional comment not highlighted");
+        check(string(field(field(commentList, 2), 52047593), 1).equals("next-page"), "continuation");
+        byte[] highlightedReply = highlightedCommentPage(c, "", "", true, java.util.Collections.emptyList(), 0, "", true, false);
+        ProtoReader replyList = field(field(field(field(field(reader(highlightedReply), 9), 58173949), 1), 58174010), 4);
+        replyList = field(replyList, 49399797);
+        field(replyList, 1);
+        ProtoReader replySection = field(field(replyList, 1), 50195462);
+        ProtoReader replyComment = field(field(field(field(replySection, 1), 62285833), 1), 62285947);
+        check(string(field(field(replyComment, 12), 1), 1).equals("Highlighted reply"), "native reply badge");
+        byte[] nextPage = highlightedCommentPage(null, "", "", false,
+                java.util.Arrays.asList(other), 0, "", false, false);
+        ProtoReader nextList = field(field(reader(nextPage), 10), 49399797);
+        ProtoReader nextSection = field(field(nextList, 1), 50195462);
+        ProtoReader nextComment = field(field(field(field(nextSection, 1), 62285833), 1), 62285947);
+        check(!has(nextComment, 12), "continuation comments not highlighted");
+        byte[] failed = highlightedCommentPage(c, "", "", false, java.util.Collections.emptyList(),
+                0, "retry", true, true);
+        ProtoReader failedList = field(field(field(field(field(reader(failed), 9), 58173949), 1), 58174010), 4);
+        failedList = field(failedList, 49399797);
+        field(failedList, 1);
+        field(failedList, 1);
+        ProtoReader errorSection = field(field(failedList, 1), 50195462);
+        ProtoReader errorMessage = field(field(errorSection, 1), 58508690);
+        check(string(field(field(errorMessage, 1), 1), 1).equals("Couldn't load the remaining comments."),
+                "remaining comments failure is visible");
+        check(string(field(field(failedList, 2), 52047593), 1).equals("retry"), "failed page can retry");
         byte[] raw = commentRenderer(c, 0).toByteArray();
         check(!has(reader(raw), 31), "regular comment keeps its background");
         ProtoReader layout = field(reader(raw), 59);
