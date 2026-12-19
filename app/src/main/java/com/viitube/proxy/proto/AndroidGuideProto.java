@@ -333,10 +333,44 @@ public final class AndroidGuideProto {
                     return message;
                 }
             }
+
+            /** proto: android_guide.pivotBarItem.pivotBarItemRenderer.newContent */
+            public static final class NewContent extends ProtoMessage {
+                private int mState = 0;
+                public NewContent setState(int value) { mState = value; return this; }
+                public int getState() { return mState; }
+
+                @Override
+                public void writeTo(ProtoWriter writer) {
+                    if (mState != 0) writer.writeInt32(1, mState);
+                }
+
+                @Override
+                public void mergeFrom(ProtoReader reader) throws java.io.IOException {
+                    while (reader.hasMore()) {
+                        int tag = reader.readTag();
+                        switch (tag >>> 3) {
+                            case 1:
+                                if ((tag & 7) != 0) { reader.skip(tag); break; }
+                                mState = reader.readInt32();
+                                break;
+                            default:
+                                reader.skip(tag);
+                        }
+                    }
+                }
+
+                public static NewContent parseFrom(byte[] data) throws java.io.IOException {
+                    NewContent message = new NewContent();
+                    message.mergeFrom(new ProtoReader(data, 0, data.length));
+                    return message;
+                }
+            }
             private String mPivotIdentifier = "";
             private final java.util.List<AndroidGuideProto.BrowseNavigation> mNavigation = new java.util.ArrayList<AndroidGuideProto.BrowseNavigation>();
             private final java.util.List<AndroidGuideProto.TextRuns> mTitle = new java.util.ArrayList<AndroidGuideProto.TextRuns>();
             private final java.util.List<AndroidGuideProto.PivotBarItem.PivotBarItemRenderer.IconContainer> mIcon = new java.util.ArrayList<AndroidGuideProto.PivotBarItem.PivotBarItemRenderer.IconContainer>();
+            private AndroidGuideProto.PivotBarItem.PivotBarItemRenderer.NewContent mNewContentIndicator;
             public PivotBarItemRenderer setPivotIdentifier(String value) { mPivotIdentifier = value == null ? "" : value; return this; }
             public String getPivotIdentifier() { return mPivotIdentifier; }
             public PivotBarItemRenderer addNavigation(AndroidGuideProto.BrowseNavigation value) {
@@ -363,6 +397,9 @@ public final class AndroidGuideProto {
             public java.util.List<AndroidGuideProto.PivotBarItem.PivotBarItemRenderer.IconContainer> getIconList() { return mIcon; }
             public int getIconCount() { return mIcon.size(); }
             public AndroidGuideProto.PivotBarItem.PivotBarItemRenderer.IconContainer getIcon(int index) { return mIcon.get(index); }
+            public PivotBarItemRenderer setNewContentIndicator(AndroidGuideProto.PivotBarItem.PivotBarItemRenderer.NewContent value) { mNewContentIndicator = value; return this; }
+            public AndroidGuideProto.PivotBarItem.PivotBarItemRenderer.NewContent getNewContentIndicator() { return mNewContentIndicator; }
+            public boolean hasNewContentIndicator() { return mNewContentIndicator != null; }
 
             @Override
             public void writeTo(ProtoWriter writer) {
@@ -370,6 +407,7 @@ public final class AndroidGuideProto {
                 for (int i = 0; i < mNavigation.size(); i++) writer.writeMessage(2, mNavigation.get(i));
                 for (int i = 0; i < mTitle.size(); i++) writer.writeMessage(3, mTitle.get(i));
                 for (int i = 0; i < mIcon.size(); i++) writer.writeMessage(5, mIcon.get(i));
+                if (mNewContentIndicator != null) writer.writeMessage(7, mNewContentIndicator);
             }
 
             @Override
@@ -392,6 +430,11 @@ public final class AndroidGuideProto {
                         case 5:
                             if ((tag & 7) != 2) { reader.skip(tag); break; }
                             { AndroidGuideProto.PivotBarItem.PivotBarItemRenderer.IconContainer item = new AndroidGuideProto.PivotBarItem.PivotBarItemRenderer.IconContainer(); item.mergeFrom(reader.readMessage()); mIcon.add(item); }
+                            break;
+                        case 7:
+                            if ((tag & 7) != 2) { reader.skip(tag); break; }
+                            if (mNewContentIndicator == null) mNewContentIndicator = new AndroidGuideProto.PivotBarItem.PivotBarItemRenderer.NewContent();
+                            mNewContentIndicator.mergeFrom(reader.readMessage());
                             break;
                         default:
                             reader.skip(tag);

@@ -251,6 +251,8 @@ These apps ignore two of the messages the 2015-2016 apps used, so they are answe
 - **The bottom bar.** YouTube 12 navigates with the classic bar at the bottom of the screen
   (Home, Trending, Subscriptions, Library), not with tabs above the feed. From version 14, a
   signed-in Inbox sits between Subscriptions and Library, with Messages and Notifications tabs.
+  For signed-in version 14+ clients, the proxy also supplies a local native new-content dot on
+  Subscriptions and a decorative Inbox count of 5; these do not represent actual unread counts.
   Notifications use the account's latest native notification rows; the Inbox is hidden when signed
   out. The notification menu can hide a row locally until the proxy account is signed in again.
   Notifications linking to a video or community-post comment open a native Comments page with the

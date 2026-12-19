@@ -730,6 +730,21 @@ final class YoutubeiResponses {
         return finishBrowse(root, tabs, textHeader("YouTube"));
     }
 
+    static byte[] homeWithInboxBadge(byte[] home, int clientMajorVersion, boolean signedIn) {
+        if (clientMajorVersion < 14 || !signedIn) return home;
+        // updateBrowseTabNewContentAction: target, count, and timestamp.
+        com.viitube.proxy.proto.ProtoWriter update = new com.viitube.proxy.proto.ProtoWriter();
+        update.writeString(1, "FEshared");
+        update.writeInt64(4, 5);
+        update.writeInt32(5, (int) (System.currentTimeMillis() / 1000));
+        com.viitube.proxy.proto.ProtoWriter command = new com.viitube.proxy.proto.ProtoWriter();
+        command.writeBytes(29, rawField(102200546, update.toByteArray()));
+        byte[] badge = command.toByteArray();
+        byte[] response = java.util.Arrays.copyOf(home, home.length + badge.length);
+        System.arraycopy(badge, 0, response, home.length, badge.length);
+        return response;
+    }
+
     /**
      * The 10.x Account tab, as the 2015 one: History, My videos, Watch
      * later and Liked videos, then the account's playlists A-Z with their thumbnails.
@@ -3864,14 +3879,20 @@ final class YoutubeiResponses {
         return new AndroidGuideProto.TextRuns().addRun(new AndroidGuideProto.TextRuns.TextRun().setText(text));
     }
 
-    private static AndroidGuideProto.PivotBarItem pivotItem(String identifier, String title, int icon) {
-        return new AndroidGuideProto.PivotBarItem().addItem(
+    private static AndroidGuideProto.PivotBarItem pivotItem(String identifier, String title, int icon,
+                                                             boolean newContent) {
+        AndroidGuideProto.PivotBarItem.PivotBarItemRenderer renderer =
                 new AndroidGuideProto.PivotBarItem.PivotBarItemRenderer()
                         .setPivotIdentifier(identifier)
                         .addNavigation(guideNavigation(identifier))
                         .addTitle(guideRuns(title))
                         .addIcon(new AndroidGuideProto.PivotBarItem.PivotBarItemRenderer.IconContainer()
-                                .setIconType(icon)));
+                                .setIconType(icon));
+        if (newContent) {
+            renderer.setNewContentIndicator(
+                    new AndroidGuideProto.PivotBarItem.PivotBarItemRenderer.NewContent().setState(1));
+        }
+        return new AndroidGuideProto.PivotBarItem().addItem(renderer);
     }
 
     /**
@@ -3879,13 +3900,14 @@ final class YoutubeiResponses {
      */
     private static AndroidGuideProto.Root.Items.PivotBarRenderer pivotBar(int clientMajorVersion) {
         AndroidGuideProto.Root.Items.PivotBarRenderer bar = new AndroidGuideProto.Root.Items.PivotBarRenderer()
-                .addItems(pivotItem("FEwhat_to_watch", "Home", ICON_PIVOT_HOME))
-                .addItems(pivotItem("FEtrending", "Trending", ICON_PIVOT_TRENDING))
-                .addItems(pivotItem("FEsubscriptions", "Subscriptions", ICON_PIVOT_SUBSCRIPTIONS));
+                .addItems(pivotItem("FEwhat_to_watch", "Home", ICON_PIVOT_HOME, false))
+                .addItems(pivotItem("FEtrending", "Trending", ICON_PIVOT_TRENDING, false))
+                .addItems(pivotItem("FEsubscriptions", "Subscriptions", ICON_PIVOT_SUBSCRIPTIONS,
+                        clientMajorVersion >= 14 && YouTubeAuth.signedIn()));
         if (clientMajorVersion >= 14 && YouTubeAuth.signedIn()) {
-            bar.addItems(pivotItem("FEshared", tr("Inbox"), ICON_PIVOT_INBOX));
+            bar.addItems(pivotItem("FEshared", tr("Inbox"), ICON_PIVOT_INBOX, false));
         }
-        return bar.addItems(pivotItem("FElibrary", "Library", ICON_PIVOT_LIBRARY));
+        return bar.addItems(pivotItem("FElibrary", "Library", ICON_PIVOT_LIBRARY, false));
     }
 
     static byte[] guide(int clientMajorVersion) {

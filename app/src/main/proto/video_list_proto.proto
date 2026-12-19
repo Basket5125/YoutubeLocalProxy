@@ -402,4 +402,6 @@ message root {
         repeated vlHeader playlistHeader = 53272665;
     }
     repeated headerRender header = 13;
+    // Commands executed by the client when the browse response is received.
+    repeated bytes onResponseCommand = 29;
 }

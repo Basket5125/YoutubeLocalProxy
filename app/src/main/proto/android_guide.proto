@@ -37,6 +37,10 @@ message pivotBarItem {
             int32 iconType = 1;
         }
         repeated iconContainer icon = 5;
+        message newContent {
+            int32 state = 1;
+        }
+        optional newContent newContentIndicator = 7;
     }
     repeated pivotBarItemRenderer item = 117501096;
 }

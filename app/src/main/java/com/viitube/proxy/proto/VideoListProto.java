@@ -4281,6 +4281,7 @@ public final class VideoListProto {
         private final java.util.List<VideoListProto.Root.ResponseBody> mContents = new java.util.ArrayList<VideoListProto.Root.ResponseBody>();
         private VideoListProto.Root.ContinuationContents mContinuation;
         private final java.util.List<VideoListProto.Root.HeaderRender> mHeader = new java.util.ArrayList<VideoListProto.Root.HeaderRender>();
+        private final java.util.List<byte[]> mOnResponseCommand = new java.util.ArrayList<byte[]>();
         public Root addContext(VideoListProto.Root.ContextType value) {
             if (value == null) throw new NullPointerException("context");
             mContext.add(value);
@@ -4308,6 +4309,14 @@ public final class VideoListProto {
         public java.util.List<VideoListProto.Root.HeaderRender> getHeaderList() { return mHeader; }
         public int getHeaderCount() { return mHeader.size(); }
         public VideoListProto.Root.HeaderRender getHeader(int index) { return mHeader.get(index); }
+        public Root addOnResponseCommand(byte[] value) {
+            if (value == null) throw new NullPointerException("onResponseCommand");
+            mOnResponseCommand.add(value);
+            return this;
+        }
+        public java.util.List<byte[]> getOnResponseCommandList() { return mOnResponseCommand; }
+        public int getOnResponseCommandCount() { return mOnResponseCommand.size(); }
+        public byte[] getOnResponseCommand(int index) { return mOnResponseCommand.get(index); }
 
         @Override
         public void writeTo(ProtoWriter writer) {
@@ -4315,6 +4324,7 @@ public final class VideoListProto {
             for (int i = 0; i < mContents.size(); i++) writer.writeMessage(9, mContents.get(i));
             if (mContinuation != null) writer.writeMessage(10, mContinuation);
             for (int i = 0; i < mHeader.size(); i++) writer.writeMessage(13, mHeader.get(i));
+            for (int i = 0; i < mOnResponseCommand.size(); i++) writer.writeBytes(29, mOnResponseCommand.get(i));
         }
 
         @Override
@@ -4338,6 +4348,10 @@ public final class VideoListProto {
                     case 13:
                         if ((tag & 7) != 2) { reader.skip(tag); break; }
                         { VideoListProto.Root.HeaderRender item = new VideoListProto.Root.HeaderRender(); item.mergeFrom(reader.readMessage()); mHeader.add(item); }
+                        break;
+                    case 29:
+                        if ((tag & 7) != 2) { reader.skip(tag); break; }
+                        mOnResponseCommand.add(reader.readBytes());
                         break;
                     default:
                         reader.skip(tag);

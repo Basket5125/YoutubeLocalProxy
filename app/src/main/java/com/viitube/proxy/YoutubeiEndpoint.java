@@ -820,7 +820,7 @@ public class YoutubeiEndpoint implements Endpoint {
             // Signed in: the account's own recommendations, as youtube.com shows them.
             String key = "home_account_" + Integer.toHexString(YouTubeAuth.accountName().hashCode()) + "_t7" + (version >= YoutubeiResponses.PIVOT_BAR_VERSION ? "v12" : version >= 11 ? "v11" : "v10") + feedCardCacheSuffix();
             byte[] cached = cached(context, key, POPULAR_MAX_AGE_MS);
-            if (cached != null) return protobuf(cached);
+            if (cached != null) return protobuf(YoutubeiResponses.homeWithInboxBadge(cached, version, true));
             final Config cfg = config;
             final String region = gl;
             // 10.x shows tabs of its own: shelves (the subscribed channels with new videos get
@@ -897,7 +897,7 @@ public class YoutubeiEndpoint implements Endpoint {
                 byte[] answer = YoutubeiResponses.home(version, home, second, now,
                         feedAvatars(all, config), true, extras);
                 store(context, key, answer);
-                return protobuf(answer);
+                return protobuf(YoutubeiResponses.homeWithInboxBadge(answer, version, true));
             }
         }
         if (id.startsWith("FEwhat_to_watch")) {
@@ -911,7 +911,8 @@ public class YoutubeiEndpoint implements Endpoint {
             boolean profiled = taste.ready();
             if (profiled) key += "_" + taste.signature();
             byte[] cached = cached(context, key, profiled ? PROFILE_MAX_AGE_MS : POPULAR_MAX_AGE_MS);
-            if (cached != null) return protobuf(cached);
+            if (cached != null) return protobuf(YoutubeiResponses.homeWithInboxBadge(
+                    cached, version, YouTubeAuth.signedIn()));
             List<InnertubeEndpoint.Video> home = profiled
                     ? profiledFeed(taste, gl, config, context) : popular(gl, "", 30, config);
             // Version 11 apps show the same chart as Trending; older apps have a Music tab.
@@ -920,7 +921,8 @@ public class YoutubeiEndpoint implements Endpoint {
             byte[] answer = YoutubeiResponses.home(version, home, second, now,
                     feedAvatars(home, config), false, signedOut);
             if (!home.isEmpty()) store(context, key, answer);
-            return protobuf(answer);
+            return protobuf(YoutubeiResponses.homeWithInboxBadge(
+                    answer, version, YouTubeAuth.signedIn()));
         }
         if (id.startsWith("FEtrending") || id.startsWith("FEmusic")) {
             boolean music = id.startsWith("FEmusic");

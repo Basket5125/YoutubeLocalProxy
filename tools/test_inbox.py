@@ -65,6 +65,7 @@ class InboxCheck {
     "    private static byte[] notificationMenu(",
     "    static byte[] inbox(",
     "    private static byte[] rawField(",
+    "    static byte[] homeWithInboxBadge(",
     "    private static byte[] stringField(",
     "    private static byte[] formattedBytes(",
     "    private static byte[] iconBytes(",
@@ -91,8 +92,10 @@ class InboxCheck {
     public static void main(String[] args) throws Exception {
         AndroidGuideProto.Root.Items.PivotBarRenderer old = pivotBar(12);
         check(old.getItemsCount() == 4, "older bottom bar");
+        check(!old.getItems(2).getItem(0).hasNewContentIndicator(), "older bar has no dot");
         YouTubeAuth.signedIn = false;
         check(pivotBar(14).getItemsCount() == 4, "signed-out bottom bar");
+        check(!pivotBar(14).getItems(2).getItem(0).hasNewContentIndicator(), "signed-out has no dot");
         YouTubeAuth.signedIn = true;
         AndroidGuideProto.Root.Items.PivotBarRenderer bar =
                 AndroidGuideProto.Root.Items.PivotBarRenderer.parseFrom(pivotBar(14).toByteArray());
@@ -102,6 +105,25 @@ class InboxCheck {
         check(entry.getNavigation(0).getData(0).getBrowseId().equals("FEshared"), "inbox route");
         check(entry.getTitle(0).getRun(0).getText().equals("Inbox"), "inbox title");
         check(entry.getIcon(0).getIconType() == 534, "envelope icon");
+        check(bar.getItems(2).getItem(0).getNewContentIndicator().getState() == 1,
+                "native subscriptions dot");
+        for (int i : new int[]{0, 1, 3, 4})
+            check(!bar.getItems(i).getItem(0).hasNewContentIndicator(), "no extra dot");
+        byte[] home = new VideoListProto.Root().addContext(
+                new VideoListProto.Root.ContextType().setMaxAgeSeconds(300)).toByteArray();
+        check(homeWithInboxBadge(home, 13, true) == home, "no badge for older clients");
+        check(homeWithInboxBadge(home, 14, false) == home, "no badge for signed-out clients");
+        byte[] badgeBytes = homeWithInboxBadge(home, 14, true);
+        ProtoReader badgeCommand = field(new ProtoReader(badgeBytes, 0, badgeBytes.length), 29);
+        ProtoReader update = field(badgeCommand, 102200546);
+        check(update.readTag() == 10 && update.readString().equals("FEshared"), "inbox badge target");
+        check(update.readTag() == 32 && update.readInt64() == 5, "inbox badge count");
+        check(update.readTag() == 40 && update.readInt32() > 0, "inbox badge timestamp");
+        check(!update.hasMore(), "no extra badge fields");
+        VideoListProto.Root parsedHome = VideoListProto.Root.parseFrom(badgeBytes);
+        check(parsedHome.getContextCount() == 1 && parsedHome.getContext(0).getMaxAgeSeconds() == 300,
+                "home response preserved");
+        check(parsedHome.getOnResponseCommandCount() == 1, "badge command round trip");
         InnertubeEndpoint.Notification item = new InnertubeEndpoint.Notification();
         item.id = "id"; item.message = "New video"; item.time = "1 hour ago";
         item.avatar = "avatar"; item.thumbnail = "thumbnail"; item.videoId = "abcdefghijk";
