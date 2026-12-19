@@ -1259,7 +1259,7 @@ public class YoutubeiEndpoint implements Endpoint {
     private NanoHTTPD.Response communityPage(String channelId, int offset, Config config,
                                              Context context) throws Exception {
         String key = "community_" + channelId + "_" + offset
-                + (YoutubeiResponses.isClient143853() ? "_share14_poststyle1" : "");
+                + (YoutubeiResponses.isClient143853() ? "_share14_poststyle1_poll1" : "");
         byte[] cached = cached(context, key, 30L * 60 * 1000);
         if (cached != null) return protobuf(cached);
         ChannelEndpoint.Posts loaded = ChannelEndpoint.communityPage(channelId,
@@ -1273,8 +1273,16 @@ public class YoutubeiEndpoint implements Endpoint {
                 || loaded.posts.size() > offset + page.size();
         String next = nextToken(COMMUNITY_TOKEN, offset, page.size(), more, channelId);
         byte[] answer = YoutubeiResponses.communityContinuation(page, next);
-        if (!page.isEmpty()) store(context, key, answer);
+        if (!page.isEmpty() && !hasDemoPoll(page)) store(context, key, answer);
         return protobuf(answer);
+    }
+
+    private static boolean hasDemoPoll(List<ChannelEndpoint.Post> posts) {
+        if (!YoutubeiResponses.isClient143853()) return false;
+        for (ChannelEndpoint.Post post : posts) {
+            if (post.poll != null) return true;
+        }
+        return false;
     }
 
     /** More playlists of a channel. */
@@ -1401,7 +1409,7 @@ public class YoutubeiEndpoint implements Endpoint {
         AccountActions.refreshSubscriptions(config);
         boolean own = YouTubeAuth.signedIn() && channelId.equals(ownChannel(config));
         String key = "channel4_" + channelId + (withCommunity ? "_c" : "")
-                + (YoutubeiResponses.isClient143853() ? "_bell1_featured2_poststyle1" : "")
+                + (YoutubeiResponses.isClient143853() ? "_bell1_featured2_poststyle1_poll1" : "")
                 + (sort >= 0 ? "_sort" + sort : "")
                 + (YouTubeAuth.signedIn() ? "_s" + AccountActions.subscriptionsVersion() : "")
                 + (own ? "_owner1" : "")
@@ -1462,7 +1470,8 @@ public class YoutubeiEndpoint implements Endpoint {
                 ? featuredVideoCounts(info, config) : java.util.Collections.<String, String>emptyMap();
         byte[] answer = YoutubeiResponses.channel(info, uploads.videos, playlists, now, uploadsToken,
                 posts, clientMajorVersion, communityToken, playlistsToken, sort, featuredCounts);
-        if (!uploads.videos.isEmpty() && info.homeLoaded && !featuredCounts.containsValue(""))
+        if (!uploads.videos.isEmpty() && info.homeLoaded && !featuredCounts.containsValue("")
+                && !hasDemoPoll(posts))
             store(context, key, answer);
         return answer;
     }

@@ -2606,6 +2606,7 @@ public final class VideoListProto {
         private String mPostId = "";
         private VideoListProto.CommunityPostRenderer.Attachment mBackstageAttachment;
         private VideoListProto.TextRuns mPublishedTime;
+        private boolean mPoll;
         public CommunityPostRenderer setAuthor(VideoListProto.TextRuns value) { mAuthor = value; return this; }
         public VideoListProto.TextRuns getAuthor() { return mAuthor; }
         public boolean hasAuthor() { return mAuthor != null; }
@@ -2626,6 +2627,7 @@ public final class VideoListProto {
         public CommunityPostRenderer setPublishedTime(VideoListProto.TextRuns value) { mPublishedTime = value; return this; }
         public VideoListProto.TextRuns getPublishedTime() { return mPublishedTime; }
         public boolean hasPublishedTime() { return mPublishedTime != null; }
+        public CommunityPostRenderer setPoll(boolean value) { mPoll = value; return this; }
 
         @Override
         public void writeTo(ProtoWriter writer) {
@@ -2638,6 +2640,7 @@ public final class VideoListProto {
             // Field 28 is not drawn by the comment view the apps use for posts; 5 is the line
             // under the author, so the time and counts go there.
             if (mPublishedTime != null) writer.writeMessage(5, mPublishedTime);
+            if (mPoll) writer.writeInt32(42, 10);
             for (int i = 0; i < mRawFields.size(); i++) {
                 Object value = mRawFields.get(i)[1];
                 if (value instanceof Boolean) writer.writeBool((Integer) mRawFields.get(i)[0], (Boolean) value);
@@ -2697,6 +2700,10 @@ public final class VideoListProto {
                         if ((tag & 7) != 2) { reader.skip(tag); break; }
                         if (mPublishedTime == null) mPublishedTime = new VideoListProto.TextRuns();
                         mPublishedTime.mergeFrom(reader.readMessage());
+                        break;
+                    case 42:
+                        if ((tag & 7) != 0) { reader.skip(tag); break; }
+                        mPoll = reader.readInt32() == 10;
                         break;
                     default:
                         reader.skip(tag);

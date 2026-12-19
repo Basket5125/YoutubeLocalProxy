@@ -929,6 +929,7 @@ public class ChannelEndpoint implements Endpoint {
         String image = "";
         /** The same picture at full size, opened when it is tapped. */
         String imageFull = "";
+        DummyPoll poll;
         /** youtube.com's performCommentActionEndpoint tokens of the like and dislike toggles. */
         String likeAction = "";
         String unlikeAction = "";
@@ -1078,6 +1079,9 @@ public class ChannelEndpoint implements Endpoint {
         JSONObject replyButton = reply == null ? null : reply.optJSONObject("buttonRenderer");
         post.comments = replyButton == null ? "" : textOf(replyButton.optJSONObject("text"));
         JSONObject attachment = renderer.optJSONObject("backstageAttachment");
+        JSONObject poll = attachment == null ? null : attachment.optJSONObject("pollRenderer");
+        if (poll == null && attachment != null) poll = attachment.optJSONObject("backstagePollRenderer");
+        if (poll != null) post.poll = parseDemoPoll(poll);
         JSONObject image = attachment == null ? null : attachment.optJSONObject("backstageImageRenderer");
         if (image != null) {
             // Not the largest copy: the apps draw a post at the width of the screen, and the
@@ -1102,6 +1106,44 @@ public class ChannelEndpoint implements Endpoint {
             if (run != null) post.runs.add(new String[]{run.optString("text", ""), runLink(run)});
         }
         return post;
+    }
+
+    private static DummyPoll parseDemoPoll(JSONObject poll) {
+        DummyPoll parsed = new DummyPoll();
+        parsed.totalVotes = textOf(poll.optJSONObject("totalVotes"));
+        JSONArray choices = poll.optJSONArray("choices");
+        for (int i = 0; choices != null && i < choices.length(); i++) {
+            JSONObject item = choices.optJSONObject(i);
+            if (item == null || textOf(item.optJSONObject("text")).isEmpty()) {
+                android.util.Log.w(TAG, "Cannot display a poll without text choices");
+                return null;
+            }
+            DummyPoll.Choice choice = new DummyPoll.Choice();
+            choice.text = textOf(item.optJSONObject("text"));
+            double current = pollRatio(item, "voteRatio", "votePercentage", Double.NaN);
+            choice.selected = pollRatio(item, "voteRatioIfSelected", "votePercentageIfSelected", current);
+            choice.notSelected = pollRatio(item, "voteRatioIfNotSelected", "votePercentageIfNotSelected", current);
+            parsed.choices.add(choice);
+        }
+        if (parsed.choices.size() < 2) {
+            android.util.Log.w(TAG, "Cannot display a poll with fewer than two choices");
+            return null;
+        }
+        return parsed;
+    }
+
+    private static double pollRatio(JSONObject item, String ratioName, String percentageName,
+                                    double fallback) {
+        double ratio = item.optDouble(ratioName, Double.NaN);
+        if (!Double.isNaN(ratio)) return ratio;
+        String percentage = textOf(item.optJSONObject(percentageName)).trim();
+        if (!percentage.endsWith("%")) return fallback;
+        try {
+            return Double.parseDouble(percentage.substring(0, percentage.length() - 1)
+                    .trim().replace(',', '.')) / 100;
+        } catch (NumberFormatException ignored) {
+            return fallback;
+        }
     }
 
     /** "runs" or "simpleText", whichever the answer used. */

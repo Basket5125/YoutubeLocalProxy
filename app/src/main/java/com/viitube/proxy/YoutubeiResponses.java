@@ -157,6 +157,7 @@ final class YoutubeiResponses {
         if ("Turn on Incognito".equals(english)) return "Włącz tryb incognito";
         if ("Terms & privacy policy".equals(english)) return "Warunki i polityka prywatności";
         if ("Help & feedback".equals(english)) return "Pomoc i opinie";
+        if ("Demo poll".equals(english)) return "Ankieta demonstracyjna";
         if ("Create".equals(english)) return "Utwórz";
         if ("Video".equals(english)) return "Film";
         if ("Live".equals(english)) return "Na żywo";
@@ -1652,16 +1653,19 @@ final class YoutubeiResponses {
         if (!post.authorId.isEmpty()) {
             renderer.setAuthorEndpoint(browseNavigation(post.authorId, null, null));
         }
+        boolean poll = isClient143853() && post.poll != null;
+        String published = post.published;
+        if (poll) published += (published.isEmpty() ? "" : " \u00b7 ") + tr("Demo poll");
         boolean toolbar = !post.likeAction.isEmpty() && !post.dislikeAction.isEmpty();
         if (toolbar) {
             // The comment view's own row: like and dislike toggles with the like count next to
             // them, and the comment count on the reply button.
-            renderer.setPublishedTime(browseRuns(post.published));
+            renderer.setPublishedTime(browseRuns(published));
             renderer.addRawField(10, postActionButtons(post));
             renderer.addRawField(28, formattedBytes(post.likes.isEmpty() ? "0" : post.likes));
         } else {
             StringBuilder line = new StringBuilder();
-            if (!post.published.isEmpty()) line.append(post.published);
+            if (!published.isEmpty()) line.append(published);
             // Likes, dislikes and comments, the counts the post's line showed. YouTube no longer
             // publishes dislikes and Return YouTube Dislike only knows videos, so that one is 0.
             if (line.length() > 0) line.append(" \u00b7 ");
@@ -1673,7 +1677,10 @@ final class YoutubeiResponses {
             if (line.length() > 0) renderer.setPublishedTime(browseRuns(line.toString()));
         }
         if (!post.id.isEmpty()) renderer.addRawField(8, postMenu(post));
-        if (!post.image.isEmpty()) {
+        if (poll) {
+            renderer.setPoll(true);
+            renderer.addRawField(24, rawField(99391126, post.poll.renderer()));
+        } else if (!post.image.isEmpty()) {
             VideoListProto.CommunityPostRenderer.Attachment.Image image =
                     new VideoListProto.CommunityPostRenderer.Attachment.Image()
                             .setPicture(browseThumbnails(post.image, 480, 480));

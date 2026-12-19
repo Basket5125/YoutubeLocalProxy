@@ -46,8 +46,12 @@ class Comments2019Check {
                 image = "https://example.com/image.jpg", imageFull = "https://example.com/full.jpg",
                 likeAction = "like", unlikeAction = "unlike", dislikeAction = "dislike",
                 undislikeAction = "undislike", voteStatus = "";
+            DummyPoll poll;
             final List<String[]> runs = new java.util.ArrayList<String[]>();
         }
+    }
+    static class DummyPoll {
+        byte[] renderer() { return new byte[0]; }
     }
     static boolean isClient143853() { return modern; }
     static String tr(String s) { return s; }
@@ -165,9 +169,16 @@ class Comments2019Check {
         check(!has(postRenderer, 24), "text-only post has no image attachment");
         postRenderer = field(field(reader(communityPost(post).toByteArray()), 1), 62285947);
         check(integer(field(postRenderer, 59), 1) == 1, "text-only post uses the native style");
+        post.poll = new DummyPoll();
+        postRenderer = field(field(reader(communityPost(post).toByteArray()), 1), 62285947);
+        check(integer(postRenderer, 42) == 10, "demo poll starts unselected");
+        postRenderer = field(field(reader(communityPost(post).toByteArray()), 1), 62285947);
+        field(field(postRenderer, 24), 99391126);
         modern = false;
         check(!has(field(field(reader(communityPost(post).toByteArray()), 1), 62285947), 59),
                 "older clients keep their existing post style");
+        check(!has(field(field(reader(communityPost(post).toByteArray()), 1), 62285947), 24),
+                "older clients do not receive the 2019 demo poll");
         modern = true;
         check(commentCountLabel("3,149 Comments").equals("3,149"), "full comment count");
         check(commentCountLabel("Comments 1.2K").equals("1.2K"), "short comment count");
