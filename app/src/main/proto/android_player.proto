@@ -6,6 +6,7 @@ message textRuns {
         string text = 1;
     }
     repeated textRun run = 1;
+    string simpleText = 4;
 }
 message audioTrackData {
     string displayName = 4;
@@ -168,6 +169,51 @@ message root {
         repeated playerStoryboardSpecRenderer playerStoryboardSpec = 70276274;
     }
     repeated storyboardData storyboard = 16;
+    message infoCards {
+        message collection {
+            message cardContainer {
+                message card {
+                    message teaserContainer {
+                        message teaserRenderer {
+                            textRuns message = 2;
+                        }
+                        teaserRenderer teaser = 62120068;
+                    }
+                    teaserContainer teaser = 1;
+                    message content {
+                        message videoCard {
+                            message thumbnailList {
+                                message thumbnail {
+                                    string url = 1;
+                                    int32 width = 2;
+                                    int32 height = 3;
+                                }
+                                repeated thumbnail thumbnail = 1;
+                            }
+                            thumbnailList thumbnail = 3;
+                            textRuns title = 5;
+                            textRuns channel = 6;
+                            textRuns views = 7;
+                            textRuns length = 17;
+                        }
+                        videoCard video = 71247332;
+                    }
+                    content content = 2;
+                    message cueRange {
+                        optional int64 start = 1;
+                        optional int64 teaserDuration = 3;
+                        optional int64 iconAfterTeaser = 4;
+                    }
+                    repeated cueRange cue = 3;
+                }
+                card card = 62127609;
+            }
+            repeated cardContainer card = 1;
+            textRuns header = 13;
+        }
+        collection collection = 61737181;
+    }
+    infoCards cards = 20;
     message pbVarious21 {
         optional int32 int1 = 1;
         optional int32 int2 = 2;

@@ -20,7 +20,7 @@ java = """
 import java.util.*;
 class StoryboardLookupCheck {
     static final String TAG = "test";
-    static class Config {}
+    static class Config { String getString(String key, String fallback) { return fallback; } }
     static class android { static class util { static class Log {
         static int w(String tag, String message) { return 0; }
         static int i(String tag, String message) { return 0; }
@@ -42,6 +42,7 @@ class StoryboardLookupCheck {
         static int calls;
         static JSONObject answer, request;
         static boolean fail;
+        static String hl(Config config) { return "en"; }
         static JSONObject context(Config config) {
             return new JSONObject().put("context", new JSONObject().put("client", new JSONObject()));
         }
@@ -62,12 +63,17 @@ class StoryboardLookupCheck {
 """ + extract(responses, "    static boolean validStoryboardSpec(String spec) {") + """
     }
     static class PlayerLookup {
+        interface PlayerLoader { JSONObject load() throws Exception; }
+        static JSONObject cachedPlayer(String key, PlayerLoader loader) throws Exception {
+            return loader.load();
+        }
 """ + "\n".join(extract(lookup, signature) for signature in (
     "    static String storyboardSpec(JSONObject player) {",
     "    static String fetchStoryboardSpec(String videoId, Config config) throws Exception {",
+    "    static JSONObject fetchInfoCardPlayer(String videoId, Config config) throws Exception {",
 )) + """
     }
-""" + extract(endpoint, "    private static void populateStoryboard(") + """
+""" + extract(endpoint, "    private static boolean populateStoryboard(") + """
     static void check(boolean value, String message) {
         if (!value) throw new AssertionError(message);
     }
@@ -100,7 +106,7 @@ class StoryboardLookupCheck {
         check(InnertubeEndpoint.calls == 2, "no fallback for live, older or unplayable video");
         InnertubeEndpoint.fail = true;
         info = new YoutubeiResponses.PlayerInfo();
-        populateStoryboard(info, empty, "video", config, 14, true);
+        check(populateStoryboard(info, empty, "video", config, 14, true), "failed watch lookup");
         check(info.storyboardSpec.isEmpty(), "network failure leaves previews unavailable");
     }
 }

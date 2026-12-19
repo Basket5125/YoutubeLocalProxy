@@ -41,6 +41,7 @@ public final class AndroidPlayerProto {
             }
         }
         private final java.util.List<AndroidPlayerProto.TextRuns.TextRun> mRun = new java.util.ArrayList<AndroidPlayerProto.TextRuns.TextRun>();
+        private String mSimpleText = "";
         public TextRuns addRun(AndroidPlayerProto.TextRuns.TextRun value) {
             if (value == null) throw new NullPointerException("run");
             mRun.add(value);
@@ -49,10 +50,13 @@ public final class AndroidPlayerProto {
         public java.util.List<AndroidPlayerProto.TextRuns.TextRun> getRunList() { return mRun; }
         public int getRunCount() { return mRun.size(); }
         public AndroidPlayerProto.TextRuns.TextRun getRun(int index) { return mRun.get(index); }
+        public TextRuns setSimpleText(String value) { mSimpleText = value == null ? "" : value; return this; }
+        public String getSimpleText() { return mSimpleText; }
 
         @Override
         public void writeTo(ProtoWriter writer) {
             for (int i = 0; i < mRun.size(); i++) writer.writeMessage(1, mRun.get(i));
+            if (mSimpleText.length() > 0) writer.writeString(4, mSimpleText);
         }
 
         @Override
@@ -63,6 +67,10 @@ public final class AndroidPlayerProto {
                     case 1:
                         if ((tag & 7) != 2) { reader.skip(tag); break; }
                         { AndroidPlayerProto.TextRuns.TextRun item = new AndroidPlayerProto.TextRuns.TextRun(); item.mergeFrom(reader.readMessage()); mRun.add(item); }
+                        break;
+                    case 4:
+                        if ((tag & 7) != 2) { reader.skip(tag); break; }
+                        mSimpleText = reader.readString();
                         break;
                     default:
                         reader.skip(tag);
@@ -1587,6 +1595,510 @@ public final class AndroidPlayerProto {
             }
         }
 
+        /** proto: android_player.root.infoCards */
+        public static final class InfoCards extends ProtoMessage {
+
+            /** proto: android_player.root.infoCards.collection */
+            public static final class Collection extends ProtoMessage {
+
+                /** proto: android_player.root.infoCards.collection.cardContainer */
+                public static final class CardContainer extends ProtoMessage {
+
+                    /** proto: android_player.root.infoCards.collection.cardContainer.card */
+                    public static final class Card extends ProtoMessage {
+
+                        /** proto: android_player.root.infoCards.collection.cardContainer.card.teaserContainer */
+                        public static final class TeaserContainer extends ProtoMessage {
+
+                            /** proto: android_player.root.infoCards.collection.cardContainer.card.teaserContainer.teaserRenderer */
+                            public static final class TeaserRenderer extends ProtoMessage {
+                                private AndroidPlayerProto.TextRuns mMessage;
+                                public TeaserRenderer setMessage(AndroidPlayerProto.TextRuns value) { mMessage = value; return this; }
+                                public AndroidPlayerProto.TextRuns getMessage() { return mMessage; }
+                                public boolean hasMessage() { return mMessage != null; }
+
+                                @Override
+                                public void writeTo(ProtoWriter writer) {
+                                    if (mMessage != null) writer.writeMessage(2, mMessage);
+                                }
+
+                                @Override
+                                public void mergeFrom(ProtoReader reader) throws java.io.IOException {
+                                    while (reader.hasMore()) {
+                                        int tag = reader.readTag();
+                                        switch (tag >>> 3) {
+                                            case 2:
+                                                if ((tag & 7) != 2) { reader.skip(tag); break; }
+                                                if (mMessage == null) mMessage = new AndroidPlayerProto.TextRuns();
+                                                mMessage.mergeFrom(reader.readMessage());
+                                                break;
+                                            default:
+                                                reader.skip(tag);
+                                        }
+                                    }
+                                }
+
+                                public static TeaserRenderer parseFrom(byte[] data) throws java.io.IOException {
+                                    TeaserRenderer message = new TeaserRenderer();
+                                    message.mergeFrom(new ProtoReader(data, 0, data.length));
+                                    return message;
+                                }
+                            }
+                            private AndroidPlayerProto.Root.InfoCards.Collection.CardContainer.Card.TeaserContainer.TeaserRenderer mTeaser;
+                            public TeaserContainer setTeaser(AndroidPlayerProto.Root.InfoCards.Collection.CardContainer.Card.TeaserContainer.TeaserRenderer value) { mTeaser = value; return this; }
+                            public AndroidPlayerProto.Root.InfoCards.Collection.CardContainer.Card.TeaserContainer.TeaserRenderer getTeaser() { return mTeaser; }
+                            public boolean hasTeaser() { return mTeaser != null; }
+
+                            @Override
+                            public void writeTo(ProtoWriter writer) {
+                                if (mTeaser != null) writer.writeMessage(62120068, mTeaser);
+                            }
+
+                            @Override
+                            public void mergeFrom(ProtoReader reader) throws java.io.IOException {
+                                while (reader.hasMore()) {
+                                    int tag = reader.readTag();
+                                    switch (tag >>> 3) {
+                                        case 62120068:
+                                            if ((tag & 7) != 2) { reader.skip(tag); break; }
+                                            if (mTeaser == null) mTeaser = new AndroidPlayerProto.Root.InfoCards.Collection.CardContainer.Card.TeaserContainer.TeaserRenderer();
+                                            mTeaser.mergeFrom(reader.readMessage());
+                                            break;
+                                        default:
+                                            reader.skip(tag);
+                                    }
+                                }
+                            }
+
+                            public static TeaserContainer parseFrom(byte[] data) throws java.io.IOException {
+                                TeaserContainer message = new TeaserContainer();
+                                message.mergeFrom(new ProtoReader(data, 0, data.length));
+                                return message;
+                            }
+                        }
+
+                        /** proto: android_player.root.infoCards.collection.cardContainer.card.content */
+                        public static final class Content extends ProtoMessage {
+
+                            /** proto: android_player.root.infoCards.collection.cardContainer.card.content.videoCard */
+                            public static final class VideoCard extends ProtoMessage {
+
+                                /** proto: android_player.root.infoCards.collection.cardContainer.card.content.videoCard.thumbnailList */
+                                public static final class ThumbnailList extends ProtoMessage {
+
+                                    /** proto: android_player.root.infoCards.collection.cardContainer.card.content.videoCard.thumbnailList.thumbnail */
+                                    public static final class Thumbnail extends ProtoMessage {
+                                        private String mUrl = "";
+                                        private int mWidth = 0;
+                                        private int mHeight = 0;
+                                        public Thumbnail setUrl(String value) { mUrl = value == null ? "" : value; return this; }
+                                        public String getUrl() { return mUrl; }
+                                        public Thumbnail setWidth(int value) { mWidth = value; return this; }
+                                        public int getWidth() { return mWidth; }
+                                        public Thumbnail setHeight(int value) { mHeight = value; return this; }
+                                        public int getHeight() { return mHeight; }
+
+                                        @Override
+                                        public void writeTo(ProtoWriter writer) {
+                                            if (mUrl.length() > 0) writer.writeString(1, mUrl);
+                                            if (mWidth != 0) writer.writeInt32(2, mWidth);
+                                            if (mHeight != 0) writer.writeInt32(3, mHeight);
+                                        }
+
+                                        @Override
+                                        public void mergeFrom(ProtoReader reader) throws java.io.IOException {
+                                            while (reader.hasMore()) {
+                                                int tag = reader.readTag();
+                                                switch (tag >>> 3) {
+                                                    case 1:
+                                                        if ((tag & 7) != 2) { reader.skip(tag); break; }
+                                                        mUrl = reader.readString();
+                                                        break;
+                                                    case 2:
+                                                        if ((tag & 7) != 0) { reader.skip(tag); break; }
+                                                        mWidth = reader.readInt32();
+                                                        break;
+                                                    case 3:
+                                                        if ((tag & 7) != 0) { reader.skip(tag); break; }
+                                                        mHeight = reader.readInt32();
+                                                        break;
+                                                    default:
+                                                        reader.skip(tag);
+                                                }
+                                            }
+                                        }
+
+                                        public static Thumbnail parseFrom(byte[] data) throws java.io.IOException {
+                                            Thumbnail message = new Thumbnail();
+                                            message.mergeFrom(new ProtoReader(data, 0, data.length));
+                                            return message;
+                                        }
+                                    }
+                                    private final java.util.List<AndroidPlayerProto.Root.InfoCards.Collection.CardContainer.Card.Content.VideoCard.ThumbnailList.Thumbnail> mThumbnail = new java.util.ArrayList<AndroidPlayerProto.Root.InfoCards.Collection.CardContainer.Card.Content.VideoCard.ThumbnailList.Thumbnail>();
+                                    public ThumbnailList addThumbnail(AndroidPlayerProto.Root.InfoCards.Collection.CardContainer.Card.Content.VideoCard.ThumbnailList.Thumbnail value) {
+                                        if (value == null) throw new NullPointerException("thumbnail");
+                                        mThumbnail.add(value);
+                                        return this;
+                                    }
+                                    public java.util.List<AndroidPlayerProto.Root.InfoCards.Collection.CardContainer.Card.Content.VideoCard.ThumbnailList.Thumbnail> getThumbnailList() { return mThumbnail; }
+                                    public int getThumbnailCount() { return mThumbnail.size(); }
+                                    public AndroidPlayerProto.Root.InfoCards.Collection.CardContainer.Card.Content.VideoCard.ThumbnailList.Thumbnail getThumbnail(int index) { return mThumbnail.get(index); }
+
+                                    @Override
+                                    public void writeTo(ProtoWriter writer) {
+                                        for (int i = 0; i < mThumbnail.size(); i++) writer.writeMessage(1, mThumbnail.get(i));
+                                    }
+
+                                    @Override
+                                    public void mergeFrom(ProtoReader reader) throws java.io.IOException {
+                                        while (reader.hasMore()) {
+                                            int tag = reader.readTag();
+                                            switch (tag >>> 3) {
+                                                case 1:
+                                                    if ((tag & 7) != 2) { reader.skip(tag); break; }
+                                                    { AndroidPlayerProto.Root.InfoCards.Collection.CardContainer.Card.Content.VideoCard.ThumbnailList.Thumbnail item = new AndroidPlayerProto.Root.InfoCards.Collection.CardContainer.Card.Content.VideoCard.ThumbnailList.Thumbnail(); item.mergeFrom(reader.readMessage()); mThumbnail.add(item); }
+                                                    break;
+                                                default:
+                                                    reader.skip(tag);
+                                            }
+                                        }
+                                    }
+
+                                    public static ThumbnailList parseFrom(byte[] data) throws java.io.IOException {
+                                        ThumbnailList message = new ThumbnailList();
+                                        message.mergeFrom(new ProtoReader(data, 0, data.length));
+                                        return message;
+                                    }
+                                }
+                                private AndroidPlayerProto.Root.InfoCards.Collection.CardContainer.Card.Content.VideoCard.ThumbnailList mThumbnail;
+                                private AndroidPlayerProto.TextRuns mTitle;
+                                private AndroidPlayerProto.TextRuns mChannel;
+                                private AndroidPlayerProto.TextRuns mViews;
+                                private AndroidPlayerProto.TextRuns mLength;
+                                public VideoCard setThumbnail(AndroidPlayerProto.Root.InfoCards.Collection.CardContainer.Card.Content.VideoCard.ThumbnailList value) { mThumbnail = value; return this; }
+                                public AndroidPlayerProto.Root.InfoCards.Collection.CardContainer.Card.Content.VideoCard.ThumbnailList getThumbnail() { return mThumbnail; }
+                                public boolean hasThumbnail() { return mThumbnail != null; }
+                                public VideoCard setTitle(AndroidPlayerProto.TextRuns value) { mTitle = value; return this; }
+                                public AndroidPlayerProto.TextRuns getTitle() { return mTitle; }
+                                public boolean hasTitle() { return mTitle != null; }
+                                public VideoCard setChannel(AndroidPlayerProto.TextRuns value) { mChannel = value; return this; }
+                                public AndroidPlayerProto.TextRuns getChannel() { return mChannel; }
+                                public boolean hasChannel() { return mChannel != null; }
+                                public VideoCard setViews(AndroidPlayerProto.TextRuns value) { mViews = value; return this; }
+                                public AndroidPlayerProto.TextRuns getViews() { return mViews; }
+                                public boolean hasViews() { return mViews != null; }
+                                public VideoCard setLength(AndroidPlayerProto.TextRuns value) { mLength = value; return this; }
+                                public AndroidPlayerProto.TextRuns getLength() { return mLength; }
+                                public boolean hasLength() { return mLength != null; }
+
+                                @Override
+                                public void writeTo(ProtoWriter writer) {
+                                    if (mThumbnail != null) writer.writeMessage(3, mThumbnail);
+                                    if (mTitle != null) writer.writeMessage(5, mTitle);
+                                    if (mChannel != null) writer.writeMessage(6, mChannel);
+                                    if (mViews != null) writer.writeMessage(7, mViews);
+                                    if (mLength != null) writer.writeMessage(17, mLength);
+                                }
+
+                                @Override
+                                public void mergeFrom(ProtoReader reader) throws java.io.IOException {
+                                    while (reader.hasMore()) {
+                                        int tag = reader.readTag();
+                                        switch (tag >>> 3) {
+                                            case 3:
+                                                if ((tag & 7) != 2) { reader.skip(tag); break; }
+                                                if (mThumbnail == null) mThumbnail = new AndroidPlayerProto.Root.InfoCards.Collection.CardContainer.Card.Content.VideoCard.ThumbnailList();
+                                                mThumbnail.mergeFrom(reader.readMessage());
+                                                break;
+                                            case 5:
+                                                if ((tag & 7) != 2) { reader.skip(tag); break; }
+                                                if (mTitle == null) mTitle = new AndroidPlayerProto.TextRuns();
+                                                mTitle.mergeFrom(reader.readMessage());
+                                                break;
+                                            case 6:
+                                                if ((tag & 7) != 2) { reader.skip(tag); break; }
+                                                if (mChannel == null) mChannel = new AndroidPlayerProto.TextRuns();
+                                                mChannel.mergeFrom(reader.readMessage());
+                                                break;
+                                            case 7:
+                                                if ((tag & 7) != 2) { reader.skip(tag); break; }
+                                                if (mViews == null) mViews = new AndroidPlayerProto.TextRuns();
+                                                mViews.mergeFrom(reader.readMessage());
+                                                break;
+                                            case 17:
+                                                if ((tag & 7) != 2) { reader.skip(tag); break; }
+                                                if (mLength == null) mLength = new AndroidPlayerProto.TextRuns();
+                                                mLength.mergeFrom(reader.readMessage());
+                                                break;
+                                            default:
+                                                reader.skip(tag);
+                                        }
+                                    }
+                                }
+
+                                public static VideoCard parseFrom(byte[] data) throws java.io.IOException {
+                                    VideoCard message = new VideoCard();
+                                    message.mergeFrom(new ProtoReader(data, 0, data.length));
+                                    return message;
+                                }
+                            }
+                            private AndroidPlayerProto.Root.InfoCards.Collection.CardContainer.Card.Content.VideoCard mVideo;
+                            public Content setVideo(AndroidPlayerProto.Root.InfoCards.Collection.CardContainer.Card.Content.VideoCard value) { mVideo = value; return this; }
+                            public AndroidPlayerProto.Root.InfoCards.Collection.CardContainer.Card.Content.VideoCard getVideo() { return mVideo; }
+                            public boolean hasVideo() { return mVideo != null; }
+
+                            @Override
+                            public void writeTo(ProtoWriter writer) {
+                                if (mVideo != null) writer.writeMessage(71247332, mVideo);
+                            }
+
+                            @Override
+                            public void mergeFrom(ProtoReader reader) throws java.io.IOException {
+                                while (reader.hasMore()) {
+                                    int tag = reader.readTag();
+                                    switch (tag >>> 3) {
+                                        case 71247332:
+                                            if ((tag & 7) != 2) { reader.skip(tag); break; }
+                                            if (mVideo == null) mVideo = new AndroidPlayerProto.Root.InfoCards.Collection.CardContainer.Card.Content.VideoCard();
+                                            mVideo.mergeFrom(reader.readMessage());
+                                            break;
+                                        default:
+                                            reader.skip(tag);
+                                    }
+                                }
+                            }
+
+                            public static Content parseFrom(byte[] data) throws java.io.IOException {
+                                Content message = new Content();
+                                message.mergeFrom(new ProtoReader(data, 0, data.length));
+                                return message;
+                            }
+                        }
+
+                        /** proto: android_player.root.infoCards.collection.cardContainer.card.cueRange */
+                        public static final class CueRange extends ProtoMessage {
+                            private long mStart = 0L;
+                            private boolean hasStart;
+                            private long mTeaserDuration = 0L;
+                            private boolean hasTeaserDuration;
+                            private long mIconAfterTeaser = 0L;
+                            private boolean hasIconAfterTeaser;
+                            public CueRange setStart(long value) { mStart = value; hasStart = true; return this; }
+                            public long getStart() { return mStart; }
+                            public boolean hasStart() { return hasStart; }
+                            public CueRange setTeaserDuration(long value) { mTeaserDuration = value; hasTeaserDuration = true; return this; }
+                            public long getTeaserDuration() { return mTeaserDuration; }
+                            public boolean hasTeaserDuration() { return hasTeaserDuration; }
+                            public CueRange setIconAfterTeaser(long value) { mIconAfterTeaser = value; hasIconAfterTeaser = true; return this; }
+                            public long getIconAfterTeaser() { return mIconAfterTeaser; }
+                            public boolean hasIconAfterTeaser() { return hasIconAfterTeaser; }
+
+                            @Override
+                            public void writeTo(ProtoWriter writer) {
+                                if (hasStart) writer.writeInt64(1, mStart);
+                                if (hasTeaserDuration) writer.writeInt64(3, mTeaserDuration);
+                                if (hasIconAfterTeaser) writer.writeInt64(4, mIconAfterTeaser);
+                            }
+
+                            @Override
+                            public void mergeFrom(ProtoReader reader) throws java.io.IOException {
+                                while (reader.hasMore()) {
+                                    int tag = reader.readTag();
+                                    switch (tag >>> 3) {
+                                        case 1:
+                                            if ((tag & 7) != 0) { reader.skip(tag); break; }
+                                            mStart = reader.readInt64();
+                                            hasStart = true;
+                                            break;
+                                        case 3:
+                                            if ((tag & 7) != 0) { reader.skip(tag); break; }
+                                            mTeaserDuration = reader.readInt64();
+                                            hasTeaserDuration = true;
+                                            break;
+                                        case 4:
+                                            if ((tag & 7) != 0) { reader.skip(tag); break; }
+                                            mIconAfterTeaser = reader.readInt64();
+                                            hasIconAfterTeaser = true;
+                                            break;
+                                        default:
+                                            reader.skip(tag);
+                                    }
+                                }
+                            }
+
+                            public static CueRange parseFrom(byte[] data) throws java.io.IOException {
+                                CueRange message = new CueRange();
+                                message.mergeFrom(new ProtoReader(data, 0, data.length));
+                                return message;
+                            }
+                        }
+                        private AndroidPlayerProto.Root.InfoCards.Collection.CardContainer.Card.TeaserContainer mTeaser;
+                        private AndroidPlayerProto.Root.InfoCards.Collection.CardContainer.Card.Content mContent;
+                        private final java.util.List<AndroidPlayerProto.Root.InfoCards.Collection.CardContainer.Card.CueRange> mCue = new java.util.ArrayList<AndroidPlayerProto.Root.InfoCards.Collection.CardContainer.Card.CueRange>();
+                        public Card setTeaser(AndroidPlayerProto.Root.InfoCards.Collection.CardContainer.Card.TeaserContainer value) { mTeaser = value; return this; }
+                        public AndroidPlayerProto.Root.InfoCards.Collection.CardContainer.Card.TeaserContainer getTeaser() { return mTeaser; }
+                        public boolean hasTeaser() { return mTeaser != null; }
+                        public Card setContent(AndroidPlayerProto.Root.InfoCards.Collection.CardContainer.Card.Content value) { mContent = value; return this; }
+                        public AndroidPlayerProto.Root.InfoCards.Collection.CardContainer.Card.Content getContent() { return mContent; }
+                        public boolean hasContent() { return mContent != null; }
+                        public Card addCue(AndroidPlayerProto.Root.InfoCards.Collection.CardContainer.Card.CueRange value) {
+                            if (value == null) throw new NullPointerException("cue");
+                            mCue.add(value);
+                            return this;
+                        }
+                        public java.util.List<AndroidPlayerProto.Root.InfoCards.Collection.CardContainer.Card.CueRange> getCueList() { return mCue; }
+                        public int getCueCount() { return mCue.size(); }
+                        public AndroidPlayerProto.Root.InfoCards.Collection.CardContainer.Card.CueRange getCue(int index) { return mCue.get(index); }
+
+                        @Override
+                        public void writeTo(ProtoWriter writer) {
+                            if (mTeaser != null) writer.writeMessage(1, mTeaser);
+                            if (mContent != null) writer.writeMessage(2, mContent);
+                            for (int i = 0; i < mCue.size(); i++) writer.writeMessage(3, mCue.get(i));
+                        }
+
+                        @Override
+                        public void mergeFrom(ProtoReader reader) throws java.io.IOException {
+                            while (reader.hasMore()) {
+                                int tag = reader.readTag();
+                                switch (tag >>> 3) {
+                                    case 1:
+                                        if ((tag & 7) != 2) { reader.skip(tag); break; }
+                                        if (mTeaser == null) mTeaser = new AndroidPlayerProto.Root.InfoCards.Collection.CardContainer.Card.TeaserContainer();
+                                        mTeaser.mergeFrom(reader.readMessage());
+                                        break;
+                                    case 2:
+                                        if ((tag & 7) != 2) { reader.skip(tag); break; }
+                                        if (mContent == null) mContent = new AndroidPlayerProto.Root.InfoCards.Collection.CardContainer.Card.Content();
+                                        mContent.mergeFrom(reader.readMessage());
+                                        break;
+                                    case 3:
+                                        if ((tag & 7) != 2) { reader.skip(tag); break; }
+                                        { AndroidPlayerProto.Root.InfoCards.Collection.CardContainer.Card.CueRange item = new AndroidPlayerProto.Root.InfoCards.Collection.CardContainer.Card.CueRange(); item.mergeFrom(reader.readMessage()); mCue.add(item); }
+                                        break;
+                                    default:
+                                        reader.skip(tag);
+                                }
+                            }
+                        }
+
+                        public static Card parseFrom(byte[] data) throws java.io.IOException {
+                            Card message = new Card();
+                            message.mergeFrom(new ProtoReader(data, 0, data.length));
+                            return message;
+                        }
+                    }
+                    private AndroidPlayerProto.Root.InfoCards.Collection.CardContainer.Card mCard;
+                    public CardContainer setCard(AndroidPlayerProto.Root.InfoCards.Collection.CardContainer.Card value) { mCard = value; return this; }
+                    public AndroidPlayerProto.Root.InfoCards.Collection.CardContainer.Card getCard() { return mCard; }
+                    public boolean hasCard() { return mCard != null; }
+
+                    @Override
+                    public void writeTo(ProtoWriter writer) {
+                        if (mCard != null) writer.writeMessage(62127609, mCard);
+                    }
+
+                    @Override
+                    public void mergeFrom(ProtoReader reader) throws java.io.IOException {
+                        while (reader.hasMore()) {
+                            int tag = reader.readTag();
+                            switch (tag >>> 3) {
+                                case 62127609:
+                                    if ((tag & 7) != 2) { reader.skip(tag); break; }
+                                    if (mCard == null) mCard = new AndroidPlayerProto.Root.InfoCards.Collection.CardContainer.Card();
+                                    mCard.mergeFrom(reader.readMessage());
+                                    break;
+                                default:
+                                    reader.skip(tag);
+                            }
+                        }
+                    }
+
+                    public static CardContainer parseFrom(byte[] data) throws java.io.IOException {
+                        CardContainer message = new CardContainer();
+                        message.mergeFrom(new ProtoReader(data, 0, data.length));
+                        return message;
+                    }
+                }
+                private final java.util.List<AndroidPlayerProto.Root.InfoCards.Collection.CardContainer> mCard = new java.util.ArrayList<AndroidPlayerProto.Root.InfoCards.Collection.CardContainer>();
+                private AndroidPlayerProto.TextRuns mHeader;
+                public Collection addCard(AndroidPlayerProto.Root.InfoCards.Collection.CardContainer value) {
+                    if (value == null) throw new NullPointerException("card");
+                    mCard.add(value);
+                    return this;
+                }
+                public java.util.List<AndroidPlayerProto.Root.InfoCards.Collection.CardContainer> getCardList() { return mCard; }
+                public int getCardCount() { return mCard.size(); }
+                public AndroidPlayerProto.Root.InfoCards.Collection.CardContainer getCard(int index) { return mCard.get(index); }
+                public Collection setHeader(AndroidPlayerProto.TextRuns value) { mHeader = value; return this; }
+                public AndroidPlayerProto.TextRuns getHeader() { return mHeader; }
+                public boolean hasHeader() { return mHeader != null; }
+
+                @Override
+                public void writeTo(ProtoWriter writer) {
+                    for (int i = 0; i < mCard.size(); i++) writer.writeMessage(1, mCard.get(i));
+                    if (mHeader != null) writer.writeMessage(13, mHeader);
+                }
+
+                @Override
+                public void mergeFrom(ProtoReader reader) throws java.io.IOException {
+                    while (reader.hasMore()) {
+                        int tag = reader.readTag();
+                        switch (tag >>> 3) {
+                            case 1:
+                                if ((tag & 7) != 2) { reader.skip(tag); break; }
+                                { AndroidPlayerProto.Root.InfoCards.Collection.CardContainer item = new AndroidPlayerProto.Root.InfoCards.Collection.CardContainer(); item.mergeFrom(reader.readMessage()); mCard.add(item); }
+                                break;
+                            case 13:
+                                if ((tag & 7) != 2) { reader.skip(tag); break; }
+                                if (mHeader == null) mHeader = new AndroidPlayerProto.TextRuns();
+                                mHeader.mergeFrom(reader.readMessage());
+                                break;
+                            default:
+                                reader.skip(tag);
+                        }
+                    }
+                }
+
+                public static Collection parseFrom(byte[] data) throws java.io.IOException {
+                    Collection message = new Collection();
+                    message.mergeFrom(new ProtoReader(data, 0, data.length));
+                    return message;
+                }
+            }
+            private AndroidPlayerProto.Root.InfoCards.Collection mCollection;
+            public InfoCards setCollection(AndroidPlayerProto.Root.InfoCards.Collection value) { mCollection = value; return this; }
+            public AndroidPlayerProto.Root.InfoCards.Collection getCollection() { return mCollection; }
+            public boolean hasCollection() { return mCollection != null; }
+
+            @Override
+            public void writeTo(ProtoWriter writer) {
+                if (mCollection != null) writer.writeMessage(61737181, mCollection);
+            }
+
+            @Override
+            public void mergeFrom(ProtoReader reader) throws java.io.IOException {
+                while (reader.hasMore()) {
+                    int tag = reader.readTag();
+                    switch (tag >>> 3) {
+                        case 61737181:
+                            if ((tag & 7) != 2) { reader.skip(tag); break; }
+                            if (mCollection == null) mCollection = new AndroidPlayerProto.Root.InfoCards.Collection();
+                            mCollection.mergeFrom(reader.readMessage());
+                            break;
+                        default:
+                            reader.skip(tag);
+                    }
+                }
+            }
+
+            public static InfoCards parseFrom(byte[] data) throws java.io.IOException {
+                InfoCards message = new InfoCards();
+                message.mergeFrom(new ProtoReader(data, 0, data.length));
+                return message;
+            }
+        }
+
         /** proto: android_player.root.pbVarious21 */
         public static final class PbVarious21 extends ProtoMessage {
             private int mInt1 = 0;
@@ -1919,6 +2431,7 @@ public final class AndroidPlayerProto {
         private final java.util.List<AndroidPlayerProto.Root.CaptionTracks> mCaptions = new java.util.ArrayList<AndroidPlayerProto.Root.CaptionTracks>();
         private final java.util.List<AndroidPlayerProto.Root.Metadata> mVideoMetadata = new java.util.ArrayList<AndroidPlayerProto.Root.Metadata>();
         private final java.util.List<AndroidPlayerProto.Root.StoryboardData> mStoryboard = new java.util.ArrayList<AndroidPlayerProto.Root.StoryboardData>();
+        private AndroidPlayerProto.Root.InfoCards mCards;
         private final java.util.List<AndroidPlayerProto.Root.PbVarious21> mPb21 = new java.util.ArrayList<AndroidPlayerProto.Root.PbVarious21>();
         private AndroidPlayerProto.Root.AttestationMsg mAttestation;
         private String mPbVarious69 = "";
@@ -1979,6 +2492,9 @@ public final class AndroidPlayerProto {
         public java.util.List<AndroidPlayerProto.Root.StoryboardData> getStoryboardList() { return mStoryboard; }
         public int getStoryboardCount() { return mStoryboard.size(); }
         public AndroidPlayerProto.Root.StoryboardData getStoryboard(int index) { return mStoryboard.get(index); }
+        public Root setCards(AndroidPlayerProto.Root.InfoCards value) { mCards = value; return this; }
+        public AndroidPlayerProto.Root.InfoCards getCards() { return mCards; }
+        public boolean hasCards() { return mCards != null; }
         public Root addPb21(AndroidPlayerProto.Root.PbVarious21 value) {
             if (value == null) throw new NullPointerException("pb21");
             mPb21.add(value);
@@ -2010,6 +2526,7 @@ public final class AndroidPlayerProto {
             for (int i = 0; i < mCaptions.size(); i++) writer.writeMessage(10, mCaptions.get(i));
             for (int i = 0; i < mVideoMetadata.size(); i++) writer.writeMessage(11, mVideoMetadata.get(i));
             for (int i = 0; i < mStoryboard.size(); i++) writer.writeMessage(16, mStoryboard.get(i));
+            if (mCards != null) writer.writeMessage(20, mCards);
             for (int i = 0; i < mPb21.size(); i++) writer.writeMessage(21, mPb21.get(i));
             if (mAttestation != null) writer.writeMessage(22, mAttestation);
             if (mPbVarious69.length() > 0) writer.writeString(69, mPbVarious69);
@@ -2048,6 +2565,11 @@ public final class AndroidPlayerProto {
                     case 16:
                         if ((tag & 7) != 2) { reader.skip(tag); break; }
                         { AndroidPlayerProto.Root.StoryboardData item = new AndroidPlayerProto.Root.StoryboardData(); item.mergeFrom(reader.readMessage()); mStoryboard.add(item); }
+                        break;
+                    case 20:
+                        if ((tag & 7) != 2) { reader.skip(tag); break; }
+                        if (mCards == null) mCards = new AndroidPlayerProto.Root.InfoCards();
+                        mCards.mergeFrom(reader.readMessage());
                         break;
                     case 21:
                         if ((tag & 7) != 2) { reader.skip(tag); break; }

@@ -3298,6 +3298,7 @@ final class YoutubeiResponses {
         long viewCount;
         boolean isLiveContent = true;
         String storyboardSpec = "";
+        AndroidPlayerProto.Root.InfoCards infoCards;
         /** Set when there is nothing to play; the app shows it instead of starting the player. */
         String error = "";
         final java.util.List<StreamFormat> formats = new java.util.ArrayList<StreamFormat>();
@@ -3450,6 +3451,11 @@ final class YoutubeiResponses {
                     ? "This video is not available on this device" : info.error);
         }
         root.addPlayability(playability);
+
+        if ((clientMajorVersion == 14 || clientMajorVersion == 15)
+                && info.error.isEmpty() && !info.formats.isEmpty() && info.infoCards != null) {
+            root.setCards(info.infoCards);
+        }
 
         if (clientMajorVersion == 14 && info.error.isEmpty() && !info.formats.isEmpty()
                 && !info.isLiveContent && info.lengthSeconds > 0

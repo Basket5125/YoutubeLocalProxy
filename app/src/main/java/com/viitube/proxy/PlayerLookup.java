@@ -210,14 +210,24 @@ public class PlayerLookup {
     }
 
     static String fetchStoryboardSpec(String videoId, Config config) throws Exception {
-        JSONObject payload = InnertubeEndpoint.context(config)
-                .put("videoId", videoId)
-                .put("contentCheckOk", true)
-                .put("racyCheckOk", true);
-        payload.getJSONObject("context").getJSONObject("client")
-                .put("clientScreen", "WATCH")
-                .put("originalUrl", "https://www.youtube.com/watch?v=" + videoId);
-        return storyboardSpec(InnertubeEndpoint.requestFast("player", payload, config));
+        return storyboardSpec(fetchInfoCardPlayer(videoId, config));
+    }
+
+    static JSONObject fetchInfoCardPlayer(String videoId, Config config) throws Exception {
+        return cachedPlayer("watch:" + videoId + ":" + InnertubeEndpoint.hl(config) + ":"
+                + config.getString("gl", "PL"), new PlayerLoader() {
+            @Override
+            public JSONObject load() throws Exception {
+                JSONObject payload = InnertubeEndpoint.context(config)
+                        .put("videoId", videoId)
+                        .put("contentCheckOk", true)
+                        .put("racyCheckOk", true);
+                payload.getJSONObject("context").getJSONObject("client")
+                        .put("clientScreen", "WATCH")
+                        .put("originalUrl", "https://www.youtube.com/watch?v=" + videoId);
+                return InnertubeEndpoint.requestFast("player", payload, config);
+            }
+        });
     }
 
     private static final long METADATA_MAX_AGE_MS = 24L * 60 * 60 * 1000;

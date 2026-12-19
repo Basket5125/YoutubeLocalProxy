@@ -2083,24 +2083,36 @@ public class YoutubeiEndpoint implements Endpoint {
             info.formats.clear();
             android.util.Log.w(TAG, "No 360p stream for " + videoId + ": " + info.error);
         }
-        populateStoryboard(info, player, videoId, config, version, playable);
+        boolean watchLookupFailed = populateStoryboard(info, player, videoId, config, version, playable);
+        if ((version == 14 || version == 15) && playable) {
+            info.infoCards = InfoCards.fromPlayer(player);
+            if (player.optJSONObject("cards") == null && !watchLookupFailed) {
+                try {
+                    info.infoCards = InfoCards.fromPlayer(PlayerLookup.fetchInfoCardPlayer(videoId, config));
+                } catch (Exception e) {
+                    android.util.Log.w(TAG, "No info cards for " + videoId + ": " + e);
+                }
+            }
+        }
         return protobuf(YoutubeiResponses.player(info, version));
     }
 
-    private static void populateStoryboard(YoutubeiResponses.PlayerInfo info, JSONObject player,
+    private static boolean populateStoryboard(YoutubeiResponses.PlayerInfo info, JSONObject player,
                                            String videoId, Config config, int version, boolean playable) {
         if (version != 14 || !playable || info.isLiveContent || info.lengthSeconds <= 0
-                || info.lengthSeconds > Integer.MAX_VALUE / 1000) return;
+                || info.lengthSeconds > Integer.MAX_VALUE / 1000) return false;
         info.storyboardSpec = PlayerLookup.storyboardSpec(player);
         if (!YoutubeiResponses.validStoryboardSpec(info.storyboardSpec)) {
             try {
                 info.storyboardSpec = PlayerLookup.fetchStoryboardSpec(videoId, config);
             } catch (Exception e) {
                 android.util.Log.w(TAG, "No seek previews for " + videoId + ": " + e);
+                return true;
             }
         }
         if (!YoutubeiResponses.validStoryboardSpec(info.storyboardSpec))
             android.util.Log.i(TAG, "No compatible seek previews for " + videoId);
+        return false;
     }
 
     /**

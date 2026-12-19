@@ -441,6 +441,10 @@ For version 14, non-live player responses experimentally enable the app's native
 selector. Its availability also depends on the client and device; it has not been verified on a
 device. Live videos and other client versions keep their existing behavior.
 
+On versions 14 and 15, compatible video info cards are shown using the native card button and
+timed teaser when YouTube supplies card data. The cards are visual dummies: selecting a suggested
+video does not navigate. Their appearance has not been verified on a device.
+
 **Show comments** in the app puts them under the video for apps from version 12, and is on by
 default. They are fetched next to the watch page and waited for at most four seconds, so a video
 with slow comments still opens at once.

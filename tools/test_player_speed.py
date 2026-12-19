@@ -68,6 +68,11 @@ class PlayerSpeedCheck {
                 "medium", "360p", "video/mp4"));
         check(!hasSpeed(player(info, 14)), "unknown live status");
         info.isLiveContent = false;
+        info.infoCards = new AndroidPlayerProto.Root.InfoCards().setCollection(
+                new AndroidPlayerProto.Root.InfoCards.Collection());
+        check(AndroidPlayerProto.Root.parseFrom(player(info, 14)).hasCards(), "14 card response");
+        check(AndroidPlayerProto.Root.parseFrom(player(info, 15)).hasCards(), "15 card response");
+        check(!AndroidPlayerProto.Root.parseFrom(player(info, 12)).hasCards(), "older client has no cards");
         byte[] response = player(info, 14);
         check(hasSpeed(response), "14.x playback speed");
         AndroidPlayerProto.Root parsed = AndroidPlayerProto.Root.parseFrom(response);
@@ -112,10 +117,12 @@ class PlayerSpeedCheck {
         check(AndroidPlayerProto.Root.parseFrom(player(info, 14)).getStoryboardCount() == 0, "live storyboard");
         info.isLiveContent = false;
         info.error = "unavailable";
+        check(!AndroidPlayerProto.Root.parseFrom(player(info, 14)).hasCards(), "error has no cards");
         check(!hasSpeed(player(info, 14)), "error response");
         check(AndroidPlayerProto.Root.parseFrom(player(info, 14)).getStoryboardCount() == 0, "error storyboard");
         info.error = "";
         info.formats.clear();
+        check(!AndroidPlayerProto.Root.parseFrom(player(info, 14)).hasCards(), "no stream has no cards");
         check(!hasSpeed(player(info, 14)), "missing streams");
         check(AndroidPlayerProto.Root.parseFrom(player(info, 14)).getStoryboardCount() == 0, "missing stream storyboard");
     }
