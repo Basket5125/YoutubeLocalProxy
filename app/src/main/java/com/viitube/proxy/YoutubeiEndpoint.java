@@ -713,6 +713,42 @@ public class YoutubeiEndpoint implements Endpoint {
         return found;
     }
 
+    private static YoutubeiResponses.CreatorShelf loadCreatorShelf(
+            List<InnertubeEndpoint.Video> trending, Config config, Context context) {
+        java.util.Set<String> tried = new java.util.HashSet<String>();
+        for (InnertubeEndpoint.Video candidate : trending) {
+            if (!candidate.channelId.matches("UC[A-Za-z0-9_-]{22}")
+                    || candidate.channel.trim().isEmpty() || !tried.add(candidate.channelId)) continue;
+            if (tried.size() > 3) break;
+            try {
+                ChannelEndpoint.Uploads uploads = ChannelEndpoint.loadUploads(candidate.channelId, 6, config);
+                List<InnertubeEndpoint.Video> videos = new ArrayList<InnertubeEndpoint.Video>();
+                for (InnertubeEndpoint.Video video : uploads.videos) {
+                    if (video.id.matches("[A-Za-z0-9_-]{11}") && !video.title.trim().isEmpty()) {
+                        videos.add(video);
+                    }
+                }
+                if (videos.isEmpty()) continue;
+                YoutubeiResponses.CreatorShelf creator = new YoutubeiResponses.CreatorShelf();
+                creator.channelId = candidate.channelId;
+                creator.channelName = candidate.channel;
+                creator.avatar = candidate.channelAvatar;
+                creator.videos = videos;
+                creator.metadataComplete = InnertubeEndpoint.enrichVideos(videos, config, context);
+                return creator;
+            } catch (Exception e) {
+                android.util.Log.w(TAG, "Creator uploads unavailable for " + candidate.channelId, e);
+            }
+        }
+        android.util.Log.i(TAG, "No creator uploads available for Trending");
+        return null;
+    }
+
+    private static boolean shouldLoadCreatorShelf(boolean client2019, boolean music,
+                                                   String category, String params) {
+        return client2019 && !music && category.isEmpty() && !params.startsWith(CATEGORY_PARAMS);
+    }
+
     /** What a loader gave within {@link #EXTRAS_WAIT_MS}, or {@code fallback}. */
     private static <T> T await(Future<T> pending, T fallback) {
         if (pending == null) return fallback;
@@ -896,17 +932,54 @@ public class YoutubeiEndpoint implements Endpoint {
                 for (String known : TRENDING_CATEGORIES) if (known.equals(chosen)) category = chosen;
             }
             boolean feedCards = version >= YoutubeiResponses.PIVOT_BAR_VERSION;
+            boolean creatorShelf = shouldLoadCreatorShelf(YoutubeiResponses.isClient143853(),
+                    music, category, params);
             String key = (music ? "music_" : "trending_") + gl
                     + (category.isEmpty() || music ? "" : "_" + category)
-                    + (feedCards ? "_v12" : "") + feedCardCacheSuffix();
+                    + (feedCards ? "_v12" : "") + feedCardCacheSuffix()
+                    + (creatorShelf ? "_creator1" : "");
             byte[] cached = cached(context, key, POPULAR_MAX_AGE_MS);
             if (cached != null) return protobuf(cached);
-            List<InnertubeEndpoint.Video> videos = popular(gl, category, 30, config);
+            final List<InnertubeEndpoint.Video> videos = popular(gl, category, 30, config);
             String title = music ? "Music" : category.isEmpty() ? "Trending" : YoutubeiResponses.tr(category);
             com.viitube.proxy.proto.ChannelBarProto bar = feedCards && !music ? categoryBar() : null;
+            Future<YoutubeiResponses.CreatorShelf> creatorTask = creatorShelf && videos.size() >= 2
+                    ? LOADERS.submit(new Callable<YoutubeiResponses.CreatorShelf>() {
+                        @Override public YoutubeiResponses.CreatorShelf call() {
+                            return loadCreatorShelf(videos, config, context);
+                        }
+                    }) : null;
+            java.util.Map<String, String> avatars = feedCards ? feedAvatars(videos, config) : NO_AVATARS;
+            YoutubeiResponses.CreatorShelf creator = null;
+            if (creatorTask != null) {
+                try {
+                    creator = creatorTask.get(8, TimeUnit.SECONDS);
+                } catch (InterruptedException e) {
+                    Thread.currentThread().interrupt();
+                    android.util.Log.w(TAG, "Interrupted while loading Trending creator", e);
+                } catch (java.util.concurrent.ExecutionException | java.util.concurrent.TimeoutException e) {
+                    android.util.Log.w(TAG, "Trending creator not ready", e);
+                }
+                if (creator != null && creator.avatar.isEmpty()) {
+                    for (InnertubeEndpoint.Video video : videos) {
+                        if (video.channelId.equals(creator.channelId) && !video.channelAvatar.isEmpty()) {
+                            creator.avatar = video.channelAvatar;
+                            break;
+                        }
+                    }
+                    String avatar = avatars.get(creator.channelId);
+                    if (creator.avatar.isEmpty() && avatar != null) creator.avatar = avatar;
+                }
+                if (creator != null && creator.avatar.isEmpty()) {
+                    android.util.Log.i(TAG, "Trending creator picture not ready");
+                    creator = null;
+                }
+            }
             byte[] answer = YoutubeiResponses.videoList(music ? "FEmusic" : "Trending", title, videos, now,
-                    feedCards, feedCards ? feedAvatars(videos, config) : NO_AVATARS, bar, null);
-            if (!videos.isEmpty()) store(context, key, answer);
+                    feedCards, avatars, bar, null, creator);
+            if (!videos.isEmpty() && (creatorTask == null || (creator != null && creator.metadataComplete))) {
+                store(context, key, answer);
+            }
             return protobuf(answer);
         }
         if (id.startsWith("FEsubscriptions") && YouTubeAuth.signedIn()) {

@@ -232,7 +232,7 @@ port, with the same data as the GData feeds:
 | Request | Answer |
 | --- | --- |
 | `POST /youtubei/v1/browse` `FEwhat_to_watch` | Home. Apps from version 12 get one Home tab and navigate with the bottom bar (below); version 11 gets Home, Trending and Account tabs above the feed, older apps Home and Music. |
-| `browse` `FEtrending`, `FEmusic` | The popular chart and the region's music chart. |
+| `browse` `FEtrending`, `FEmusic` | The popular chart and the region's music chart. In 14.38.53, the main Trending feed includes a native Creator on the Rise shelf after the first two videos. The proxy selects a creator from the reconstructed chart and loads their recent uploads; this is not YouTube's former official selection. |
 | `browse` `FEsubscriptions`, `FElibrary`, `FEaccount` | Bottom-bar pages and account feeds. Versions 13+ are sent a sign-in prompt for signed-out subscriptions; sign in through the proxy's Settings first to supply its account session. |
 | `browse` `UC...` (or `@handle`) | Channel header (avatar, banner, subscribers), latest uploads, Videos, Community (apps from version 11) and Playlists tabs. |
 | `browse` `VL...` | Playlist header and up to 100 videos. |

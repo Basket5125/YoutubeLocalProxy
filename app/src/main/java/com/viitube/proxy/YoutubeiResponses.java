@@ -822,7 +822,7 @@ final class YoutubeiResponses {
     private static final int SHELF_MAX = 9;
     private static final int SHELF_MIXED = 6;
     private static final int SHELF_CHANNELS = 8;
-    /** shelfRenderer content: verticalListRenderer (kfs 51431404 -> job {items = 1}). */
+    /** Legacy shelf content (51431404 -> job {items = 1}). */
     private static final int VERTICAL_LIST = 51431404;
     /** The video entry of a 10.x vertical list (jod 60373625 -> jmy); it takes no compactVideo. */
     private static final int SHELF_VIDEO = 60373625;
@@ -1405,17 +1405,87 @@ final class YoutubeiResponses {
                             long now, boolean feedCards, java.util.Map<String, String> avatars,
                             com.viitube.proxy.proto.ChannelBarProto bar,
                             com.viitube.proxy.proto.ProtoMessage sectionHeader) {
+        return videoList(identifier, title, videos, now, feedCards, avatars, bar, sectionHeader, null);
+    }
+
+    static final class CreatorShelf {
+        String channelId;
+        String channelName;
+        String avatar;
+        List<InnertubeEndpoint.Video> videos;
+        boolean metadataComplete;
+    }
+
+    /** A native horizontal creator shelf between the second and third Trending videos. */
+    static byte[] videoList(String identifier, String title, List<InnertubeEndpoint.Video> videos,
+                            long now, boolean feedCards, java.util.Map<String, String> avatars,
+                            com.viitube.proxy.proto.ChannelBarProto bar,
+                            com.viitube.proxy.proto.ProtoMessage sectionHeader, CreatorShelf creator) {
+        boolean showCreator = isClient143853() && "Trending".equals(identifier)
+                && creator != null && !creator.videos.isEmpty() && videos.size() >= 2;
         VideoListProto.Root.ResponseBody.SingleColumnBrowseResultsRenderer.Tabs tab =
-                tab(identifier, title, true, 0, videoSections(videos, now, feedCards, avatars));
+                tab(identifier, title, true, 0, videoSections(
+                        showCreator ? videos.subList(0, 2) : videos, now, feedCards, avatars));
         VideoListProto.Root.ResponseBody.SingleColumnBrowseResultsRenderer.Tabs.TabRenderer
                 .ContentEntry.ContentData data = tab.getTabRender(0).getContentsEntry(0).getContentArray(0);
         if (bar != null) data.setSubMenu(bar);
         if (sectionHeader != null && data.getCCount() > 0 && data.getC(0).getSectionCount() > 0) {
             data.getC(0).getSection(0).setHeader(sectionHeader);
         }
+        if (showCreator) {
+            data.addC(creatorShelfPart(creator, now));
+            if (videos.size() > 2) {
+                data.addC(videoSections(videos.subList(2, videos.size()), now, feedCards, avatars));
+            }
+        }
         VideoListProto.Root.ResponseBody.SingleColumnBrowseResultsRenderer tabs =
                 new VideoListProto.Root.ResponseBody.SingleColumnBrowseResultsRenderer().addTab(tab);
         return finishBrowse(browseRoot(), tabs, textHeader(title));
+    }
+
+    private static VideoListProto.Root.ResponseBody.SingleColumnBrowseResultsRenderer.Tabs.TabRenderer
+            .ContentEntry.ContentData.ContentActualData creatorShelfPart(CreatorShelf creator, long now) {
+        com.viitube.proxy.proto.ProtoWriter list = new com.viitube.proxy.proto.ProtoWriter();
+        for (InnertubeEndpoint.Video video : creator.videos) {
+            list.writeBytes(1, rawField(60373625, creatorShelfVideo(video, now)));
+        }
+        com.viitube.proxy.proto.ProtoWriter badge = new com.viitube.proxy.proto.ProtoWriter();
+        badge.writeMessage(1, browseRuns(tr("Creator on the Rise")));
+        com.viitube.proxy.proto.ProtoWriter raw = new com.viitube.proxy.proto.ProtoWriter();
+        raw.writeMessage(2, browseThumbnails(creator.avatar, 88, 88));
+        raw.writeBytes(5, rawField(51431404, list.toByteArray()));
+        raw.writeMessage(17, browseNavigation(creator.channelId, null, "/channel/" + creator.channelId));
+        raw.writeBytes(26, rawField(90380189, badge.toByteArray()));
+        VideoListProto.ShelfRenderer shelf = new VideoListProto.ShelfRenderer()
+                .setHeader(new VideoListProto.ShelfRenderer.ShelfHeader().addContent(
+                        new VideoListProto.ShelfRenderer.ShelfHeader.Contents()
+                                .setShelfName(creator.channelName)))
+                .setRaw(raw.toByteArray());
+        return tabContent().addShelf(shelf);
+    }
+
+    private static byte[] creatorShelfVideo(InnertubeEndpoint.Video video, long now) {
+        com.viitube.proxy.proto.ProtoWriter card = new com.viitube.proxy.proto.ProtoWriter();
+        String thumbnail = video.thumbnail.isEmpty()
+                ? "https://i.ytimg.com/vi/" + video.id + "/mqdefault.jpg" : video.thumbnail;
+        card.writeMessage(2, browseThumbnails(thumbnail, 320, 180));
+        card.writeMessage(3, browseRuns(video.title));
+        String age = relativeTime(video.published, now);
+        if (!age.isEmpty()) card.writeMessage(5, browseRuns(age));
+        String duration = lengthText(video.duration);
+        if (!duration.isEmpty()) card.writeMessage(7, browseRuns(duration));
+        card.writeMessage(8, new VideoListProto.NavigationData().setNavProperties(
+                new VideoListProto.NavigationData.NavData().setNavId(video.id)));
+        long views = parseCount(video.views);
+        if (views > 0) card.writeMessage(22, browseRuns(shortCount(views, "views")));
+        byte[] menu = videoMenu(video.id, video.title);
+        if (menu != null) card.writeBytes(24, menu);
+        if (!duration.isEmpty()) {
+            com.viitube.proxy.proto.ProtoWriter time = new com.viitube.proxy.proto.ProtoWriter();
+            time.writeMessage(1, browseRuns(duration));
+            card.writeBytes(28, rawField(121720768, time.toByteArray()));
+        }
+        return card.toByteArray();
     }
 
     /** UC... channel page: header, Home (latest uploads shelf), Videos and Playlists tabs. */
