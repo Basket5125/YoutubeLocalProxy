@@ -112,6 +112,8 @@ public class YoutubeiEndpoint implements Endpoint {
             // A /youtubei/v1 endpoint this proxy does not serve (liking, subscribing, uploading).
             // An empty message leaves that part of the screen empty; a 404 or a 400 shows an error.
             String path = session.getUri().substring(session.getUri().indexOf("/v1/") + 4);
+            byte[] notificationAction = NotificationActions.answer(path, body);
+            if (notificationAction != null) return protobuf(notificationAction);
             byte[] commentAction = CommentActions.answer(path, body, config);
             if (commentAction != null) return protobuf(commentAction);
             // The apps drop a zero-length answer without calling back (the like button would never
@@ -913,7 +915,7 @@ public class YoutubeiEndpoint implements Endpoint {
         if (id.equals("FEproxy_inbox") && version >= 14) {
             if (!YouTubeAuth.signedIn()) return protobuf(YoutubeiResponses.notificationsSignIn());
             try {
-                return protobuf(YoutubeiResponses.inbox(InnertubeEndpoint.notifications(config),
+                return protobuf(YoutubeiResponses.inbox(NotificationActions.visible(InnertubeEndpoint.notifications(config)),
                         "No notifications."));
             } catch (Exception error) {
                 android.util.Log.w(TAG, "Could not load notifications", error);
@@ -925,7 +927,7 @@ public class YoutubeiEndpoint implements Endpoint {
         if (id.startsWith("FEnotifications_inbox")) {
             if (!YouTubeAuth.signedIn()) return protobuf(YoutubeiResponses.notificationsSignIn());
             try {
-                return protobuf(YoutubeiResponses.notificationList(InnertubeEndpoint.notifications(config),
+                return protobuf(YoutubeiResponses.notificationList(NotificationActions.visible(InnertubeEndpoint.notifications(config)),
                         "No notifications."));
             } catch (Exception error) {
                 android.util.Log.w(TAG, "Could not load notifications", error);

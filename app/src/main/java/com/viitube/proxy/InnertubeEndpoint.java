@@ -1915,6 +1915,8 @@ public class InnertubeEndpoint implements Endpoint {
     static final class Notification {
         String id = "", message = "", time = "", avatar = "", thumbnail = "";
         String videoId = "", browseId = "";
+        String key = "";
+        boolean unread;
     }
 
     static List<Notification> notifications(Config config) throws Exception {
@@ -1940,6 +1942,7 @@ public class InnertubeEndpoint implements Endpoint {
         if (renderer != null) {
             Notification item = new Notification();
             item.id = renderer.optString("notificationId", "");
+            item.unread = renderer.has("read") && !renderer.optBoolean("read", true);
             item.message = text(renderer.optJSONObject("shortMessage"));
             item.time = text(renderer.optJSONObject("sentTimeText"));
             item.avatar = thumbnailUrl(renderer.optJSONObject("thumbnail"));
@@ -1967,6 +1970,7 @@ public class InnertubeEndpoint implements Endpoint {
             }
             if (!item.browseId.matches("(UC[A-Za-z0-9_-]{22}|VL[A-Za-z0-9_-]+)")) item.browseId = "";
             String key = item.id.isEmpty() ? item.message + "|" + item.time : item.id;
+            item.key = key;
             if (!item.message.isEmpty() && seen.add(key)) out.add(item);
             return;
         }

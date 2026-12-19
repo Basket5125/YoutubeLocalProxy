@@ -1270,6 +1270,9 @@ final class YoutubeiResponses {
                 item.writeMessage(6, browseNavigation(notification.browseId, null, null));
             }
             if (!notification.id.isEmpty()) item.writeString(19, notification.id);
+            item.writeInt32(28, notification.unread && !notification.id.isEmpty() ? 0 : 1);
+            String action = NotificationActions.remember(notification.key);
+            if (!action.isEmpty()) item.writeBytes(11, notificationMenu(action));
             section.addIcsContent(new VideoListProto.ItemSectionRenderer.IcsContents()
                     .setNotification(item.toByteArray()));
         }
@@ -1278,6 +1281,18 @@ final class YoutubeiResponses {
                     .addAccountLink(browseLink(tr(emptyMessage), ICON_PIVOT_INBOX, null)));
         }
         return section;
+    }
+
+    private static byte[] notificationMenu(String action) {
+        com.viitube.proxy.proto.ProtoWriter commands = new com.viitube.proxy.proto.ProtoWriter();
+        commands.writeBytes(1, rawField(PERFORM_COMMENT_ACTION, stringField(1, action)));
+        commands.writeBytes(1, rawField(77297742, new byte[0]));
+        com.viitube.proxy.proto.ProtoWriter hide = new com.viitube.proxy.proto.ProtoWriter();
+        hide.writeBytes(1, formattedBytes(tr("Hide")));
+        hide.writeBytes(3, rawField(174116574, commands.toByteArray()));
+        com.viitube.proxy.proto.ProtoWriter menu = new com.viitube.proxy.proto.ProtoWriter();
+        menu.writeBytes(1, rawField(66441108, hide.toByteArray()));
+        return rawField(66439850, menu.toByteArray());
     }
 
     static byte[] inbox(List<InnertubeEndpoint.Notification> items, String emptyMessage) {

@@ -252,7 +252,8 @@ These apps ignore two of the messages the 2015-2016 apps used, so they are answe
   (Home, Trending, Subscriptions, Library), not with tabs above the feed. From version 14, a
   signed-in Inbox sits between Subscriptions and Library, with Messages and Notifications tabs.
   Notifications use the account's latest native notification rows; the Inbox is hidden when signed
-  out. Friends and Learn more are placeholders; private messages are no longer
+  out. The notification menu can hide a row locally until the proxy account is signed in again.
+  Friends and Learn more are placeholders; private messages are no longer
   supported by YouTube. When a video supplies compatible storyboard
   data, version 14 can also show seek-preview thumbnails; if the playback response omits it, the
   proxy makes a separate short-timeout player request. Version 14 also receives the native

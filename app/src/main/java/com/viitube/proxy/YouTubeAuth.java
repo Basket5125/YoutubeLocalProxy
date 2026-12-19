@@ -132,15 +132,20 @@ final class YouTubeAuth {
         sapisid = apisid;
         ownChannel = "";
         CommentActions.clear();
+        NotificationActions.clear();
         InnertubeEndpoint.clearCommentMemory();
         ChannelEndpoint.clearCommunity();
         prefs.edit().putString("cookies", cookieHeader).putString("sapisid", sapisid)
-                .remove("channel").commit();
+                .remove("channel").remove("hidden_notifications").commit();
         InnertubeEndpoint.forgetAccountLists();
         return true;
     }
 
     static synchronized void saveAccount(String datasync, String name, String email) {
+        if (!datasyncId.isEmpty() && datasync != null && !datasyncId.equals(datasync)) {
+            NotificationActions.clear();
+            prefs.edit().remove("hidden_notifications").commit();
+        }
         datasyncId = datasync == null ? "" : datasync;
         accountName = name == null ? "" : name;
         accountEmail = email == null ? "" : email;
@@ -150,6 +155,7 @@ final class YouTubeAuth {
 
     static synchronized void signOut() {
         CommentActions.clear();
+        NotificationActions.clear();
         InnertubeEndpoint.clearCommentMemory();
         ChannelEndpoint.clearCommunity();
         cookieHeader = "";
@@ -170,6 +176,20 @@ final class YouTubeAuth {
     static String ownChannel() {
         if (ownChannel == null) ownChannel = prefs == null ? "" : prefs.getString("channel", "");
         return ownChannel;
+    }
+
+    static synchronized boolean notificationHidden(String key) {
+        return prefs != null && prefs.getStringSet("hidden_notifications",
+                java.util.Collections.<String>emptySet()).contains(key);
+    }
+
+    static synchronized void hideNotification(String key) throws java.io.IOException {
+        if (!signedIn() || prefs == null) throw new java.io.IOException("Notification session unavailable");
+        java.util.Set<String> hidden = new java.util.HashSet<String>(
+                prefs.getStringSet("hidden_notifications", java.util.Collections.<String>emptySet()));
+        hidden.add(key);
+        if (!prefs.edit().putStringSet("hidden_notifications", hidden).commit())
+            throw new java.io.IOException("Could not save hidden notification");
     }
 
     static synchronized void saveOwnChannel(String channelId) {

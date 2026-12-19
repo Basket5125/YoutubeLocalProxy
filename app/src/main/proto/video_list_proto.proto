@@ -274,6 +274,7 @@ message itemSectionRenderer {
         repeated messageRenderer message = 58508690;
         repeated accountTabLink accountLink = 79129962;
         repeated videoWithContextRenderer feedVideo = 89018663;
+        // notificationRenderer: menu = 11, id = 19, read state = 28.
         optional bytes notification = 65099882;
         // 53170873 - radio (mix) renderer
         // 55641975 - caption with a link next to it
