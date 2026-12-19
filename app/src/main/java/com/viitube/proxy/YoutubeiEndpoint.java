@@ -112,6 +112,8 @@ public class YoutubeiEndpoint implements Endpoint {
             // A /youtubei/v1 endpoint this proxy does not serve (liking, subscribing, uploading).
             // An empty message leaves that part of the screen empty; a 404 or a 400 shows an error.
             String path = session.getUri().substring(session.getUri().indexOf("/v1/") + 4);
+            byte[] commentAction = CommentActions.answer(path, body, config);
+            if (commentAction != null) return protobuf(commentAction);
             // The apps drop a zero-length answer without calling back (the like button would never
             // turn on), so these get a message with one field the app does not know and skips.
             byte[] action = AccountActions.answer(path, body, config);
@@ -1585,7 +1587,7 @@ public class YoutubeiEndpoint implements Endpoint {
         if (YouTubeAuth.signedIn()) {
             key += "_s" + AccountActions.subscriptionsVersion() + "_r" + AccountActions.ratingsVersion();
         }
-        byte[] cached = cached(context, key, 10L * 60 * 1000);
+        byte[] cached = YouTubeAuth.signedIn() && withComments ? null : cached(context, key, 10L * 60 * 1000);
         if (cached != null) return protobuf(cached);
         // Loaded next to the watch page, not after it, and only waited for briefly: a video
         // whose comments are slow still opens at once, without them. Off unless the settings
@@ -1620,7 +1622,7 @@ public class YoutubeiEndpoint implements Endpoint {
         byte[] answer = YoutubeiResponses.next(page, System.currentTimeMillis(), version,
                 relatedToken, moreComments, comments, plusComments, queue);
         preload(context, config, videoId, page, queue);
-        if (!page.video.title.isEmpty() && commentsReady && namesReady
+        if (!(YouTubeAuth.signedIn() && withComments) && !page.video.title.isEmpty() && commentsReady && namesReady
                 && (!YoutubeiResponses.isClient143853() || page.metadataReady)) {
             store(context, key, answer);
         }
@@ -1678,7 +1680,7 @@ public class YoutubeiEndpoint implements Endpoint {
         String key = "comments_" + videoId + "_" + offset + "_" + token[0]
                 + (YoutubeiResponses.isClient143853() ? "_2019v11" : "")
                 + (YouTubeAuth.signedIn() ? "_a" : "");
-        byte[] cached = cached(context, key, 15L * 60 * 1000);
+        byte[] cached = YouTubeAuth.signedIn() ? null : cached(context, key, 15L * 60 * 1000);
         if (cached != null) return protobuf(cached);
         android.util.Log.i(TAG, "comments of " + videoId + " from " + offset);
         List<InnertubeEndpoint.Comment> loaded = InnertubeEndpoint.comments(videoId,
@@ -1704,7 +1706,7 @@ public class YoutubeiEndpoint implements Endpoint {
                 ? YoutubeiResponses.commentsSection(page, System.currentTimeMillis(), next,
                         reload ? videoId : null, newest)
                 : YoutubeiResponses.commentsContinuation(page, System.currentTimeMillis(), next);
-        if (!page.isEmpty() && namesReady) store(context, key, answer);
+        if (!YouTubeAuth.signedIn() && !page.isEmpty() && namesReady) store(context, key, answer);
         // The page after this one is read while this one is on screen, so the list does not stop
         // to wait for it when it is scrolled on.
         if (!next.isEmpty()) {

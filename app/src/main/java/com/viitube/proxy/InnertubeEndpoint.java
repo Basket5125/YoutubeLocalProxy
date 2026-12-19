@@ -1356,11 +1356,40 @@ public class InnertubeEndpoint implements Endpoint {
         long loadedAt;
         /** youtube.com's short comment count ("2.4M"), from the first page's header. */
         volatile String count = "";
+        volatile String createParams = "";
     }
 
     /** The short comment count of a video ("9 tys."), "" when its comments are not read yet. */
     static String commentsCount(String videoId) {
         return commentsEntry(videoId, false).count;
+    }
+
+    static String createCommentParams(String videoId) {
+        return YouTubeAuth.signedIn() ? commentsEntry(videoId, false).createParams : "";
+    }
+
+    static void invalidateComments(String videoId) {
+        synchronized (COMMENTS) {
+            COMMENTS.remove(videoId);
+            COMMENTS.remove(videoId + "_n");
+            COMMENTS.remove(videoId + "_a");
+            COMMENTS.remove(videoId + "_n_a");
+        }
+        synchronized (REPLIES) {
+            REPLIES.clear();
+        }
+    }
+
+    static void clearCommentMemory() {
+        synchronized (COMMENTS) {
+            COMMENTS.clear();
+        }
+        synchronized (REPLIES) {
+            REPLIES.clear();
+        }
+        synchronized (REPLY_TOKENS) {
+            REPLY_TOKENS.clear();
+        }
     }
 
     private static String commentCountLabel(String text) {
@@ -1433,6 +1462,10 @@ public class InnertubeEndpoint implements Endpoint {
                     collectObjects(response, "commentsHeaderRenderer", headers, 1);
                     if (!headers.isEmpty()) {
                         JSONObject header = headers.get(0);
+                        if (YouTubeAuth.signedIn()) {
+                            loaded.createParams = findFirst(header.optJSONObject("createRenderer"),
+                                    "createCommentParams");
+                        }
                         String count = commentCountLabel(runs(header.optJSONObject("countText")));
                         if (count.isEmpty()) {
                             count = commentCountLabel(runs(header.optJSONObject("commentsCount")));

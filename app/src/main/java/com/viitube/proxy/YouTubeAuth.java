@@ -130,7 +130,11 @@ final class YouTubeAuth {
         }
         cookieHeader = header.toString();
         sapisid = apisid;
-        prefs.edit().putString("cookies", cookieHeader).putString("sapisid", sapisid).commit();
+        ownChannel = "";
+        CommentActions.clear();
+        InnertubeEndpoint.clearCommentMemory();
+        prefs.edit().putString("cookies", cookieHeader).putString("sapisid", sapisid)
+                .remove("channel").commit();
         InnertubeEndpoint.forgetAccountLists();
         return true;
     }
@@ -144,6 +148,8 @@ final class YouTubeAuth {
     }
 
     static synchronized void signOut() {
+        CommentActions.clear();
+        InnertubeEndpoint.clearCommentMemory();
         cookieHeader = "";
         sapisid = "";
         datasyncId = "";

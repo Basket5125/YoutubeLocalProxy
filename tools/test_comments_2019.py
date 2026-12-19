@@ -29,6 +29,11 @@ class Comments2019Check {
         static boolean signedIn() { return signed; }
         static String accountPhoto() { return "https://example.com/account.jpg"; }
     }
+    static class CommentActions {
+        static String remember(String path, String params, String videoId) { return params; }
+        static String replyParams(String videoId, String commentId) { return "reply-params"; }
+        static String deleteAction(InnertubeEndpoint.Comment comment) { return ""; }
+    }
     static class InnertubeEndpoint {
         static boolean isValidVideoId(String id) { return id.matches("[A-Za-z0-9_-]{11}"); }
         static class Comment {
@@ -79,6 +84,8 @@ class Comments2019Check {
     "    private static byte[] formattedBytes(",
     "    private static byte[] iconBytes(",
     "    private static byte[] shareMenu(",
+    "    private static byte[] commentMenu(",
+    "    private static byte[] stringField(",
     "    private static byte[] postMenu(",
     "    private static VideoListProto.TextRuns postRuns(",
     "    private static VideoListProto.CommunityPostThreadRenderer communityPost(",
@@ -98,6 +105,7 @@ class Comments2019Check {
     "    private static AndroidFullNextProto.CommentRenderer commentRenderer(\n"
     "            InnertubeEndpoint.Comment comment, long now, byte[] replyEndpoint,",
     "    private static byte[] commentReplyEndpoint(",
+    "    private static void addCommentSubmit(",
     "    private static byte[] replyComposerHeader(",
     "    static byte[] repliesPage(",
 )) + "\n" + innertube[innertube.index("    private static String commentCountLabel("):
@@ -147,6 +155,14 @@ class Comments2019Check {
         throw new AssertionError("missing integer " + number);
     }
     public static void main(String[] args) throws Exception {
+        ProtoWriter composerAction = new ProtoWriter();
+        addCommentSubmit(composerAction, 68212148, "comment-params");
+        check(string(field(field(field(field(reader(composerAction.toByteArray()), 1),
+                65153809), 7), 68212148), 1).equals("comment-params"),
+                "comment composer uses the native submit endpoint");
+        composerAction = new ProtoWriter();
+        addCommentSubmit(composerAction, 68212148, "");
+        check(composerAction.toByteArray().length == 0, "missing target cannot submit");
         ChannelEndpoint.Post post = new ChannelEndpoint.Post();
         byte[] postBytes = communityPost(post).toByteArray();
         ProtoReader postRenderer = field(field(reader(postBytes), 1), 62285947);
@@ -286,7 +302,8 @@ class Comments2019Check {
         composer = field(field(field(field(section, 5), 105977417), 2), 93764576);
         check(string(field(field(composer, 4), 1), 1).equals("Add a public reply..."), "reply prompt");
         check(integer(composer, 12) == 2, "native reply-size composer avatar");
-        check(!has(composer, 5), "dummy composer has no submission endpoint");
+        check(string(field(field(field(field(composer, 1), 65153809), 7), 66712070), 1)
+                .equals("reply-params"), "reply composer submits to native endpoint");
         check(string(field(field(field(field(section, 1), 62285833), 1), 62285947), 9)
                 .equals(child.id), "replies follow the composer");
         field(field(list, 2), 52047593);

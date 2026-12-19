@@ -1832,6 +1832,22 @@ final class YoutubeiResponses {
         return rawField(66439850, menu.toByteArray());                                 // aeal
     }
 
+    private static byte[] commentMenu(InnertubeEndpoint.Comment comment, String address) {
+        String action = CommentActions.deleteAction(comment);
+        if (action.isEmpty()) return shareMenu(address);
+        com.viitube.proxy.proto.ProtoWriter share = new com.viitube.proxy.proto.ProtoWriter();
+        share.writeBytes(1, formattedBytes(tr("Share")));
+        share.writeBytes(2, iconBytes(ICON_SHARE));
+        share.writeBytes(3, nativeShareEndpoint(address, "").toByteArray());
+        com.viitube.proxy.proto.ProtoWriter delete = new com.viitube.proxy.proto.ProtoWriter();
+        delete.writeBytes(1, formattedBytes(tr("Delete")));
+        delete.writeBytes(3, rawField(PERFORM_COMMENT_ACTION, stringField(1, action)));
+        com.viitube.proxy.proto.ProtoWriter menu = new com.viitube.proxy.proto.ProtoWriter();
+        menu.writeBytes(1, rawField(66441108, share.toByteArray()));
+        menu.writeBytes(1, rawField(66441108, delete.toByteArray()));
+        return rawField(66439850, menu.toByteArray());
+    }
+
     /** The addToPlaylistEndpoint of a NavigationEndpoint (acdz 69487224, abpa {videoId = 1}). */
     private static final int ADD_TO_PLAYLIST_ENDPOINT = 69487224;
 
@@ -2583,6 +2599,11 @@ final class YoutubeiResponses {
             com.viitube.proxy.proto.ProtoWriter box = new com.viitube.proxy.proto.ProtoWriter();  // acfi
             box.writeBytes(3, browseThumbnails(avatarOrDefault(photo), 88, 88).toByteArray());
             box.writeBytes(4, formattedBytes(tr("Add a public comment...")));
+            if (isClient143853()) {
+                String params = CommentActions.remember("comment/create_comment",
+                        InnertubeEndpoint.createCommentParams(videoId), videoId);
+                addCommentSubmit(box, 68212148, params);
+            }
             header.writeBytes(2, rawField(93764576, box.toByteArray()));
         }
         header.writeBytes(3, rawField(76818770, menu.toByteArray()));
@@ -2910,7 +2931,7 @@ final class YoutubeiResponses {
             if (InnertubeEndpoint.isValidVideoId(comment.videoId)
                     && !comment.id.equals(comment.authorId)
                     && comment.id.matches("[A-Za-z0-9_.-]+")) {
-                renderer.addRawField(8, shareMenu("https://www.youtube.com/watch?v="
+                renderer.addRawField(8, commentMenu(comment, "https://www.youtube.com/watch?v="
                         + comment.videoId + "&lc=" + comment.id));
             }
         }
@@ -3001,12 +3022,26 @@ final class YoutubeiResponses {
     }
 
     /** A native comments header containing a non-posting reply simplebox. */
-    private static byte[] replyComposerHeader() {
+    private static void addCommentSubmit(com.viitube.proxy.proto.ProtoWriter box, int endpoint, String params) {
+        if (params.isEmpty()) return;
+        com.viitube.proxy.proto.ProtoWriter action = new com.viitube.proxy.proto.ProtoWriter();
+        action.writeString(1, params);
+        com.viitube.proxy.proto.ProtoWriter button = new com.viitube.proxy.proto.ProtoWriter();
+        button.writeBytes(7, rawField(endpoint, action.toByteArray()));
+        box.writeBytes(1, rawField(65153809, button.toByteArray()));
+    }
+
+    private static byte[] replyComposerHeader(ReplyPage page) {
         com.viitube.proxy.proto.ProtoWriter box = new com.viitube.proxy.proto.ProtoWriter();     // acfi
         box.writeBytes(3, browseThumbnails(avatarOrDefault(YouTubeAuth.accountPhoto()), 48, 48).toByteArray());
         box.writeBytes(4, formattedBytes(tr("Add a public reply...")));
         // The native reply avatar size, rather than the larger parent-comment size.
         box.writeInt32(12, 2);
+        if (isClient143853()) {
+            String params = CommentActions.remember("comment/create_comment_reply",
+                    CommentActions.replyParams(page.videoId, page.commentId), page.videoId);
+            addCommentSubmit(box, 66712070, params);
+        }
         com.viitube.proxy.proto.ProtoWriter header = new com.viitube.proxy.proto.ProtoWriter();
         header.writeBytes(2, rawField(93764576, box.toByteArray()));
         return rawField(105977417, header.toByteArray());
@@ -3026,7 +3061,7 @@ final class YoutubeiResponses {
                 // A section header is drawn before its contents, so give the parent its own section.
                 list.writeBytes(1, rawField(50195462, section.toByteArray()));
                 section = new com.viitube.proxy.proto.ProtoWriter();
-                section.writeBytes(5, replyComposerHeader());
+                section.writeBytes(5, replyComposerHeader(page));
             }
         }
         for (InnertubeEndpoint.Comment reply : replies) {
