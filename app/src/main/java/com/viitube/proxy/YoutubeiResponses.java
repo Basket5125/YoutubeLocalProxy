@@ -1645,6 +1645,10 @@ final class YoutubeiResponses {
                 .setAuthor(browseRuns(post.author))
                 .setAuthorThumbnail(browseThumbnails(avatarOrDefault(post.avatar), 88, 88))
                 .setContent(post.runs.isEmpty() ? browseRuns(post.text) : postRuns(post.runs));
+        if (isClient143853()) {
+            // commentRenderer.displayStyles = 59; style 1 selects the native backstage_post layout.
+            renderer.addRawField(59, iconBytes(1));
+        }
         if (!post.authorId.isEmpty()) {
             renderer.setAuthorEndpoint(browseNavigation(post.authorId, null, null));
         }

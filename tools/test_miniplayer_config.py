@@ -21,7 +21,7 @@ import java.io.IOException;
 import java.util.*;
 class MiniplayerConfigCheck {
     static final String TAG = "test";
-    static final String MINIPLAYER_COLD_HASH = "bWluaXBsYXllcjE0djI";
+    static final String MINIPLAYER_COLD_HASH = "bWluaXBsYXllcjE0djM";
     static final java.util.regex.Pattern MAJOR_VERSION = java.util.regex.Pattern.compile("^(\\\\d+)");
     static JSONObject lastObject;
     static class YoutubeiResponses {
@@ -96,7 +96,11 @@ class MiniplayerConfigCheck {
         check((outerTag >>> 3) == 131749530 && (outerTag & 7) == 2, "watch configuration");
         ProtoReader watch = outer.readMessage();
         check(watch.readTag() == (43 << 3) && watch.readBool(), "floaty bar enabled");
-        check(!watch.hasMore() && !outer.hasMore(), "no unrelated flags");
+        check(!watch.hasMore(), "no unrelated watch flags");
+        check(outer.readTag() == (129681807 << 3 | 2), "post image configuration");
+        ProtoReader postImages = outer.readMessage();
+        check(postImages.readTag() == (1 << 3) && !postImages.readBool(), "native rounded image loader");
+        check(!postImages.hasMore() && !outer.hasMore(), "no unrelated flags");
         check(group.getString("coldHashData").equals(MINIPLAYER_COLD_HASH), "new cold hash");
     }
     static void checkGuide() throws Exception {
@@ -137,7 +141,7 @@ class MiniplayerConfigCheck {
 
 assert 'if ("config".equals(mode)) return config(session, body);' in source
 assert 'return protobuf(guideWithMiniPlayerConfig(guide, version));' in source
-assert 'private static final String MINIPLAYER_COLD_HASH = "bWluaXBsYXllcjE0djI";' in source
+assert 'private static final String MINIPLAYER_COLD_HASH = "bWluaXBsYXllcjE0djM";' in source
 with tempfile.TemporaryDirectory() as directory:
     directory = Path(directory)
     test = directory / "MiniplayerConfigCheck.java"

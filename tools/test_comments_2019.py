@@ -39,6 +39,16 @@ class Comments2019Check {
             boolean creatorHearted, authorIsCreator;
         }
     }
+    static class ChannelEndpoint {
+        static class Post {
+            String id = "post123", author = "Author", authorId = "", avatar = "", text = "Post",
+                published = "2 hours ago", likes = "323", comments = "85",
+                image = "https://example.com/image.jpg", imageFull = "https://example.com/full.jpg",
+                likeAction = "like", unlikeAction = "unlike", dislikeAction = "dislike",
+                undislikeAction = "undislike", voteStatus = "";
+            final List<String[]> runs = new java.util.ArrayList<String[]>();
+        }
+    }
     static boolean isClient143853() { return modern; }
     static String tr(String s) { return s; }
     static boolean isPolish() { return false; }
@@ -49,6 +59,12 @@ class Comments2019Check {
                 .setUrl(url).setWidth(w).setHeight(h));
     }
     static String avatarOrDefault(String s) { return s.isEmpty() ? "avatar" : s; }
+    static VideoListProto.TextRuns browseRuns(String text) {
+        return new VideoListProto.TextRuns().addRun(new VideoListProto.TextRuns.TextRun().setText(text));
+    }
+    static VideoListProto.BrowseNavigation browseNavigation(String id, String params, String url) {
+        return new VideoListProto.BrowseNavigation();
+    }
     static AndroidFullNextProto.CommentRenderer commentRenderer(InnertubeEndpoint.Comment comment, long now) {
         return commentRenderer(comment, now, commentReplyEndpoint(comment, now), false, true);
     }
@@ -57,6 +73,10 @@ class Comments2019Check {
     "    private static byte[] formattedBytes(",
     "    private static byte[] iconBytes(",
     "    private static byte[] shareMenu(",
+    "    private static byte[] postMenu(",
+    "    private static VideoListProto.TextRuns postRuns(",
+    "    private static VideoListProto.CommunityPostThreadRenderer communityPost(",
+    "    private static byte[] postActionButtons(",
     "    private static AndroidFullNextProto.ButtonEndpoint nativeShareEndpoint(",
     "    private static byte[] actionButtons(",
     "    private static String bumpCount(",
@@ -121,6 +141,34 @@ class Comments2019Check {
         throw new AssertionError("missing integer " + number);
     }
     public static void main(String[] args) throws Exception {
+        ChannelEndpoint.Post post = new ChannelEndpoint.Post();
+        byte[] postBytes = communityPost(post).toByteArray();
+        ProtoReader postRenderer = field(field(reader(postBytes), 1), 62285947);
+        check(integer(field(postRenderer, 59), 1) == 1, "native community post display style");
+        postRenderer = field(field(reader(postBytes), 1), 62285947);
+        ProtoReader postButtons = field(field(postRenderer, 10), 66744747);
+        ProtoReader like = field(field(postButtons, 1), 79971800);
+        check(string(field(field(like, 7), 65929205), 1).equals("like"), "post like action");
+        postButtons = field(field(field(field(reader(postBytes), 1), 62285947), 10), 66744747);
+        ProtoReader postReply = field(field(postButtons, 2), 65153809);
+        check(string(field(field(postReply, 5), 1), 1).equals("85"), "post comment count");
+        postButtons = field(field(field(field(reader(postBytes), 1), 62285947), 10), 66744747);
+        check(has(postButtons, 7), "post dislike action");
+        postRenderer = field(field(reader(postBytes), 1), 62285947);
+        ProtoReader image = field(field(postRenderer, 24), 120744665);
+        check(string(field(field(image, 1), 1), 1).equals(post.image), "post image source");
+        postRenderer = field(field(reader(postBytes), 1), 62285947);
+        check(bool(postRenderer, 54), "native image viewer preserved");
+        post.image = "";
+        post.imageFull = "";
+        postRenderer = field(field(reader(communityPost(post).toByteArray()), 1), 62285947);
+        check(!has(postRenderer, 24), "text-only post has no image attachment");
+        postRenderer = field(field(reader(communityPost(post).toByteArray()), 1), 62285947);
+        check(integer(field(postRenderer, 59), 1) == 1, "text-only post uses the native style");
+        modern = false;
+        check(!has(field(field(reader(communityPost(post).toByteArray()), 1), 62285947), 59),
+                "older clients keep their existing post style");
+        modern = true;
         check(commentCountLabel("3,149 Comments").equals("3,149"), "full comment count");
         check(commentCountLabel("Comments 1.2K").equals("1.2K"), "short comment count");
         check(commentCountLabel("Comments").isEmpty(), "unknown comment count");
@@ -137,7 +185,7 @@ class Comments2019Check {
         ProtoReader panel = field(field(reader(java.util.Base64.getUrlDecoder().decode(encoded)), 2), 64907033);
         check(string(panel, 2).equals("https://www.youtube.com/watch?v=abcdefghijk&lc=Ugz123"), "share URL");
         ProtoReader buttons = field(field(reader(raw), 10), 66744747);
-        ProtoReader like = field(field(buttons, 1), 79971800);
+        like = field(field(buttons, 1), 79971800);
         field(field(like, 7), 49706687);
         like = field(field(field(reader(raw), 10), 66744747), 1);
         like = field(like, 79971800);

@@ -522,6 +522,8 @@ draw a comment with - `commentThreadRenderer` (`62285833`) around a `commentRend
 `backstage_post` layout and reads the picture of a post out of the attachment in field 24
 (`backstageImageRenderer`, `120744665`). Twenty posts, loaded next to the header, the uploads and
 the playlists; a channel without posts simply has no such tab.
+On 14.38.53 the native post display style selects the larger action row and full-width image
+presentation, including the picture badge and rounded corners on Android 5.1 and later.
 
 Every channel also has a **Channels tab**, listing featured channels from its Home shelves. If
 there are none, it shows an empty message; if the Home data cannot be loaded, it reports that

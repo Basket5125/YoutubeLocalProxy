@@ -1259,7 +1259,7 @@ public class YoutubeiEndpoint implements Endpoint {
     private NanoHTTPD.Response communityPage(String channelId, int offset, Config config,
                                              Context context) throws Exception {
         String key = "community_" + channelId + "_" + offset
-                + (YoutubeiResponses.isClient143853() ? "_share14" : "");
+                + (YoutubeiResponses.isClient143853() ? "_share14_poststyle1" : "");
         byte[] cached = cached(context, key, 30L * 60 * 1000);
         if (cached != null) return protobuf(cached);
         ChannelEndpoint.Posts loaded = ChannelEndpoint.communityPage(channelId,
@@ -1401,7 +1401,7 @@ public class YoutubeiEndpoint implements Endpoint {
         AccountActions.refreshSubscriptions(config);
         boolean own = YouTubeAuth.signedIn() && channelId.equals(ownChannel(config));
         String key = "channel4_" + channelId + (withCommunity ? "_c" : "")
-                + (YoutubeiResponses.isClient143853() ? "_bell1_featured2" : "")
+                + (YoutubeiResponses.isClient143853() ? "_bell1_featured2_poststyle1" : "")
                 + (sort >= 0 ? "_sort" + sort : "")
                 + (YouTubeAuth.signedIn() ? "_s" + AccountActions.subscriptionsVersion() : "")
                 + (own ? "_owner1" : "")
@@ -2253,7 +2253,7 @@ public class YoutubeiEndpoint implements Endpoint {
         return "";
     }
 
-    private static final String MINIPLAYER_COLD_HASH = "bWluaXBsYXllcjE0djI";
+    private static final String MINIPLAYER_COLD_HASH = "bWluaXBsYXllcjE0djM";
 
     private static byte[] miniPlayerColdConfig(int version) {
         if (version != 14) return new byte[0];
@@ -2262,6 +2262,10 @@ public class YoutubeiEndpoint implements Endpoint {
         watchSettings.writeBool(43, true);
         ProtoWriter coldConfig = new ProtoWriter();
         coldConfig.writeBytes(131749530, watchSettings.toByteArray());
+        // The native post image loader rounds full-width post thumbnails on supported Android versions.
+        ProtoWriter postImages = new ProtoWriter();
+        postImages.writeBool(1, false);
+        coldConfig.writeBytes(129681807, postImages.toByteArray());
         return coldConfig.toByteArray();
     }
 
