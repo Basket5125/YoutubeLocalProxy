@@ -1141,15 +1141,22 @@ public class YoutubeiEndpoint implements Endpoint {
     private static final class CommunityTask implements Callable<List<ChannelEndpoint.Post>> {
         private final String channelId;
         private final Config config;
+        private final boolean anonymous;
 
         CommunityTask(String channelId, Config config) {
             this.channelId = channelId;
             this.config = config;
+            this.anonymous = !YouTubeAuth.signedIn();
         }
 
         @Override
         public List<ChannelEndpoint.Post> call() throws Exception {
-            return ChannelEndpoint.loadCommunity(channelId, COMMUNITY_POSTS, config);
+            try {
+                YouTubeAuth.setAnonymous(anonymous);
+                return ChannelEndpoint.loadCommunity(channelId, COMMUNITY_POSTS, config);
+            } finally {
+                YouTubeAuth.setAnonymous(false);
+            }
         }
     }
 
@@ -1261,9 +1268,10 @@ public class YoutubeiEndpoint implements Endpoint {
     private NanoHTTPD.Response communityPage(String channelId, int offset, Config config,
                                              Context context) throws Exception {
         String key = "community_" + channelId + "_" + offset
-                + (YoutubeiResponses.isClient143853() ? "_share14_poststyle1_poll1"
-                : YoutubeiResponses.supportsNativeCommunityPosts() ? "_post15_poll1" : "");
-        byte[] cached = cached(context, key, 30L * 60 * 1000);
+                + (YoutubeiResponses.isClient143853() ? "_share14_poststyle1_poll2"
+                : YoutubeiResponses.supportsNativeCommunityPosts() ? "_post15_poll2" : "")
+                + (YouTubeAuth.signedIn() ? "_signed" : "_anonymous");
+        byte[] cached = YouTubeAuth.signedIn() ? null : cached(context, key, 30L * 60 * 1000);
         if (cached != null) return protobuf(cached);
         ChannelEndpoint.Posts loaded = ChannelEndpoint.communityPage(channelId,
                 offset + ChannelEndpoint.POSTS_PER_PAGE, config);
@@ -1276,7 +1284,7 @@ public class YoutubeiEndpoint implements Endpoint {
                 || loaded.posts.size() > offset + page.size();
         String next = nextToken(COMMUNITY_TOKEN, offset, page.size(), more, channelId);
         byte[] answer = YoutubeiResponses.communityContinuation(page, next);
-        if (!page.isEmpty() && !hasDemoPoll(page)) store(context, key, answer);
+        if (!YouTubeAuth.signedIn() && !page.isEmpty() && !hasDemoPoll(page)) store(context, key, answer);
         return protobuf(answer);
     }
 
@@ -1412,13 +1420,14 @@ public class YoutubeiEndpoint implements Endpoint {
         AccountActions.refreshSubscriptions(config);
         boolean own = YouTubeAuth.signedIn() && channelId.equals(ownChannel(config));
         String key = "channel4_" + channelId + (withCommunity ? "_c" : "")
-                + (YoutubeiResponses.isClient143853() ? "_bell1_featured2_poststyle1_poll1"
-                : YoutubeiResponses.supportsNativeCommunityPosts() ? "_post15_poll1" : "")
+                + (YoutubeiResponses.isClient143853() ? "_bell1_featured2_poststyle1_poll2"
+                : YoutubeiResponses.supportsNativeCommunityPosts() ? "_post15_poll2" : "")
                 + (sort >= 0 ? "_sort" + sort : "")
                 + (YouTubeAuth.signedIn() ? "_s" + AccountActions.subscriptionsVersion() : "")
                 + (own ? "_owner1" : "")
                 + feedCardCacheSuffix();
-        byte[] cached = cached(context, key, 30L * 60 * 1000);
+        byte[] cached = YouTubeAuth.signedIn() && withCommunity
+                ? null : cached(context, key, 30L * 60 * 1000);
         if (cached != null) return cached;
         Future<ChannelEndpoint.ChannelInfo> infoTask = LOADERS.submit(new ChannelInfoTask(channelId, config));
         Future<ChannelEndpoint.ChannelPlaylists> playlistsTask =
@@ -1474,7 +1483,8 @@ public class YoutubeiEndpoint implements Endpoint {
                 ? featuredVideoCounts(info, config) : java.util.Collections.<String, String>emptyMap();
         byte[] answer = YoutubeiResponses.channel(info, uploads.videos, playlists, now, uploadsToken,
                 posts, clientMajorVersion, communityToken, playlistsToken, sort, featuredCounts);
-        if (!uploads.videos.isEmpty() && info.homeLoaded && !featuredCounts.containsValue("")
+        if (!(YouTubeAuth.signedIn() && withCommunity)
+                && !uploads.videos.isEmpty() && info.homeLoaded && !featuredCounts.containsValue("")
                 && !hasDemoPoll(posts))
             store(context, key, answer);
         return answer;

@@ -1658,12 +1658,18 @@ final class YoutubeiResponses {
         }
         boolean poll = supportsNativeCommunityPosts() && post.poll != null;
         String published = post.published;
-        boolean toolbar = !post.likeAction.isEmpty() && !post.dislikeAction.isEmpty();
+        boolean toolbar = YouTubeAuth.signedIn()
+                && !post.likeAction.isEmpty() && !post.dislikeAction.isEmpty();
         if (toolbar) {
             // The comment view's own row: like and dislike toggles with the like count next to
             // them, and the comment count on the reply button.
             renderer.setPublishedTime(browseRuns(published));
             renderer.addRawField(10, postActionButtons(post));
+            renderer.addRawField(28, formattedBytes(post.likes.isEmpty() ? "0" : post.likes));
+        } else if (supportsNativeCommunityPosts() && !YouTubeAuth.signedIn()) {
+            renderer.setPublishedTime(browseRuns(published));
+            renderer.addRawField(10, signedOutCommentButtons(post.likes, post.comments, null,
+                    rawField(49706687, new byte[0]), true));
             renderer.addRawField(28, formattedBytes(post.likes.isEmpty() ? "0" : post.likes));
         } else {
             StringBuilder line = new StringBuilder();
@@ -1685,13 +1691,13 @@ final class YoutubeiResponses {
         } else if (!post.image.isEmpty()) {
             VideoListProto.CommunityPostRenderer.Attachment.Image image =
                     new VideoListProto.CommunityPostRenderer.Attachment.Image()
-                            .setPicture(browseThumbnails(post.image, 480, 480));
+                            .setPicture(browseThumbnails(post.image, post.imageWidth, post.imageHeight));
             // A tap opens the picture at full size, in the app's viewer (it takes the largest
             // copy of the picture up to 4096 pixels).
             String full = post.imageFull.isEmpty() ? post.image : post.imageFull;
             if (!post.imageFull.isEmpty() && !post.imageFull.equals(post.image)) {
                 image.getPicture().addThumb(new VideoListProto.Thumbnails.Thumbnail()
-                        .setUrl(post.imageFull).setWidth(1440).setHeight(1440));
+                        .setUrl(post.imageFull).setWidth(post.imageFullWidth).setHeight(post.imageFullHeight));
             }
             image.setEndpoint(new AndroidFullNextProto.NavigationData().setUrl(full));
             renderer.setImageViewer(true);

@@ -929,6 +929,10 @@ public class ChannelEndpoint implements Endpoint {
         String image = "";
         /** The same picture at full size, opened when it is tapped. */
         String imageFull = "";
+        int imageWidth = 480;
+        int imageHeight = 480;
+        int imageFullWidth = 1440;
+        int imageFullHeight = 1440;
         DummyPoll poll;
         /** youtube.com's performCommentActionEndpoint tokens of the like and dislike toggles. */
         String likeAction = "";
@@ -1002,20 +1006,28 @@ public class ChannelEndpoint implements Endpoint {
         return communityPage(channelId, limit, config).posts;
     }
 
+    static void clearCommunity() {
+        synchronized (COMMUNITY) {
+            COMMUNITY.clear();
+            COMMUNITY_AGE.clear();
+        }
+    }
+
     /**
      * At least {@code limit} posts of a channel, following YouTube's continuations. What has
      * been read is kept, so the next page of the endless list is one request.
      */
     static Posts communityPage(String channelId, int limit, Config config) throws Exception {
         Posts loaded;
+        String cacheKey = channelId + (YouTubeAuth.signedIn() ? "_signed" : "_anonymous");
         synchronized (COMMUNITY) {
-            Long age = COMMUNITY_AGE.get(channelId);
-            loaded = COMMUNITY.get(channelId);
+            Long age = COMMUNITY_AGE.get(cacheKey);
+            loaded = COMMUNITY.get(cacheKey);
             if (loaded == null || age == null
                     || System.currentTimeMillis() - age.longValue() > POSTS_MAX_AGE_MS) {
                 loaded = new Posts();
-                COMMUNITY.put(channelId, loaded);
-                COMMUNITY_AGE.put(channelId, Long.valueOf(System.currentTimeMillis()));
+                COMMUNITY.put(cacheKey, loaded);
+                COMMUNITY_AGE.put(cacheKey, Long.valueOf(System.currentTimeMillis()));
             }
         }
         synchronized (loaded) {
@@ -1034,7 +1046,7 @@ public class ChannelEndpoint implements Endpoint {
                         limit + POSTS_PER_PAGE);
                 for (JSONObject renderer : threads) {
                     Post post = parsePost(renderer);
-                    if (post.text.isEmpty() && post.image.isEmpty()) continue;
+                    if (post.text.isEmpty() && post.image.isEmpty() && post.poll == null) continue;
                     if (containsPost(loaded.posts, post.id)) continue;
                     loaded.posts.add(post);
                 }
@@ -1086,10 +1098,34 @@ public class ChannelEndpoint implements Endpoint {
         if (image != null) {
             // Not the largest copy: the apps draw a post at the width of the screen, and the
             // biggest one of these is a few thousand pixels wide for nothing.
-            post.image = InnertubeEndpoint.absoluteUrl(
-                    thumbnailAbout(image.optJSONObject("image"), 480));
-            post.imageFull = InnertubeEndpoint.absoluteUrl(
-                    thumbnailAbout(image.optJSONObject("image"), 1440));
+            JSONObject preview = thumbnailAbout(image.optJSONObject("image"), 480);
+            JSONObject full = thumbnailAbout(image.optJSONObject("image"), 1440);
+            if (preview != null) {
+                post.image = InnertubeEndpoint.absoluteUrl(preview.optString("url", ""));
+                int width = preview.optInt("width", 0), height = preview.optInt("height", 0);
+                if (width > 0 && height > 0) {
+                    post.imageWidth = width;
+                    post.imageHeight = height;
+                }
+            }
+            if (full != null) {
+                post.imageFull = InnertubeEndpoint.absoluteUrl(full.optString("url", ""));
+                int width = full.optInt("width", 0), height = full.optInt("height", 0);
+                if (width > 0 && height > 0) {
+                    post.imageFullWidth = width;
+                    post.imageFullHeight = height;
+                }
+            }
+            if (preview != null && full != null) {
+                if (preview.optInt("width", 0) <= 0 || preview.optInt("height", 0) <= 0) {
+                    post.imageWidth = post.imageFullWidth;
+                    post.imageHeight = post.imageFullHeight;
+                }
+                if (full.optInt("width", 0) <= 0 || full.optInt("height", 0) <= 0) {
+                    post.imageFullWidth = post.imageWidth;
+                    post.imageFullHeight = post.imageHeight;
+                }
+            }
         }
         JSONObject buttons = findObject(renderer.optJSONObject("actionButtons"), "commentActionButtonsRenderer");
         String[] like = toggleActions(buttons, "likeButton");
@@ -1166,14 +1202,14 @@ public class ChannelEndpoint implements Endpoint {
     }
 
     /** The copy of a picture closest to {@code wanted} pixels wide. */
-    private static String thumbnailAbout(JSONObject holder, int wanted) {
+    private static JSONObject thumbnailAbout(JSONObject holder, int wanted) {
         JSONArray thumbs = holder == null ? null : holder.optJSONArray("thumbnails");
-        if (thumbs == null || thumbs.length() == 0) return "";
+        if (thumbs == null || thumbs.length() == 0) return null;
         JSONObject best = null;
         int bestDistance = Integer.MAX_VALUE;
         for (int i = 0; i < thumbs.length(); i++) {
             JSONObject thumb = thumbs.optJSONObject(i);
-            if (thumb == null) continue;
+            if (thumb == null || thumb.optString("url", "").isEmpty()) continue;
             int width = thumb.optInt("width", 0);
             int distance = width <= 0 ? wanted : Math.abs(width - wanted);
             if (distance < bestDistance) {
@@ -1181,7 +1217,7 @@ public class ChannelEndpoint implements Endpoint {
                 best = thumb;
             }
         }
-        return best == null ? "" : best.optString("url", "");
+        return best;
     }
 
 

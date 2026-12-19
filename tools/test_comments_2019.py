@@ -52,6 +52,7 @@ class Comments2019Check {
                 image = "https://example.com/image.jpg", imageFull = "https://example.com/full.jpg",
                 likeAction = "like", unlikeAction = "unlike", dislikeAction = "dislike",
                 undislikeAction = "undislike", voteStatus = "";
+            int imageWidth = 480, imageHeight = 270, imageFullWidth = 1440, imageFullHeight = 810;
             DummyPoll poll;
             final List<String[]> runs = new java.util.ArrayList<String[]>();
         }
@@ -164,6 +165,7 @@ class Comments2019Check {
         addCommentSubmit(composerAction, 68212148, "");
         check(composerAction.toByteArray().length == 0, "missing target cannot submit");
         ChannelEndpoint.Post post = new ChannelEndpoint.Post();
+        YouTubeAuth.signed = true;
         byte[] postBytes = communityPost(post).toByteArray();
         ProtoReader postRenderer = field(field(reader(postBytes), 1), 62285947);
         check(integer(field(postRenderer, 59), 1) == 1, "native community post display style");
@@ -179,6 +181,30 @@ class Comments2019Check {
         postRenderer = field(field(reader(postBytes), 1), 62285947);
         ProtoReader image = field(field(postRenderer, 24), 120744665);
         check(string(field(field(image, 1), 1), 1).equals(post.image), "post image source");
+        image = field(field(field(field(reader(postBytes), 1), 62285947), 24), 120744665);
+        ProtoReader thumbs = field(image, 1);
+        ProtoReader thumb = field(thumbs, 1);
+        check(integer(thumb, 2) == 480, "landscape image width");
+        thumb = field(field(field(field(field(field(reader(postBytes), 1), 62285947), 24),
+                120744665), 1), 1);
+        check(integer(thumb, 3) == 270, "landscape image height");
+        image = field(field(field(field(reader(postBytes), 1), 62285947), 24), 120744665);
+        thumbs = field(image, 1);
+        field(thumbs, 1);
+        thumb = field(thumbs, 1);
+        check(integer(thumb, 2) == 1440, "full image width");
+        image = field(field(field(field(reader(postBytes), 1), 62285947), 24), 120744665);
+        thumbs = field(image, 1);
+        field(thumbs, 1);
+        thumb = field(thumbs, 1);
+        check(integer(thumb, 3) == 810, "full image height");
+        post.imageWidth = 270; post.imageHeight = 480;
+        image = field(field(field(field(reader(communityPost(post).toByteArray()), 1), 62285947), 24), 120744665);
+        thumb = field(field(image, 1), 1);
+        check(integer(thumb, 2) == 270, "portrait width");
+        image = field(field(field(field(reader(communityPost(post).toByteArray()), 1), 62285947), 24), 120744665);
+        thumb = field(field(image, 1), 1);
+        check(integer(thumb, 3) == 480, "portrait height");
         postRenderer = field(field(reader(postBytes), 1), 62285947);
         check(bool(postRenderer, 54), "native image viewer preserved");
         post.image = "";
@@ -195,6 +221,17 @@ class Comments2019Check {
                 "poll byline contains no demo label");
         postRenderer = field(field(reader(communityPost(post).toByteArray()), 1), 62285947);
         field(field(postRenderer, 24), 99391126);
+        YouTubeAuth.signed = false;
+        postRenderer = field(field(reader(communityPost(post).toByteArray()), 1), 62285947);
+        postButtons = field(field(postRenderer, 10), 66744747);
+        like = field(field(postButtons, 1), 79971800);
+        field(field(like, 7), 49706687);
+        postButtons = field(field(field(field(reader(communityPost(post).toByteArray()), 1),
+                62285947), 10), 66744747);
+        field(field(field(postButtons, 2), 65153809), 9);
+        postButtons = field(field(field(field(reader(communityPost(post).toByteArray()), 1),
+                62285947), 10), 66744747);
+        field(field(field(field(postButtons, 7), 79971800), 7), 49706687);
         modern = false;
         CLIENT_VERSION_FULL.set("15.33.34");
         postRenderer = field(field(reader(communityPost(post).toByteArray()), 1), 62285947);
@@ -203,6 +240,8 @@ class Comments2019Check {
         check(integer(field(postRenderer, 59), 1) == 1, "v15 native community post style");
         postRenderer = field(field(reader(communityPost(post).toByteArray()), 1), 62285947);
         field(field(postRenderer, 24), 99391126);
+        postRenderer = field(field(reader(communityPost(post).toByteArray()), 1), 62285947);
+        field(field(postRenderer, 10), 66744747);
         CLIENT_VERSION_FULL.set("15.33.35");
         check(!has(field(field(reader(communityPost(post).toByteArray()), 1), 62285947), 59),
                 "unverified clients keep their existing post style");

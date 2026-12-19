@@ -30,6 +30,12 @@ class DummyPollCheck {
         JSONObject put(String name, Object value) { values.put(name, value); return this; }
         JSONObject optJSONObject(String name) { return (JSONObject) values.get(name); }
         JSONArray optJSONArray(String name) { return (JSONArray) values.get(name); }
+        String optString(String name, String fallback) {
+            Object value = values.get(name); return value instanceof String ? (String) value : fallback;
+        }
+        int optInt(String name, int fallback) {
+            Object value = values.get(name); return value instanceof Number ? ((Number) value).intValue() : fallback;
+        }
         double optDouble(String name, double fallback) {
             Object value = values.get(name);
             return value instanceof Number ? ((Number) value).doubleValue() : fallback;
@@ -53,6 +59,7 @@ class DummyPollCheck {
     }
 """ + extract(channel, "    private static DummyPoll parseDemoPoll(") + "\n" + \
     extract(channel, "    private static double pollRatio(") + "\n" + \
+    extract(channel, "    private static JSONObject thumbnailAbout(") + "\n" + \
     extract(actions, "    static byte[] answer(String path,") + """
     static void check(boolean value, String message) {
         if (!value) throw new AssertionError(message);
@@ -110,6 +117,13 @@ class DummyPollCheck {
         return result;
     }
     public static void main(String[] args) throws Exception {
+        JSONObject portrait = new JSONObject().put("url", "portrait").put("width", 480).put("height", 720);
+        JSONObject large = new JSONObject().put("url", "large").put("width", 1440).put("height", 2160);
+        JSONObject images = new JSONObject().put("thumbnails", new JSONArray()
+                .put(new JSONObject().put("width", 480).put("height", 480)).put(portrait).put(large));
+        check(thumbnailAbout(images, 480) == portrait, "select valid portrait preview");
+        check(thumbnailAbout(images, 1440) == large, "select full resolution");
+        check(thumbnailAbout(new JSONObject(), 480) == null, "missing thumbnails");
         JSONObject first = new JSONObject().put("text", text("Yes"))
                 .put("voteRatioIfSelected", 0.71).put("voteRatioIfNotSelected", 0.69);
         JSONObject second = new JSONObject().put("text", text("No"))
