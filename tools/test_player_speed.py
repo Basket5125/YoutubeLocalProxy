@@ -51,8 +51,10 @@ class PlayerSpeedCheck {
                     supported = true;
                 } else if ((field >>> 3) == 97972894) {
                     ProtoReader speed = config.readMessage();
-                    check(speed.readTag() == 24 && speed.readBool() && !speed.hasMore(),
-                            "speed field 3 must be true");
+                    check(speed.readTag() == 24 && !speed.readBool(),
+                            "native speed unavailable flag must be false");
+                    check(speed.readTag() == 32 && speed.readBool() && !speed.hasMore(),
+                            "native speed field 4 must be true");
                     enabled = true;
                 } else {
                     config.skip(field);
@@ -61,6 +63,25 @@ class PlayerSpeedCheck {
         }
         check(supported == enabled, "both speed gates must be present");
         return supported;
+    }
+
+    static boolean hasVr(byte[] bytes) throws Exception {
+        ProtoReader root = new ProtoReader(bytes, 0, bytes.length);
+        while (root.hasMore()) {
+            int tag = root.readTag();
+            if ((tag >>> 3) != 15) { root.skip(tag); continue; }
+            ProtoReader config = root.readMessage();
+            while (config.hasMore()) {
+                int field = config.readTag();
+                if ((field >>> 3) != 103006635) { config.skip(field); continue; }
+                check((field & 7) == 2, "native VR configuration is a message");
+                ProtoReader vr = config.readMessage();
+                check(vr.readTag() == 8 && vr.readBool() && !vr.hasMore(),
+                        "native VR eligibility field 1");
+                return true;
+            }
+        }
+        return false;
     }
 
     public static void main(String[] args) throws Exception {
@@ -81,6 +102,9 @@ class PlayerSpeedCheck {
         AndroidPlayerProto.Root parsed = AndroidPlayerProto.Root.parseFrom(response);
         check(parsed.getPlayerconfigmsg(0).getPlaybackSpeed().hasEnabled()
                 && parsed.getPlayerconfigmsg(0).getPlaybackSpeed().getEnabled(), "parse speed");
+        check(parsed.getPlayerconfigmsg(0).getPlaybackSpeed().hasUnavailable()
+                && !parsed.getPlayerconfigmsg(0).getPlaybackSpeed().getUnavailable(),
+                "do not disable the native speed menu action");
         check(parsed.getPlayerconfigmsg(0).getMediaPlayer().hasPlaybackSpeedSupported()
                 && parsed.getPlayerconfigmsg(0).getMediaPlayer().getPlaybackSpeedSupported(),
                 "parse speed capability");
@@ -111,6 +135,22 @@ class PlayerSpeedCheck {
         spherical.formats.add(muxedQuality(720, "https://example.com/360"));
         spherical.formats.add(new StreamFormat(140, "https://example.com/audio", 0, 0,
                 "tiny", "", "audio/mp4"));
+        check(hasVr(player(spherical, 14)), "spherical video native Watch in VR");
+        check(AndroidPlayerProto.Root.parseFrom(player(spherical, 14)).getPlayerconfigmsg(0)
+                .getVr().getSupported(), "parse native VR eligibility");
+        spherical.isLiveContent = false;
+        byte[] vrAndSpeed = player(spherical, 14);
+        check(hasVr(vrAndSpeed) && hasSpeed(vrAndSpeed)
+                && AndroidPlayerProto.Root.parseFrom(vrAndSpeed).getPlayerconfigmsgCount() == 1,
+                "VR and speed coexist in one native player configuration");
+        spherical.isLiveContent = true;
+        check(hasVr(player(spherical, 14)) && !hasSpeed(player(spherical, 14)),
+                "live spherical videos keep VR without playback speed");
+        check(!hasVr(player(spherical, 12)) && !hasVr(player(spherical, 15)),
+                "other clients unchanged");
+        spherical.error = "unavailable";
+        check(!hasVr(player(spherical, 14)), "no VR menu for unavailable video");
+        spherical.error = "";
         AndroidPlayerProto.Root.PlayerFormats sphereFormats = AndroidPlayerProto.Root
                 .parseFrom(player(spherical, 14)).getFormats(0);
         check(sphereFormats.getNondashFormat(0).getProjectionType() == 2,
@@ -130,6 +170,7 @@ class PlayerSpeedCheck {
         check(AndroidPlayerProto.Root.parseFrom(player(spherical, 12)).getFormats(0)
                 .getNondashFormat(0).getProjectionType() == 0, "unverified older clients unchanged");
         spherical.isEquirectangular = false;
+        check(!hasVr(player(spherical, 14)), "ordinary video has no spherical VR menu");
         check(AndroidPlayerProto.Root.parseFrom(player(spherical, 14)).getFormats(0)
                 .getNondashFormat(0).getProjectionType() == 0, "ordinary video stays flat");
         check(!hasSpeed(player(info, 12)) && !hasSpeed(player(info, 15)), "other versions");

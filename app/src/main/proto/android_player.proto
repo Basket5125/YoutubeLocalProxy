@@ -237,9 +237,14 @@ message root {
         }
         mediaPlayerConfig mediaPlayer = 57825011;
         message playbackSpeedConfig {
-            optional bool enabled = 3;
+            optional bool unavailable = 3;
+            optional bool enabled = 4;
         }
         playbackSpeedConfig playbackSpeed = 97972894;
+        message vrConfig {
+            optional bool supported = 1;
+        }
+        vrConfig vr = 103006635;
         message mediaCommonConfig {
             message mediaustreamerrequestconfig {
                 bytes mediaustreamerrequestConfig = 4;

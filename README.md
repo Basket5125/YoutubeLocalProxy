@@ -454,8 +454,11 @@ stream per dubbed language and only the link says which is which (`xtags=acont=o
 `acont=dubbed:lang=pl`), so a Polish video is no longer played with its English AI dub.
 
 For version 14, non-live player responses experimentally enable the app's native playback speed
-selector. Its availability also depends on the client and device; it has not been verified on a
-device. Live videos and other client versions keep their existing behavior.
+selector in video settings and clear its "unavailable" flag. Compatible equirectangular 360 videos
+also receive the native "Watch in VR" eligibility setting. YouTube opens its built-in viewer;
+VR availability still requires a gyroscope and compatible playback support. Neither menu has
+been verified on a device. Live videos keep their existing speed behavior, and other client
+versions keep their existing settings.
 
 On versions 14 and 15, compatible video info cards are shown using the native card button and
 timed teaser when YouTube supplies card data. The cards are visual dummies: selecting a suggested

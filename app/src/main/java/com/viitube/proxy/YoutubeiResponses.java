@@ -3875,12 +3875,18 @@ final class YoutubeiResponses {
         }
 
         if (clientMajorVersion == 14 && info.error.isEmpty()
-                && !info.formats.isEmpty() && !info.isLiveContent) {
-            root.addPlayerconfigmsg(new AndroidPlayerProto.Root.PlayerConfig()
-                    .setMediaPlayer(new AndroidPlayerProto.Root.PlayerConfig.MediaPlayerConfig()
-                            .setPlaybackSpeedSupported(true))
-                    .setPlaybackSpeed(new AndroidPlayerProto.Root.PlayerConfig.PlaybackSpeedConfig()
-                            .setEnabled(true)));
+                && !info.formats.isEmpty() && (!info.isLiveContent || info.isEquirectangular)) {
+            AndroidPlayerProto.Root.PlayerConfig config = new AndroidPlayerProto.Root.PlayerConfig();
+            if (!info.isLiveContent) {
+                config.setMediaPlayer(new AndroidPlayerProto.Root.PlayerConfig.MediaPlayerConfig()
+                        .setPlaybackSpeedSupported(true));
+                config.setPlaybackSpeed(new AndroidPlayerProto.Root.PlayerConfig.PlaybackSpeedConfig()
+                        .setUnavailable(false).setEnabled(true));
+            }
+            if (info.isEquirectangular) {
+                config.setVr(new AndroidPlayerProto.Root.PlayerConfig.VrConfig().setSupported(true));
+            }
+            root.addPlayerconfigmsg(config);
         }
 
         if (!info.formats.isEmpty()) {
