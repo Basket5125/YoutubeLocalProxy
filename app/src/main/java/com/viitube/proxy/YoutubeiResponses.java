@@ -745,6 +745,7 @@ final class YoutubeiResponses {
     static final class HomeExtras {
         List<String> topics = new java.util.ArrayList<String>();
         String selectedTopic = "";
+        boolean showHomeShortcuts = true;
         /** The subscriptions feed (Subscriptions tab, channel shelves of Home). */
         List<InnertubeEndpoint.Video> subscriptionVideos = new java.util.ArrayList<InnertubeEndpoint.Video>();
         /** {id, name, avatar} of the subscribed channels: the bar over Subscriptions. */
@@ -790,9 +791,11 @@ final class YoutubeiResponses {
                             new VideoListProto.ItemSectionRenderer.IcsContents().addMessage(
                                     new VideoListProto.MessageRenderer().setText(browseRuns(tr("No videos found"))))));
                 }
-                homeTab.getTabRender(0).getContentsEntry(0).getContentArray(0)
-                        .addC(homeShortcuts())
-                        .addC(feed);
+                if (extras.showHomeShortcuts) {
+                    homeTab.getTabRender(0).getContentsEntry(0).getContentArray(0)
+                            .addC(homeShortcuts());
+                }
+                homeTab.getTabRender(0).getContentsEntry(0).getContentArray(0).addC(feed);
             }
             tabs.addTab(homeTab);
             return finishBrowse(root, tabs, null);

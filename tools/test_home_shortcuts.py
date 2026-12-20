@@ -37,13 +37,20 @@ class HomeShortcutsCheck {
     static String tr(String s) { return s; }
     static class InnertubeEndpoint {
         static String searched = "";
+        static boolean fail = false;
+        static boolean empty = false;
         static class SearchPage { List<Video> videos = new ArrayList<>(); }
+        static List<Video> recentlyUploaded(int count, Config config) throws Exception {
+            if (fail) throw new Exception("search unavailable");
+            searched = "recent";
+            return Arrays.asList(new Video("recent"));
+        }
         static SearchPage searchPage(String query, int start, int count, Config config, Context context)
                 throws Exception {
-            if (query.equals("Failure")) throw new Exception("search unavailable");
+            if (fail) throw new Exception("search unavailable");
             searched = query;
             SearchPage page = new SearchPage();
-            if (!query.equals("Empty")) page.videos.add(new Video("filtered"));
+            if (!empty) page.videos.add(new Video("filtered"));
             return page;
         }
         static class Video {
@@ -54,6 +61,7 @@ class HomeShortcutsCheck {
     static class HomeExtras {
         List<String> topics = new ArrayList<>();
         String selectedTopic = "";
+        boolean showHomeShortcuts = true;
         List<InnertubeEndpoint.Video> subscriptionVideos = new ArrayList<>();
         List<String[]> channels = new ArrayList<>();
     }
@@ -71,7 +79,13 @@ class HomeShortcutsCheck {
         static boolean signedIn() { return false; }
         static String accountName() { return ""; }
     }
-    static class Config {}
+    static class Config {
+        static boolean shortcuts = true;
+        boolean getBool(String key, boolean fallback) {
+            check(key.equals("home_music_originals") && fallback, "shortcut setting and default");
+            return shortcuts;
+        }
+    }
     static class Context {}
     static class Request {
         String params;
@@ -135,7 +149,6 @@ class HomeShortcutsCheck {
     extract("    private static byte[] homeTopicChip("),
     extract("    private static VideoListProto.Root.ResponseBody.SingleColumnBrowseResultsRenderer.Tabs.TabRenderer\n            .ContentEntry.ContentData.ContentActualData homeShortcuts()"),
     extract("    private static byte[] homeShortcutButton("),
-    extract_endpoint("    private static boolean validHomeTopic("),
     extract_endpoint("    private static YoutubeiResponses.HomeExtras homeTopicExtras("),
 )) + """
     static byte[] routedTopic(String id, Request request) throws Exception {
@@ -189,7 +202,7 @@ class HomeShortcutsCheck {
         for (boolean signedIn : new boolean[]{true, false}) {
             for (int version : new int[]{13, 14, 15}) {
                 client2019 = version == 14;
-                HomeExtras extras = homeTopicExtras(Arrays.asList("Space", "Music"), "");
+                HomeExtras extras = homeTopicExtras("", new Config());
                 byte[] result = home(version, videos, videos, 0, Collections.emptyMap(), signedIn, extras);
                 var tab = VideoListProto.Root.parseFrom(result).getContents(0).getBrowseData(0)
                         .getTab(0).getTabRender(0).getContentsEntry(0).getContentArray(0);
@@ -240,33 +253,34 @@ class HomeShortcutsCheck {
                         .equals("/channel/UCqVDpXKLmKeBU_yyt_QkItQ"), "Originals channel navigation");
                 byte[] cloud = tab.getC(0).getChipCloud();
                 byte[] all = field(field(cloud, 1), 91394224);
-                byte[] space = field(field(cloud, 1, 1), 91394224);
+                byte[] baking = field(field(cloud, 1, 1), 91394224);
                 check(integer(cloud, 5) == 1 && integer(field(all, 1), 1) == 6, "native scrolling filter backdrop");
-                check(integer(all, 9) == 1 && integer(space, 9) == 0, "All selected by default");
+                check(integer(all, 9) == 1 && integer(baking, 9) == 0, "All selected by default");
                 var allNavigation = VideoListProto.BrowseNavigation.parseFrom(field(all, 3));
                 check(allNavigation.getData().getBrowseId().equals("FEwhat_to_watch")
                         && allNavigation.getData().getParams().isEmpty(), "All restores Home");
-                var spaceNavigation = VideoListProto.BrowseNavigation.parseFrom(field(space, 3));
-                check(spaceNavigation.getData().getParams().equals("vtphome:Space"), "topic filter endpoint");
+                var bakingNavigation = VideoListProto.BrowseNavigation.parseFrom(field(baking, 3));
+                check(bakingNavigation.getData().getParams().equals("vtphome:Baking"), "topic filter endpoint");
                 check(Arrays.equals(tab.getC(0).toByteArray(), VideoListProto.Root.ResponseBody
                         .SingleColumnBrowseResultsRenderer.Tabs.TabRenderer.ContentEntry.ContentData.ContentActualData
                         .parseFrom(tab.getC(0).toByteArray()).toByteArray()), "chip cloud round trip");
             }
         }
-        HomeExtras selected = homeTopicExtras(Arrays.asList("Space", "Space", "Music", " bad", ""), "Science");
-        check(selected.topics.equals(Arrays.asList("Space", "Music", "Gaming", "News", "Movies", "Science")),
-                "deduplicate topics and preserve selected topic after history changes");
+        HomeExtras selected = homeTopicExtras("Movies", new Config());
+        check(selected.topics.equals(Arrays.asList("Baking", "DIY Projects", "Recently Uploaded",
+                "Music", "Gaming", "News", "Movies")), "fixed ordered topics without search history");
         byte[] selectedCloud = homeTopics(selected).getChipCloud();
         check(integer(field(field(selectedCloud, 1), 91394224), 9) == 0
-                && integer(field(field(selectedCloud, 1, 6), 91394224), 9) == 1, "selected topic chip");
-        check(validHomeTopic("Space") && validHomeTopic("宇宙")
-                && !validHomeTopic("") && !validHomeTopic(" Space") && !validHomeTopic("x\\n")
-                && !validHomeTopic("x".repeat(81)), "topic validation");
-        check(homeTopics(homeTopicExtras(Collections.emptyList(), "")).getChipCloud() != null,
-                "fallback topics without local history");
+                && integer(field(field(selectedCloud, 1, 7), 91394224), 9) == 1, "selected topic chip");
+        String[] labels = {"All", "Baking", "DIY Projects", "Recently Uploaded", "Music", "Gaming", "News", "Movies"};
+        for (int i = 0; i < labels.length; i++) {
+            byte[] chip = field(field(selectedCloud, 1, i), 91394224);
+            check(stringField(field(field(chip, 2), 1), 1).equals(labels[i]), "chip order and label");
+        }
+        check(field(selectedCloud, 1, labels.length) == null, "no search-history chips");
         client2019 = true;
-        byte[] filtered = routedTopic("FEwhat_to_watch", new Request("vtphome:Space"));
-        check(InnertubeEndpoint.searched.equals("Space"), "topic selection actually searches");
+        byte[] filtered = routedTopic("FEwhat_to_watch", new Request("vtphome:Baking"));
+        check(InnertubeEndpoint.searched.equals("Baking"), "topic selection actually searches");
         var filteredData = VideoListProto.Root.parseFrom(filtered).getContents(0).getBrowseData(0)
                 .getTab(0).getTabRender(0).getContentsEntry(0).getContentArray(0);
         check(filteredData.getC(2).getSection(0).getIcsContent(0).getVideo(0).getVideoId().equals("filtered"),
@@ -274,24 +288,47 @@ class HomeShortcutsCheck {
         check(integer(field(field(filteredData.getC(0).getChipCloud(), 1, 1), 91394224), 9) == 1,
                 "routed selection survives response");
         InnertubeEndpoint.searched = "";
-        check(Arrays.equals(filtered, routedTopic("FEwhat_to_watch", new Request("vtphome:Space")))
+        check(Arrays.equals(filtered, routedTopic("FEwhat_to_watch", new Request("vtphome:Baking")))
                 && InnertubeEndpoint.searched.isEmpty(), "topic-specific cache");
         routedTopic("FEwhat_to_watch", new Request("vtphome:Music"));
         check(InnertubeEndpoint.searched.equals("Music"), "different topic does not reuse cache");
-        check(routedTopic("FEtrending", new Request("vtphome:Space")) == null
+        routedTopic("FEwhat_to_watch", new Request("vtphome:Recently Uploaded"));
+        check(InnertubeEndpoint.searched.equals("recent"), "recent uses upload-date sorting");
+        Config.shortcuts = false;
+        var noShortcuts = VideoListProto.Root.parseFrom(routedTopic("FEwhat_to_watch", new Request("vtphome:Baking")))
+                .getContents(0).getBrowseData(0).getTab(0).getTabRender(0).getContentsEntry(0).getContentArray(0);
+        check(noShortcuts.getCCount() == 2 && noShortcuts.getC(1).getSectionCount() == 1,
+                "disabled row removed from filtered Home including cached responses");
+        var plain = VideoListProto.Root.parseFrom(home(14, videos, videos, 0, Collections.emptyMap(),
+                false, homeTopicExtras("", new Config()))).getContents(0).getBrowseData(0)
+                .getTab(0).getTabRender(0).getContentsEntry(0).getContentArray(0);
+        check(plain.getCCount() == 2 && plain.getC(0).getChipCloud() != null, "disabled row leaves chips and feed");
+        Config.shortcuts = true;
+        var restored = VideoListProto.Root.parseFrom(routedTopic("FEwhat_to_watch", new Request("vtphome:Baking")))
+                .getContents(0).getBrowseData(0).getTab(0).getTabRender(0).getContentsEntry(0).getContentArray(0);
+        check(restored.getCCount() == 3 && restored.getC(1).getSection(0).getIcsContent(0)
+                .getHorizontalButtons() != null, "re-enabled row restored from correct cache");
+        check(routedTopic("FEtrending", new Request("vtphome:Baking")) == null
                 && routedTopic("FEwhat_to_watch", new Request("")) == null, "Home-only routing and All");
         client2019 = false;
-        check(routedTopic("FEwhat_to_watch", new Request("vtphome:Space")) == null, "other clients unchanged");
+        check(routedTopic("FEwhat_to_watch", new Request("vtphome:Baking")) == null, "other clients unchanged");
         client2019 = true;
         try {
             routedTopic("FEwhat_to_watch", new Request("vtphome:"));
             throw new AssertionError("invalid topic accepted");
         } catch (IllegalArgumentException expected) {}
         try {
-            routedTopic("FEwhat_to_watch", new Request("vtphome:Failure"));
+            routedTopic("FEwhat_to_watch", new Request("vtphome:Space"));
+            throw new AssertionError("historical search accepted");
+        } catch (IllegalArgumentException expected) {}
+        InnertubeEndpoint.fail = true;
+        try {
+            routedTopic("FEwhat_to_watch", new Request("vtphome:DIY Projects"));
             throw new AssertionError("search failure swallowed");
         } catch (Exception expected) { check(expected.getMessage().equals("search unavailable"), "surface errors"); }
-        var emptyData = VideoListProto.Root.parseFrom(routedTopic("FEwhat_to_watch", new Request("vtphome:Empty")))
+        InnertubeEndpoint.fail = false;
+        InnertubeEndpoint.empty = true;
+        var emptyData = VideoListProto.Root.parseFrom(routedTopic("FEwhat_to_watch", new Request("vtphome:DIY Projects")))
                 .getContents(0).getBrowseData(0).getTab(0).getTabRender(0).getContentsEntry(0).getContentArray(0);
         check(emptyData.getC(2).getSection(0).getIcsContent(0).getMessage(0)
                 .getText().getRun(0).getText().equals("No videos found"), "native empty state");
@@ -299,7 +336,7 @@ class HomeShortcutsCheck {
 }
 """
 
-assert endpoint.count('YoutubeiResponses.isClient143853() ? "_controls3_" + homeTopics.topics.hashCode() : ""') == 2
+assert endpoint.count('YoutubeiResponses.isClient143853() ? "_controls4_" + homeTopics.showHomeShortcuts : ""') == 2
 with tempfile.TemporaryDirectory() as directory:
     directory = Path(directory)
     test = directory / "HomeShortcutsCheck.java"

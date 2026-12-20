@@ -14,18 +14,19 @@ categories = source[source.index("    private void categories("):
 
 java = """
 import android.widget.*;
+import java.util.*;
 class SettingsActivity {
     static final String PLAYBACK = "", WATCH = "", DATA = "", STORAGE = "";
     static class InstanceWatcher { void update() {} }
     static class Config {
-        boolean value;
-        boolean saved;
+        Map<String, Boolean> values = new HashMap<>();
+        Map<String, Boolean> saved = new HashMap<>();
         boolean fail;
-        void setBool(String key, boolean value) { this.value = value; }
-        boolean getBool(String key, boolean fallback) { return value; }
+        void setBool(String key, boolean value) { values.put(key, value); }
+        boolean getBool(String key, boolean fallback) { return values.getOrDefault(key, fallback); }
         void save() throws java.io.IOException {
             if (fail) throw new java.io.IOException();
-            saved = value;
+            saved = new HashMap<>(values);
         }
     }
     Config config = new Config();
@@ -38,17 +39,31 @@ class SettingsActivity {
         LinearLayout screen = new LinearLayout();
         activity.categories(screen);
         CheckBox checkbox = (CheckBox) screen.last;
+        CheckBox home = (CheckBox) screen.views.get(1);
+        if (!home.checked) throw new AssertionError("home shortcuts enabled by default");
+        home.setChecked(false);
+        if (activity.config.getBool("home_music_originals", true)
+                || activity.config.saved.get("home_music_originals"))
+            throw new AssertionError("disabled home shortcut setting was not saved");
+        activity.config.fail = true;
+        home.setChecked(true);
+        if (home.checked || activity.config.getBool("home_music_originals", true))
+            throw new AssertionError("failed home setting save must restore previous setting");
+        activity.config.fail = false;
         if (checkbox.checked) throw new AssertionError("disabled by default");
         checkbox.setChecked(true);
-        if (!activity.config.value || !activity.config.saved)
+        if (!activity.config.getBool("second_create_menu", false)
+                || !activity.config.saved.get("second_create_menu"))
             throw new AssertionError("enabled setting was not saved");
         activity.config.fail = true;
         checkbox.setChecked(false);
-        if (!checkbox.checked || !activity.config.value || !activity.config.saved)
+        if (!checkbox.checked || !activity.config.getBool("second_create_menu", false)
+                || !activity.config.saved.get("second_create_menu"))
             throw new AssertionError("failed save must restore previous setting");
         activity.config.fail = false;
+        screen.views.clear();
         activity.categories(screen);
-        if (!((CheckBox) screen.last).checked)
+        if (!((CheckBox) screen.last).checked || ((CheckBox) screen.views.get(1)).checked)
             throw new AssertionError("saved setting was not restored");
     }
 }
@@ -85,7 +100,8 @@ public class CheckBox extends CompoundButton {
     "android/widget/LinearLayout.java": """package android.widget;
 public class LinearLayout {
     public Object last;
-    public void addView(Object view) { last = view; }
+    public java.util.List<Object> views = new java.util.ArrayList<Object>();
+    public void addView(Object view) { last = view; views.add(view); }
 }
 """,
     "android/widget/TextView.java": """package android.widget;

@@ -106,21 +106,23 @@ public class SettingsActivity extends Activity {
         }
     }
 
-    private static final class CreateMenuWatcher
+    private static final class SettingWatcher
             implements android.widget.CompoundButton.OnCheckedChangeListener {
         private final SettingsActivity activity;
+        private final String key;
 
-        CreateMenuWatcher(SettingsActivity activity) {
+        SettingWatcher(SettingsActivity activity, String key) {
             this.activity = activity;
+            this.key = key;
         }
 
         @Override
         public void onCheckedChanged(android.widget.CompoundButton button, boolean checked) {
-            activity.config.setBool("second_create_menu", checked);
+            activity.config.setBool(key, checked);
             try {
                 activity.config.save();
             } catch (java.io.IOException e) {
-                activity.config.setBool("second_create_menu", !checked);
+                activity.config.setBool(key, !checked);
                 button.setOnCheckedChangeListener(null);
                 button.setChecked(!checked);
                 button.setOnCheckedChangeListener(this);
@@ -293,10 +295,15 @@ public class SettingsActivity extends Activity {
                 "Where the feeds and the video details come from.");
         row(screen, STORAGE, "Storage", android.R.drawable.ic_menu_delete,
                 "What the proxy keeps on this phone.");
+        CheckBox homeShortcuts = new CheckBox(this);
+        homeShortcuts.setText("Add the Music app and Originals button in homepage");
+        homeShortcuts.setChecked(config.getBool("home_music_originals", true));
+        homeShortcuts.setOnCheckedChangeListener(new SettingWatcher(this, "home_music_originals"));
+        screen.addView(homeShortcuts);
         CheckBox createMenu = new CheckBox(this);
         createMenu.setText("Use the second version of create menu");
         createMenu.setChecked(config.getBool("second_create_menu", false));
-        createMenu.setOnCheckedChangeListener(new CreateMenuWatcher(this));
+        createMenu.setOnCheckedChangeListener(new SettingWatcher(this, "second_create_menu"));
         screen.addView(createMenu);
     }
 

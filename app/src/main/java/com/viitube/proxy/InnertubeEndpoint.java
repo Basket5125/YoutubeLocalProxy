@@ -489,6 +489,11 @@ public class InnertubeEndpoint implements Endpoint {
         long total;
     }
 
+    static List<Video> recentlyUploaded(int limit, Config config) throws Exception {
+        JSONObject response = post("search", context(config).put("query", "").put("params", "CAI="), config);
+        return collectVideos(response, limit);
+    }
+
     /**
      * Results {@code startIndex} (1-based) to {@code startIndex + limit - 1} of a search. Pages
      * already loaded are reused and the following page is prefetched in the background.
