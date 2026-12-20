@@ -62,8 +62,20 @@ class HomeShortcutsCheck {
         List<String> topics = new ArrayList<>();
         String selectedTopic = "";
         boolean showHomeShortcuts = true;
+        List<ChannelEndpoint.Post> posts = new ArrayList<>();
         List<InnertubeEndpoint.Video> subscriptionVideos = new ArrayList<>();
         List<String[]> channels = new ArrayList<>();
+    }
+    static class ChannelEndpoint { static class Post {} }
+    static class HomePosts {
+        List<ChannelEndpoint.Post> items = Collections.emptyList();
+        boolean complete = true;
+    }
+    static HomePosts homePosts(List<InnertubeEndpoint.Video> videos, Config config) {
+        return new HomePosts();
+    }
+    static VideoListProto.CommunityPostThreadRenderer communityPost(ChannelEndpoint.Post post) {
+        return new VideoListProto.CommunityPostThreadRenderer();
     }
     static class YoutubeiResponses {
         static final String HOME_TOPIC_PARAMS = HomeShortcutsCheck.HOME_TOPIC_PARAMS;
@@ -145,6 +157,7 @@ class HomeShortcutsCheck {
     extract("    private static VideoListProto.Root.HeaderRender textHeader("),
     extract("    private static VideoListProto.AccountTabLink browseLink("),
     extract("    static byte[] home(int clientMajorVersion,"),
+    extract("    private static VideoListProto.Root.ResponseBody.SingleColumnBrowseResultsRenderer.Tabs.TabRenderer\n            .ContentEntry.ContentData.ContentActualData homeVideoSections("),
     extract("    private static VideoListProto.Root.ResponseBody.SingleColumnBrowseResultsRenderer.Tabs.TabRenderer\n            .ContentEntry.ContentData.ContentActualData homeTopics("),
     extract("    private static byte[] homeTopicChip("),
     extract("    private static VideoListProto.Root.ResponseBody.SingleColumnBrowseResultsRenderer.Tabs.TabRenderer\n            .ContentEntry.ContentData.ContentActualData homeShortcuts()"),
@@ -279,6 +292,31 @@ class HomeShortcutsCheck {
         }
         check(field(selectedCloud, 1, labels.length) == null, "no search-history chips");
         client2019 = true;
+        List<InnertubeEndpoint.Video> many = Arrays.asList(
+                new InnertubeEndpoint.Video("1"), new InnertubeEndpoint.Video("2"),
+                new InnertubeEndpoint.Video("3"), new InnertubeEndpoint.Video("4"),
+                new InnertubeEndpoint.Video("5"), new InnertubeEndpoint.Video("6"),
+                new InnertubeEndpoint.Video("7"));
+        HomeExtras withPosts = homeTopicExtras("", new Config());
+        withPosts.posts.add(new ChannelEndpoint.Post());
+        withPosts.posts.add(new ChannelEndpoint.Post());
+        withPosts.posts.add(new ChannelEndpoint.Post());
+        var mixed = VideoListProto.Root.parseFrom(home(14, many, many, 0, Collections.emptyMap(),
+                false, withPosts)).getContents(0).getBrowseData(0).getTab(0).getTabRender(0)
+                .getContentsEntry(0).getContentArray(0).getC(2);
+        check(mixed.getSectionCount() == 9, "one post after every three videos");
+        for (int i = 0; i < 9; i++) {
+            var item = mixed.getSection(i).getIcsContent(0);
+            if (i == 3 || i == 7) check(item.getPostCount() == 1, "native post position");
+            else check(item.getVideoCount() == 1, "video order preserved around posts");
+        }
+        withPosts.posts.clear();
+        withPosts.posts.add(new ChannelEndpoint.Post());
+        mixed = VideoListProto.Root.parseFrom(home(14, many, many, 0, Collections.emptyMap(),
+                false, withPosts)).getContents(0).getBrowseData(0).getTab(0).getTabRender(0)
+                .getContentsEntry(0).getContentArray(0).getC(2);
+        check(mixed.getSectionCount() == 8 && mixed.getSection(3).getIcsContent(0).getPostCount() == 1,
+                "remaining videos retained when posts run out");
         byte[] filtered = routedTopic("FEwhat_to_watch", new Request("vtphome:Baking"));
         check(InnertubeEndpoint.searched.equals("Baking"), "topic selection actually searches");
         var filteredData = VideoListProto.Root.parseFrom(filtered).getContents(0).getBrowseData(0)
@@ -336,7 +374,7 @@ class HomeShortcutsCheck {
 }
 """
 
-assert endpoint.count('YoutubeiResponses.isClient143853() ? "_controls4_" + homeTopics.showHomeShortcuts : ""') == 2
+assert endpoint.count('YoutubeiResponses.isClient143853() ? "_controls5posts_" + homeTopics.showHomeShortcuts : ""') == 2
 with tempfile.TemporaryDirectory() as directory:
     directory = Path(directory)
     test = directory / "HomeShortcutsCheck.java"

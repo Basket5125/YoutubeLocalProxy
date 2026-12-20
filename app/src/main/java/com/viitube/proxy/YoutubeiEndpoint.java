@@ -864,7 +864,7 @@ public class YoutubeiEndpoint implements Endpoint {
             YoutubeiResponses.HomeExtras extras = homeTopicExtras(topic, config);
             if (!extras.topics.contains(topic)) throw new IllegalArgumentException("Invalid Home topic");
             String key = "home_topic_" + gl + "_" + topic + "_" + extras.topics.hashCode()
-                    + "_" + YouTubeAuth.accountName().hashCode() + "_v3_"
+                    + "_" + YouTubeAuth.accountName().hashCode() + "_v4posts_"
                     + extras.showHomeShortcuts + feedCardCacheSuffix();
             byte[] cached = cached(context, key, PROFILE_MAX_AGE_MS);
             if (cached != null) return protobuf(YoutubeiResponses.homeWithInboxBadge(
@@ -872,9 +872,11 @@ public class YoutubeiEndpoint implements Endpoint {
             List<InnertubeEndpoint.Video> videos = "Recently Uploaded".equals(topic)
                     ? InnertubeEndpoint.recentlyUploaded(30, config)
                     : InnertubeEndpoint.searchPage(topic, 1, 30, config, context).videos;
+            HomePosts posts = homePosts(videos, config);
+            extras.posts = posts.items;
             byte[] answer = YoutubeiResponses.home(version, videos, videos, now,
                     feedAvatars(videos, config), YouTubeAuth.signedIn(), extras);
-            if (!videos.isEmpty()) store(context, key, answer);
+            if (!videos.isEmpty() && posts.complete) store(context, key, answer);
             return protobuf(YoutubeiResponses.homeWithInboxBadge(answer, version, YouTubeAuth.signedIn()));
         }
         YoutubeiResponses.HomeExtras homeTopics = YoutubeiResponses.isClient143853()
@@ -883,7 +885,7 @@ public class YoutubeiEndpoint implements Endpoint {
         if (id.startsWith("FEwhat_to_watch") && YouTubeAuth.signedIn()) {
             // Signed in: the account's own recommendations, as youtube.com shows them.
             String key = "home_account_" + Integer.toHexString(YouTubeAuth.accountName().hashCode()) + "_t7" + (version >= YoutubeiResponses.PIVOT_BAR_VERSION ? "v12" : version >= 11 ? "v11" : "v10") + feedCardCacheSuffix()
-                    + (YoutubeiResponses.isClient143853() ? "_controls4_" + homeTopics.showHomeShortcuts : "");
+                    + (YoutubeiResponses.isClient143853() ? "_controls5posts_" + homeTopics.showHomeShortcuts : "");
             byte[] cached = cached(context, key, POPULAR_MAX_AGE_MS);
             if (cached != null) return protobuf(YoutubeiResponses.homeWithInboxBadge(cached, version, true));
             final Config cfg = config;
@@ -959,9 +961,11 @@ public class YoutubeiEndpoint implements Endpoint {
                 }
                 List<InnertubeEndpoint.Video> all = new ArrayList<InnertubeEndpoint.Video>(home);
                 all.addAll(extras.subscriptionVideos);
+                HomePosts posts = YoutubeiResponses.isClient143853() ? homePosts(home, config) : new HomePosts();
+                extras.posts = posts.items;
                 byte[] answer = YoutubeiResponses.home(version, home, second, now,
                         feedAvatars(all, config), true, extras);
-                store(context, key, answer);
+                if (posts.complete) store(context, key, answer);
                 return protobuf(YoutubeiResponses.homeWithInboxBadge(answer, version, true));
             }
         }
@@ -970,7 +974,7 @@ public class YoutubeiEndpoint implements Endpoint {
             String key = "home_" + gl + "_t7"
                     + (version >= YoutubeiResponses.PIVOT_BAR_VERSION ? "v12" : v11 ? "v11" : "v10")
                     + feedCardCacheSuffix()
-                    + (YoutubeiResponses.isClient143853() ? "_controls4_" + homeTopics.showHomeShortcuts : "");
+                    + (YoutubeiResponses.isClient143853() ? "_controls5posts_" + homeTopics.showHomeShortcuts : "");
             TasteProfile taste = TasteProfile.get(context);
             // Once this phone has searched for a few things, the home feed is built out of them
             // instead of the plain chart, the way the apps of today fill theirs from an account.
@@ -984,9 +988,11 @@ public class YoutubeiEndpoint implements Endpoint {
             // Version 11 apps show the same chart as Trending; older apps have a Music tab.
             List<InnertubeEndpoint.Video> second = v11 ? home : popular(gl, "Music", 20, config);
             YoutubeiResponses.HomeExtras signedOut = homeTopics;
+            HomePosts posts = YoutubeiResponses.isClient143853() ? homePosts(home, config) : new HomePosts();
+            signedOut.posts = posts.items;
             byte[] answer = YoutubeiResponses.home(version, home, second, now,
                     feedAvatars(home, config), false, signedOut);
-            if (!home.isEmpty()) store(context, key, answer);
+            if (!home.isEmpty() && posts.complete) store(context, key, answer);
             return protobuf(YoutubeiResponses.homeWithInboxBadge(
                     answer, version, YouTubeAuth.signedIn()));
         }
@@ -1315,6 +1321,68 @@ public class YoutubeiEndpoint implements Endpoint {
 
     /** Reading the next page of a list ahead; dropped when the phone has better things to do. */
     private static final ExecutorService PREFETCHERS = MemoryBudget.prefetchPool("youtubei-ahead");
+
+    private static final class HomePosts {
+        final List<ChannelEndpoint.Post> items = new ArrayList<ChannelEndpoint.Post>();
+        boolean complete = true;
+    }
+
+    private static HomePosts homePosts(List<InnertubeEndpoint.Video> videos, Config config) {
+        int limit = videos.size() / 3;
+        HomePosts result = new HomePosts();
+        if (limit == 0) return result;
+        java.util.Set<String> channels = new java.util.LinkedHashSet<String>();
+        for (InnertubeEndpoint.Video video : videos) {
+            if (video.channelId != null && video.channelId.matches("UC[A-Za-z0-9_-]{22}")) {
+                channels.add(video.channelId);
+            }
+            if (channels.size() == 10) break;
+        }
+        final boolean anonymous = !YouTubeAuth.signedIn();
+        List<Future<List<ChannelEndpoint.Post>>> pending = new ArrayList<Future<List<ChannelEndpoint.Post>>>();
+        for (final String channelId : channels) {
+            pending.add(LOADERS.submit(new Callable<List<ChannelEndpoint.Post>>() {
+                public List<ChannelEndpoint.Post> call() throws Exception {
+                    try {
+                        YouTubeAuth.setAnonymous(anonymous);
+                        ChannelEndpoint.Posts posts = ChannelEndpoint.communityPage(channelId, 1, config);
+                        synchronized (posts) {
+                            return new ArrayList<ChannelEndpoint.Post>(posts.posts);
+                        }
+                    } finally {
+                        YouTubeAuth.setAnonymous(false);
+                    }
+                }
+            }));
+        }
+        long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(4);
+        List<List<ChannelEndpoint.Post>> pages = new ArrayList<List<ChannelEndpoint.Post>>();
+        for (Future<List<ChannelEndpoint.Post>> future : pending) {
+            try {
+                long remaining = Math.max(0, deadline - System.nanoTime());
+                pages.add(future.get(remaining, TimeUnit.NANOSECONDS));
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                result.complete = false;
+                break;
+            } catch (Exception e) {
+                result.complete = false;
+                android.util.Log.i(TAG, "Home community posts unavailable: " + e);
+            }
+        }
+        java.util.Set<String> seen = new java.util.HashSet<String>();
+        for (int row = 0; result.items.size() < limit; row++) {
+            boolean more = false;
+            for (List<ChannelEndpoint.Post> page : pages) {
+                if (row >= page.size()) continue;
+                more = true;
+                ChannelEndpoint.Post post = page.get(row);
+                if ((post.id.isEmpty() || seen.add(post.id)) && result.items.size() < limit) result.items.add(post);
+            }
+            if (!more) break;
+        }
+        return result;
+    }
 
 
     /** The posts of a channel's Community tab. */

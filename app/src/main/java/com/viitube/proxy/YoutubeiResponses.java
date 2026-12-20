@@ -750,6 +750,7 @@ final class YoutubeiResponses {
         List<String> topics = new java.util.ArrayList<String>();
         String selectedTopic = "";
         boolean showHomeShortcuts = true;
+        List<ChannelEndpoint.Post> posts = new java.util.ArrayList<ChannelEndpoint.Post>();
         /** The subscriptions feed (Subscriptions tab, channel shelves of Home). */
         List<InnertubeEndpoint.Video> subscriptionVideos = new java.util.ArrayList<InnertubeEndpoint.Video>();
         /** {id, name, avatar} of the subscribed channels: the bar over Subscriptions. */
@@ -789,7 +790,7 @@ final class YoutubeiResponses {
                             ? homeTopics(extras) : videoSections(home, now, true, avatars));
             if (isClient143853()) {
                 VideoListProto.Root.ResponseBody.SingleColumnBrowseResultsRenderer.Tabs.TabRenderer
-                        .ContentEntry.ContentData.ContentActualData feed = videoSections(home, now, true, avatars);
+                        .ContentEntry.ContentData.ContentActualData feed = homeVideoSections(home, now, avatars, extras.posts);
                 if (home.isEmpty() && !extras.selectedTopic.isEmpty()) {
                     feed.addSection(new VideoListProto.ItemSectionRenderer().addIcsContent(
                             new VideoListProto.ItemSectionRenderer.IcsContents().addMessage(
@@ -833,6 +834,25 @@ final class YoutubeiResponses {
                                 .addText(browseRuns("Account")))));
         tabs.addTab(tab("FEaccount", "Account", false, 69, account));
         return finishBrowse(root, tabs, textHeader("YouTube"));
+    }
+
+    private static VideoListProto.Root.ResponseBody.SingleColumnBrowseResultsRenderer.Tabs.TabRenderer
+            .ContentEntry.ContentData.ContentActualData homeVideoSections(
+                    List<InnertubeEndpoint.Video> videos, long now, java.util.Map<String, String> avatars,
+                    List<ChannelEndpoint.Post> posts) {
+        VideoListProto.Root.ResponseBody.SingleColumnBrowseResultsRenderer.Tabs.TabRenderer
+                .ContentEntry.ContentData.ContentActualData videoContent = videoSections(videos, now, true, avatars);
+        VideoListProto.Root.ResponseBody.SingleColumnBrowseResultsRenderer.Tabs.TabRenderer
+                .ContentEntry.ContentData.ContentActualData content = tabContent();
+        int nextPost = 0;
+        for (int i = 0; i < videoContent.getSectionCount(); i++) {
+            content.addSection(videoContent.getSection(i));
+            if ((i + 1) % 3 == 0 && nextPost < posts.size()) {
+                content.addSection(new VideoListProto.ItemSectionRenderer().addIcsContent(
+                        new VideoListProto.ItemSectionRenderer.IcsContents().addPost(communityPost(posts.get(nextPost++)))));
+            }
+        }
+        return content;
     }
 
     private static VideoListProto.Root.ResponseBody.SingleColumnBrowseResultsRenderer.Tabs.TabRenderer

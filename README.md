@@ -674,6 +674,9 @@ its related videos along, and the chart fills the rest. The sources take turns, 
 not one search followed by another, and it is kept for fifteen minutes under a key that changes
 with every new search. **Clear cache** forgets it and the feed goes back to the plain chart.
 
+On YouTube 14.38.53, Home also places native community posts from channels in the feed after
+every three videos, when posts are available. This does not change other feeds.
+
 ## The proof-of-origin token
 
 YouTube serves the first minute of a video to a client it cannot place, and the whole of it to
