@@ -121,7 +121,8 @@ class CreatorShelfCheck {
         InnertubeEndpoint.Video one = new InnertubeEndpoint.Video("aaaaaaaaaaa", "One");
         InnertubeEndpoint.Video two = new InnertubeEndpoint.Video("bbbbbbbbbbb", "Two");
         InnertubeEndpoint.Video three = new InnertubeEndpoint.Video("ccccccccccc", "Three");
-        List<InnertubeEndpoint.Video> trending = Arrays.asList(one, two, three);
+        InnertubeEndpoint.Video four = new InnertubeEndpoint.Video("fffffffffff", "Four");
+        List<InnertubeEndpoint.Video> trending = Arrays.asList(one, two, three, four);
         InnertubeEndpoint.Video upload = new InnertubeEndpoint.Video("ddddddddddd", "Upload");
         upload.views = "1234"; upload.published = "2 days ago"; upload.duration = "4:00";
         CreatorShelf shelf = new CreatorShelf();
@@ -129,20 +130,24 @@ class CreatorShelfCheck {
         InnertubeEndpoint.Video secondUpload = new InnertubeEndpoint.Video("eeeeeeeeeee", "Another upload");
         shelf.videos = Arrays.asList(upload, secondUpload);
         var data = result("Trending", trending, shelf);
-        check(data.getCCount() == 3 && data.getC(0).getSectionCount() == 2
+        check(data.getCCount() == 3 && data.getC(0).getSectionCount() == 3
                 && data.getC(1).getSectionCount() == 1 && data.getC(1).getShelfCount() == 0
                 && data.getC(2).getSectionCount() == 1, "carousel position without expandable shelf");
         check(data.getC(1).getSection(0).getIcsContent(0).getHorizontalCards() != null,
                 "native horizontal card list survives parsing");
         check(videoId(data.getC(0).getSection(0)).equals(one.id)
                 && videoId(data.getC(0).getSection(1)).equals(two.id)
-                && videoId(data.getC(2).getSection(0)).equals(three.id), "feed order");
+                && videoId(data.getC(0).getSection(2)).equals(three.id)
+                && videoId(data.getC(2).getSection(0)).equals(four.id), "feed order");
+        check(result("Trending", Arrays.asList(one, two, three), shelf).getCCount() == 2,
+                "shelf after exactly three videos without empty trailing section");
         check(result("Trending", trending, null).getCCount() == 1, "missing shelf");
         check(result("FEmusic", trending, shelf).getCCount() == 1, "music isolation");
         client2019 = false;
         check(result("Trending", trending, shelf).getCCount() == 1, "version isolation");
         client2019 = true;
         check(result("Trending", Arrays.asList(one), shelf).getCCount() == 1, "short feed");
+        check(result("Trending", Arrays.asList(one, two), shelf).getCCount() == 1, "two-video feed");
 
         byte[] raw = creatorShelfPart(shelf, 0).toByteArray();
         ProtoReader contents = field(field(field(reader(raw), 50195462), 1), 88962895);

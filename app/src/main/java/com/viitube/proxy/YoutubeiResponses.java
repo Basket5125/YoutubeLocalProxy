@@ -1433,16 +1433,16 @@ final class YoutubeiResponses {
         boolean metadataComplete;
     }
 
-    /** A native horizontal creator shelf between the second and third Trending videos. */
+    /** A native horizontal creator shelf after the third Trending video. */
     static byte[] videoList(String identifier, String title, List<InnertubeEndpoint.Video> videos,
                             long now, boolean feedCards, java.util.Map<String, String> avatars,
                             com.viitube.proxy.proto.ChannelBarProto bar,
                             com.viitube.proxy.proto.ProtoMessage sectionHeader, CreatorShelf creator) {
         boolean showCreator = isClient143853() && "Trending".equals(identifier)
-                && creator != null && !creator.videos.isEmpty() && videos.size() >= 2;
+                && creator != null && !creator.videos.isEmpty() && videos.size() >= 3;
         VideoListProto.Root.ResponseBody.SingleColumnBrowseResultsRenderer.Tabs tab =
                 tab(identifier, title, true, 0, videoSections(
-                        showCreator ? videos.subList(0, 2) : videos, now, feedCards, avatars));
+                        showCreator ? videos.subList(0, 3) : videos, now, feedCards, avatars));
         VideoListProto.Root.ResponseBody.SingleColumnBrowseResultsRenderer.Tabs.TabRenderer
                 .ContentEntry.ContentData data = tab.getTabRender(0).getContentsEntry(0).getContentArray(0);
         if (bar != null) data.setSubMenu(bar);
@@ -1451,8 +1451,8 @@ final class YoutubeiResponses {
         }
         if (showCreator) {
             data.addC(creatorShelfPart(creator, now));
-            if (videos.size() > 2) {
-                data.addC(videoSections(videos.subList(2, videos.size()), now, feedCards, avatars));
+            if (videos.size() > 3) {
+                data.addC(videoSections(videos.subList(3, videos.size()), now, feedCards, avatars));
             }
         }
         VideoListProto.Root.ResponseBody.SingleColumnBrowseResultsRenderer tabs =

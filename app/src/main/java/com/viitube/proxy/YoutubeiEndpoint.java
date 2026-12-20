@@ -939,13 +939,13 @@ public class YoutubeiEndpoint implements Endpoint {
             String key = (music ? "music_" : "trending_") + gl
                     + (category.isEmpty() || music ? "" : "_" + category)
                     + (feedCards ? "_v12" : "") + feedCardCacheSuffix()
-                    + (creatorShelf ? "_creator3" : "");
+                    + (creatorShelf ? "_creator4" : "");
             byte[] cached = cached(context, key, POPULAR_MAX_AGE_MS);
             if (cached != null) return protobuf(cached);
             final List<InnertubeEndpoint.Video> videos = popular(gl, category, 30, config);
             String title = music ? "Music" : category.isEmpty() ? "Trending" : YoutubeiResponses.tr(category);
             com.viitube.proxy.proto.ChannelBarProto bar = feedCards && !music ? categoryBar() : null;
-            Future<YoutubeiResponses.CreatorShelf> creatorTask = creatorShelf && videos.size() >= 2
+            Future<YoutubeiResponses.CreatorShelf> creatorTask = creatorShelf && videos.size() >= 3
                     ? LOADERS.submit(new Callable<YoutubeiResponses.CreatorShelf>() {
                         @Override public YoutubeiResponses.CreatorShelf call() {
                             return loadCreatorShelf(videos, config, context);
