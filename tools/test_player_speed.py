@@ -24,6 +24,9 @@ class PlayerSpeedCheck {
     "    static final class PlayerInfo {",
     "    static final class CaptionTrack {",
     "    static final class StreamFormat {",
+    "    static StreamFormat withDimensions(",
+    "    static StreamFormat progressive360p(",
+    "    static StreamFormat muxedQuality(",
     "    static boolean validStoryboardSpec(String spec) {",
     "    static byte[] player(PlayerInfo info, int clientMajorVersion) {",
 )) + """
@@ -84,6 +87,24 @@ class PlayerSpeedCheck {
         check(parsed.getFormatsCount() == 1 && parsed.getFormats(0).getNondashFormatCount() == 1,
                 "preserve stream");
         check(parsed.getVideoMetadata(0).getTitle().equals("title"), "preserve metadata");
+        for (int[] dimensions : new int[][] {{360, 640}, {360, 360}, {640, 360}}) {
+            PlayerInfo shaped = new PlayerInfo();
+            shaped.videoId = "video";
+            shaped.formats.add(withDimensions(progressive360p("https://example.com/direct"), dimensions));
+            shaped.formats.add(withDimensions(muxedQuality(720, "https://example.com/muxed"), dimensions));
+            AndroidPlayerProto.Root.PlayerFormats formats = AndroidPlayerProto.Root
+                    .parseFrom(player(shaped, 14)).getFormats(0);
+            for (int index = 0; index < 2; index++) {
+                AndroidPlayerProto.Root.PlayerFormats.Format format = formats.getNondashFormat(index);
+                check(format.getVideoWidth() == dimensions[0] && format.getVideoHeight() == dimensions[1],
+                        "preserve selected stream dimensions");
+                check(format.getSortKey() == (index == 0 ? 360 : 720), "preserve quality order");
+            }
+        }
+        StreamFormat unknown = progressive360p("https://example.com/direct");
+        check(withDimensions(unknown, null) == unknown
+                && withDimensions(unknown, new int[] {0, 360}) == unknown,
+                "missing dimensions keep original behavior");
         check(!hasSpeed(player(info, 12)) && !hasSpeed(player(info, 15)), "other versions");
         String spec = "https://i.ytimg.com/sb/example/storyboard3_L$L/$N.jpg?sigh=$S"
                 + "|48#27#100#10#10#0#default#sig|160#90#101#5#5#1000#M$M#sig";

@@ -178,6 +178,7 @@ final class InvidiousLookup {
         String instance = "";
         /** One file with sound (itag 22 or 18), as the old apps like it. */
         String progressive = "";
+        JSONObject progressiveFormat;
         /** The original audio track, not a dub, for muxing and for background playback. */
         JSONObject audio;
         String audioUrl = "";
@@ -379,8 +380,11 @@ final class InvidiousLookup {
         // or "/videoplayback..."); make every link absolute so it can be opened and muxed.
         absolutize(answer.optJSONArray("formatStreams"), instance);
         absolutize(adaptive, instance);
-        String progressive = bestFormat(answer.optJSONArray("formatStreams"));
-        if (progressive != null) streams.progressive = progressive;
+        JSONObject progressive = bestFormat(answer.optJSONArray("formatStreams"));
+        if (progressive != null) {
+            streams.progressiveFormat = progressive;
+            streams.progressive = progressive.optString("url", "");
+        }
         streams.adaptive = adaptive;
         JSONObject audio = pickAudio(adaptive, config.getString("audio_quality", "high"));
         if (audio != null) {
@@ -443,7 +447,7 @@ final class InvidiousLookup {
     }
 
     /** The single file with sound, best first: 720p, 360p, then whatever the instance has. */
-    private static String bestFormat(JSONArray formats) {
+    private static JSONObject bestFormat(JSONArray formats) {
         if (formats == null) return null;
         for (int itag : WANTED_ITAGS) {
             for (int i = 0; i < formats.length(); i++) {
@@ -453,14 +457,14 @@ final class InvidiousLookup {
                 if (String.valueOf(itag).equals(format.optString("itag", "").trim())
                         || itag == format.optInt("itag", -1)) {
                     String url = format.optString("url", "");
-                    if (!url.isEmpty()) return url;
+                    if (!url.isEmpty()) return format;
                 }
             }
         }
         for (int i = 0; i < formats.length(); i++) {
             JSONObject format = formats.optJSONObject(i);
             String url = format == null ? "" : format.optString("url", "");
-            if (!url.isEmpty()) return url;
+            if (!url.isEmpty()) return format;
         }
         return null;
     }
@@ -552,11 +556,25 @@ final class InvidiousLookup {
     }
 
     private static int heightOf(JSONObject format) {
-        String size = format.optString("size", "");
-        int cross = size.indexOf('x');
-        if (cross > 0) return parseInt(size.substring(cross + 1), 0);
         String label = format.optString("qualityLabel", format.optString("resolution", ""));
-        return parseInt(label.replaceAll("[^0-9].*$", ""), 0);
+        int quality = parseInt(label.replaceAll("[^0-9].*$", ""), 0);
+        if (quality > 0) return quality;
+        int[] dimensions = dimensions(format);
+        return dimensions == null ? 0 : Math.min(dimensions[0], dimensions[1]);
+    }
+
+    static int[] dimensions(JSONObject format) {
+        if (format == null) return null;
+        int width = format.optInt("width", 0);
+        int height = format.optInt("height", 0);
+        if (width <= 0 || height <= 0) {
+            String size = format.optString("size", "");
+            int cross = size.indexOf('x');
+            if (cross <= 0) return null;
+            width = parseInt(size.substring(0, cross), 0);
+            height = parseInt(size.substring(cross + 1), 0);
+        }
+        return width > 0 && height > 0 ? new int[]{width, height} : null;
     }
 
     /**
@@ -573,10 +591,11 @@ final class InvidiousLookup {
                 .put("indexRange", range(format.optString("index", "")));
         int height = heightOf(format);
         if (height > 0) {
-            String size = format.optString("size", "");
-            int cross = size.indexOf('x');
-            out.put("height", height);
-            out.put("width", cross > 0 ? parseInt(size.substring(0, cross), 0) : height * 16 / 9);
+            int[] dimensions = dimensions(format);
+            if (dimensions != null) {
+                out.put("width", dimensions[0]);
+                out.put("height", dimensions[1]);
+            }
             out.put("qualityLabel", format.optString("qualityLabel", height + "p"));
             out.put("fps", parseInt(format.optString("fps", ""), 30));
         }

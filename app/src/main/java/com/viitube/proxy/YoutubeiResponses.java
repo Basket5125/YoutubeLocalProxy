@@ -3726,6 +3726,7 @@ final class YoutubeiResponses {
         final String quality;
         final String label;
         final String mimeType;
+        int sortKey;
         /** Set when the format belongs in the adaptive list of the answer instead of the plain one. */
         boolean adaptive;
         int bitrate;
@@ -3742,7 +3743,17 @@ final class YoutubeiResponses {
             this.quality = quality;
             this.label = label;
             this.mimeType = mimeType;
+            this.sortKey = height;
         }
+    }
+
+    static StreamFormat withDimensions(StreamFormat format, int[] dimensions) {
+        if (dimensions == null || dimensions.length != 2
+                || dimensions[0] <= 0 || dimensions[1] <= 0) return format;
+        StreamFormat resized = new StreamFormat(format.itag, format.url, dimensions[0], dimensions[1],
+                format.quality, format.label, format.mimeType);
+        resized.sortKey = format.sortKey;
+        return resized;
     }
 
     static StreamFormat progressive360p(String url) {
@@ -3884,7 +3895,7 @@ final class YoutubeiResponses {
                                 .setVideoHeight(format.height)
                                 .setVideoQuality(format.quality)
                                 .setQualityLabel(format.label)
-                                .setSortKey(format.height);
+                                .setSortKey(format.sortKey);
                 if (!format.adaptive) {
                     formats.addNondashFormat(entry);
                     continue;

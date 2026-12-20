@@ -2238,7 +2238,8 @@ public class YoutubeiEndpoint implements Endpoint {
         // These apps switch to the file with only sound the moment the screen goes off, so it
         // is made ready here, while the video is still being asked for.
         AudioWarmup.prepare(videoId, config, player);
-        String url = PlayerLookup.findProgressive360pUrl(player);
+        JSONObject directFormat = PlayerLookup.findProgressive360pFormat(player);
+        String url = directFormat == null ? null : PlayerLookup.formatUrl(directFormat);
         // Which qualities the app offers and which one it starts with. 360p comes straight from
         // YouTube; everything above it is muxed by this proxy out of the streams of the Invidious
         // instance, so those exist only when an instance is set. The app plays the first format
@@ -2250,6 +2251,10 @@ public class YoutubeiEndpoint implements Endpoint {
         YoutubeiResponses.StreamFormat small = url != null ? YoutubeiResponses.progressive360p(url)
                 : withInstance && !streams.progressive.isEmpty()
                         ? YoutubeiResponses.progressive360p(streams.progressive) : null;
+        if (small != null) {
+            small = YoutubeiResponses.withDimensions(small, InvidiousLookup.dimensions(
+                    directFormat != null ? directFormat : streams.progressiveFormat));
+        }
         // A muxed file has to read the header of every fragment before its first byte can go out
         // (about 17 fragments a minute, a few seconds each over the phone's link). Past
         // MUX_MAX_SECONDS that takes longer than the app waits: it freezes on the spinner and
@@ -2273,7 +2278,10 @@ public class YoutubeiEndpoint implements Endpoint {
                     info.formats.add(small);
                     has360 = true;
                 } else if (value <= 1080) {
-                    info.formats.add(YoutubeiResponses.muxedQuality(value, proxy + "?q=" + value));
+                    InvidiousLookup.Pair pair = streams.pair(value);
+                    info.formats.add(YoutubeiResponses.withDimensions(
+                            YoutubeiResponses.muxedQuality(value, proxy + "?q=" + value),
+                            pair == null ? null : InvidiousLookup.dimensions(pair.video)));
                 }
             }
             if (!has360 && small != null) info.formats.add(0, small);
@@ -2291,11 +2299,16 @@ public class YoutubeiEndpoint implements Endpoint {
             if (height > 720) {
                 // 720p first: a phone the app does not trust with 1080p drops that entry and
                 // plays 720p instead of failing; the others are given 1080p.
-                info.formats.add(YoutubeiResponses.muxedQuality(720, proxy + "?q=720"));
+                InvidiousLookup.Pair pair720 = withInstance ? streams.pair(720) : null;
+                info.formats.add(YoutubeiResponses.withDimensions(
+                        YoutubeiResponses.muxedQuality(720, proxy + "?q=720"),
+                        pair720 == null ? null : InvidiousLookup.dimensions(pair720.video)));
             }
-            info.formats.add(height == 720 && !"mux1080".equals(mode)
+            InvidiousLookup.Pair pair = withInstance ? streams.pair(height) : null;
+            info.formats.add(YoutubeiResponses.withDimensions(height == 720 && !"mux1080".equals(mode)
                     ? YoutubeiResponses.muxed720p(proxy)
-                    : YoutubeiResponses.muxedQuality(height, proxy + "?q=" + height));
+                    : YoutubeiResponses.muxedQuality(height, proxy + "?q=" + height),
+                    pair == null ? null : InvidiousLookup.dimensions(pair.video)));
             // The muxed file is built now, while the app is still opening the video, so the
             // request for it finds the work done or under way.
             if (withInstance && (mode.startsWith("mux"))) {

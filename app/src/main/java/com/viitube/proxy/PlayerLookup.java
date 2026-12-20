@@ -329,9 +329,14 @@ public class PlayerLookup {
     }
 
     public static String findProgressive360pUrl(JSONObject player) {
+        JSONObject format = findProgressive360pFormat(player);
+        return format == null ? null : playableFormatUrl(format);
+    }
+
+    static JSONObject findProgressive360pFormat(JSONObject player) {
         try {
             JSONArray formats = player.getJSONObject("streamingData").getJSONArray("formats");
-            String fallback = null;
+            JSONObject fallback = null;
             for (int i = 0; i < formats.length(); i++) {
                 JSONObject format = formats.getJSONObject(i);
                 String mimeType = format.optString("mimeType", "").toLowerCase(java.util.Locale.US);
@@ -342,8 +347,8 @@ public class PlayerLookup {
                 boolean is360p = "360p".equals(quality) || height == 360;
                 String url = playableFormatUrl(format);
                 if (mp4 && is360p && !url.isEmpty()) {
-                    if (format.optInt("itag") == 18 || hasAudioAndVideoCodecs) return url;
-                    if (fallback == null) fallback = url;
+                    if (format.optInt("itag") == 18 || hasAudioAndVideoCodecs) return format;
+                    if (fallback == null) fallback = format;
                 }
             }
             return fallback;

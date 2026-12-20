@@ -265,6 +265,11 @@ public class VideoRedirectEndpoint implements Endpoint {
         return "mux1080".equals(mode) ? 1080 : 720;
     }
 
+    static boolean shouldMux(int wanted, String mode, boolean hasQualityParameter) {
+        return wanted > 360 || ("select".equals(mode) && hasQualityParameter && wanted > 0)
+                || (wanted == 0 && !"360p".equals(mode));
+    }
+
     /** Whether a player on this user agent reads a fragmented file (Android 6 and up). */
     static boolean newPlayer(String agent) {
         if (agent == null) return false;
@@ -317,8 +322,7 @@ public class VideoRedirectEndpoint implements Endpoint {
         }
         // The other formats are muxed from the streams of the Invidious instance, whose links
         // keep working past the first minute.
-        if ((wanted > 360 || (wanted == 0 && !"360p".equals(mode)))
-                && InvidiousLookup.hasInstance(config)) {
+        if (shouldMux(wanted, mode, qs.containsKey("q")) && InvidiousLookup.hasInstance(config)) {
             int height = wanted > 0 ? wanted : defaultHeight(mode);
             for (int attempt = 0; attempt < 2; attempt++) {
                 try {
