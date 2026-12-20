@@ -617,6 +617,47 @@ final class YoutubeiResponses {
         return card;
     }
 
+    static byte[] autoplaySettings() {
+        if (!isClient143853()) return new byte[0];
+        com.viitube.proxy.proto.ProtoWriter section = new com.viitube.proxy.proto.ProtoWriter();
+        section.writeBytes(2, formattedBytes(tr("Autoplay")));
+        com.viitube.proxy.proto.ProtoWriter next = new com.viitube.proxy.proto.ProtoWriter();
+        next.writeBytes(2, formattedBytes(tr("Autoplay next video")));
+        next.writeBytes(3, formattedBytes(tr("When you finish a video, another plays automatically")));
+        next.writeBytes(5, nativeSettingEndpoint(29, true));
+        section.writeBytes(3, rawField(61331416, next.toByteArray()));
+
+        com.viitube.proxy.proto.ProtoWriter home = new com.viitube.proxy.proto.ProtoWriter();
+        home.writeBytes(2, formattedBytes(tr("Autoplay on Home")));
+        home.writeBytes(3, formattedBytes(tr("Videos play with sound off as you browse Home feed")));
+        String[] labels = {"Always on", "Wi-Fi only", "Off"};
+        for (int i = 0; i < labels.length; i++) {
+            com.viitube.proxy.proto.ProtoWriter option = new com.viitube.proxy.proto.ProtoWriter();
+            option.writeString(1, tr(labels[i]));
+            option.writeString(2, Integer.toString(i + 1));
+            option.writeBytes(4, nativeSettingEndpoint(97, i == 0));
+            home.writeBytes(4, rawField(64166933, option.toByteArray()));
+        }
+        section.writeBytes(3, rawField(61321220, home.toByteArray()));
+        // SettingsActivity maps raw category 10057 to its AutoplayPrefsFragment (10058).
+        section.writeInt32(4, 10057);
+        byte[] category = rawField(66930374, section.toByteArray());
+        com.viitube.proxy.proto.ProtoWriter response = new com.viitube.proxy.proto.ProtoWriter();
+        response.writeBytes(6, category);
+        // Signed-out/offline settings use the second list, with the same native category.
+        response.writeBytes(7, category);
+        return response.toByteArray();
+    }
+
+    private static byte[] nativeSettingEndpoint(int id, boolean value) {
+        com.viitube.proxy.proto.ProtoWriter key = new com.viitube.proxy.proto.ProtoWriter();
+        key.writeInt32(1, id);
+        com.viitube.proxy.proto.ProtoWriter setting = new com.viitube.proxy.proto.ProtoWriter();
+        setting.writeBytes(1, key.toByteArray());
+        setting.writeBool(2, value);
+        return rawField(81212182, rawField(1, setting.toByteArray()));
+    }
+
     private static void addFeedCard(VideoListProto.ItemSectionRenderer.IcsContents item,
                                     VideoListProto.VideoWithContextRenderer card) {
         if (!isClient143853() || !card.hasDuration() || card.getVideoId().isEmpty()) {

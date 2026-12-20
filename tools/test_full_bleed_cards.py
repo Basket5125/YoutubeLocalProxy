@@ -10,6 +10,8 @@ root = Path(__file__).resolve().parents[1]
 proto_dir = root / "app/src/main/java/com/viitube/proxy/proto"
 source = (root / "app/src/main/java/com/viitube/proxy/YoutubeiResponses.java").read_text()
 endpoint = (root / "app/src/main/java/com/viitube/proxy/YoutubeiEndpoint.java").read_text()
+assert 'if ("account/get_setting".equals(path)) {' in endpoint
+assert 'return protobuf(YoutubeiResponses.autoplaySettings());' in endpoint
 
 
 def extract(signature):
@@ -70,6 +72,8 @@ class FullBleedCardsCheck {
     "    private static AndroidFullNextProto.ButtonEndpoint nativeShareEndpoint(",
     "    static VideoListProto.VideoWithContextRenderer browseFeedVideo(",
     "    private static void addFeedCard(",
+    "    static byte[] autoplaySettings(",
+    "    private static byte[] nativeSettingEndpoint(",
 )) + "\n" + endpoint[endpoint.index("    private static String feedCardCacheSuffix() {"):
                        endpoint.index("\n    }", endpoint.index("    private static String feedCardCacheSuffix() {")) + len("\n    }")] + """
     static void check(boolean value, String message) {
@@ -156,9 +160,37 @@ class FullBleedCardsCheck {
         ProtoReader mode = field(preview, 13);
         check(mode.readTag() == 8 && mode.readInt32() == 3, "muted player with native indicator");
     }
+    static int preferenceId(ProtoReader endpoint) throws Exception {
+        ProtoReader setting = field(field(endpoint, 81212182), 1);
+        ProtoReader key = field(setting, 1);
+        check(key.readTag() == 8, "native preference key");
+        return key.readInt32();
+    }
+    static void settings() throws Exception {
+        byte[] bytes = autoplaySettings();
+        ProtoReader response = new ProtoReader(bytes, 0, bytes.length);
+        for (int list : new int[] {6, 7}) {
+            ProtoReader category = field(field(response, list), 66930374);
+            check(string(field(field(category, 2), 1), 1).equals("Autoplay"), "native settings header");
+            ProtoReader next = field(field(category, 3), 61331416);
+            check(string(field(field(next, 2), 1), 1).equals("Autoplay next video"), "native switch title");
+            check(preferenceId(field(next, 5)) == 29, "AutoplayPrefsFragment switch handler");
+            ProtoReader home = field(field(category, 3), 61321220);
+            check(string(field(field(home, 2), 1), 1).equals("Autoplay on Home"), "native list title");
+            for (int i = 1; i <= 3; i++) {
+                ProtoReader option = field(field(home, 4), 64166933);
+                check(!string(option, 1).isEmpty(), "option label");
+                check(string(option, 2).equals(Integer.toString(i)), "native On/Wi-Fi/Off value mapping");
+                check(preferenceId(field(option, 4)) == 97, "native Home playback preference handler");
+            }
+            check(category.readTag() == 32 && category.readInt32() == 10057,
+                    "native Autoplay category identifier");
+        }
+    }
     public static void main(String[] args) throws Exception {
         check(!card().hasCardStyle(), "unknown version");
         setClientVersion(14, "14.38.53");
+        settings();
         nativePanel(shareEndpoint("video", "A title"), "https://youtu.be/video", "A title");
         nativePanel(nativeShareEndpoint("https://youtube.com/post/123", ""),
                 "https://youtube.com/post/123", "");
@@ -191,6 +223,7 @@ class FullBleedCardsCheck {
         check(card.getThumbnail().getThumbCount() == 2 && card.hasAvatar(), "images");
         check(card.hasDuration() && card.getOverlayCount() == 1, "duration");
         setClientVersion(14, "14.38.52");
+        check(autoplaySettings().length == 0, "other clients settings unchanged");
         check(item("3:48").getFeedVideoCount() == 1, "static cards on other clients");
         check(shareEndpoint("video", "A title").hasShare(), "other 14.x uses system share");
         check(!feedCardCacheSuffix().contains("share14_"), "no native share cache for other clients");

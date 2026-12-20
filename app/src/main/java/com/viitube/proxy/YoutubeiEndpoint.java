@@ -112,6 +112,10 @@ public class YoutubeiEndpoint implements Endpoint {
             // A /youtubei/v1 endpoint this proxy does not serve (liking, subscribing, uploading).
             // An empty message leaves that part of the screen empty; a 404 or a 400 shows an error.
             String path = session.getUri().substring(session.getUri().indexOf("/v1/") + 4);
+            if ("account/get_setting".equals(path)) {
+                guideVersion(body, session);
+                return protobuf(YoutubeiResponses.autoplaySettings());
+            }
             byte[] notificationAction = NotificationActions.answer(path, body);
             if (notificationAction != null) return protobuf(notificationAction);
             byte[] commentAction = CommentActions.answer(path, body, config);

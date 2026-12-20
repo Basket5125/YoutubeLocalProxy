@@ -297,6 +297,11 @@ These apps ignore two of the messages the 2015-2016 apps used, so they are answe
   play the visible thumbnail muted, subject to its playback and network preferences. The app
   draws the remaining duration and animated audio bars (Android 5.0+). Tapping opens the
   same video. Compact rows and cards without a duration stay static.
+- **Native Autoplay settings.** On 14.38.53, Settings > Autoplay contains the native
+  next-video switch and Autoplay on Home selector (Always on, Wi-Fi only, Off).
+  Both use YouTube's existing local preferences and playback controllers.
+  The Home overflow shortcut remains: the APK adds it whenever inline preview cards are
+  present, independently of server settings. Removing that shortcut requires an APK change.
 - **Subscriptions channel bar.** Versions 13+ are sent larger channel pictures with names and
   an ALL button opening the subscriptions list. Older clients keep their existing channel bar.
   These renderer formats were verified against 14.38.53; rendering may differ in other versions.
