@@ -1440,6 +1440,9 @@ final class YoutubeiResponses {
         if (isClient143853()) {
             com.viitube.proxy.proto.ProtoWriter separator = new com.viitube.proxy.proto.ProtoWriter();
             separator.writeBool(1, true);
+            com.viitube.proxy.proto.ProtoWriter friendsSeparator = new com.viitube.proxy.proto.ProtoWriter();
+            friendsSeparator.writeBool(1, true);
+            friendsSeparator.writeFixed32(3, Float.floatToIntBits(4f));
             VideoListProto.TextRuns friendsText = new VideoListProto.TextRuns().addRun(
                     new VideoListProto.TextRuns.TextRun()
                             .setText(tr("Friends").toUpperCase(Locale.ROOT))
@@ -1447,8 +1450,8 @@ final class YoutubeiResponses {
             messagesContent.addSection(new VideoListProto.ItemSectionRenderer()
                     .addIcsContent(new VideoListProto.ItemSectionRenderer.IcsContents()
                             .addMessage(new VideoListProto.MessageRenderer()
-                                    .setText(friendsText).setHorizontalLayout()))
-                    .setSeparator(separator.toByteArray()));
+                                    .setSubtext(friendsText).setHorizontalLayout()))
+                    .setSeparator(friendsSeparator.toByteArray()));
             com.viitube.proxy.proto.ProtoWriter button = new com.viitube.proxy.proto.ProtoWriter();
             button.writeInt32(1, 2);
             button.writeBytes(5, formattedBytes(tr("LEARN MORE")));

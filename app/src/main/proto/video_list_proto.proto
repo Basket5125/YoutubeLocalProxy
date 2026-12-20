@@ -264,7 +264,7 @@ message messageRenderer {
     optional textRuns text = 1;
     // Native button wrapper.
     optional bytes button = 5;
-    // Other message metadata.
+    // Native subtext wrapper.
     optional bytes action = 6;
     // Serialized native message layout.
     optional bytes layout = 8;

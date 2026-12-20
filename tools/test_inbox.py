@@ -179,6 +179,12 @@ class InboxCheck {
             byte[] partBytes = part.toByteArray();
             ProtoReader divider = field(new ProtoReader(partBytes, 0, partBytes.length), 10);
             check(divider.readTag() == 8 && divider.readBool(), "native divider enabled");
+            if (i == 0) {
+                check(divider.readTag() == 29 && Float.intBitsToFloat(divider.readFixed32()) == 4f,
+                        "extra space between Friends and divider");
+            } else {
+                check(!divider.hasMore(), "notice divider unchanged");
+            }
             byte[] messageBytes = part.getIcsContent(0).toByteArray();
             ProtoReader message = field(new ProtoReader(messageBytes, 0, messageBytes.length), 58508690);
             ProtoReader layout = field(message, 8);
@@ -186,7 +192,7 @@ class InboxCheck {
         }
         byte[] friendsBytes = nativeMessages.getC(0).getSection(0).getIcsContent(0).toByteArray();
         ProtoReader friends = field(new ProtoReader(friendsBytes, 0, friendsBytes.length), 58508690);
-        ProtoReader friendsRun = field(field(friends, 1), 1);
+        ProtoReader friendsRun = field(field(field(field(friends, 6), 101425885), 1), 1);
         check(friendsRun.readTag() == 10 && friendsRun.readString().equals("FRIENDS"), "uppercase friends");
         check(friendsRun.readTag() == 16 && friendsRun.readInt32() == 1, "bold friends");
         check(friendsRun.readTag() == 64 && friendsRun.readInt32() == 0xFF167AC6, "blue friends");

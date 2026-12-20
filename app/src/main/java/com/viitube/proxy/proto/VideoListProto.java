@@ -2807,6 +2807,14 @@ public final class VideoListProto {
         public VideoListProto.TextRuns getText() { return mText; }
         public MessageRenderer setButton(byte[] value) { mButton = value; return this; }
         public MessageRenderer setAction(byte[] value) { mAction = value; return this; }
+        public MessageRenderer setSubtext(VideoListProto.TextRuns value) {
+            ProtoWriter subtext = new ProtoWriter();
+            subtext.writeMessage(1, value);
+            ProtoWriter wrapper = new ProtoWriter();
+            wrapper.writeBytes(101425885, subtext.toByteArray());
+            mAction = wrapper.toByteArray();
+            return this;
+        }
         public MessageRenderer setHorizontalLayout() {
             ProtoWriter layout = new ProtoWriter();
             layout.writeInt32(1, 2);
