@@ -2857,7 +2857,7 @@ final class YoutubeiResponses {
     static byte[] next(InnertubeEndpoint.WatchPage page, long now, int clientMajorVersion,
                        String relatedToken, String commentsToken,
                        List<InnertubeEndpoint.Comment> comments, boolean plusComments,
-                       Queue queue, String highlightedId, boolean commentsDisabled) {
+                       Queue queue, boolean inPlaylist, String highlightedId, boolean commentsDisabled) {
         InnertubeEndpoint.Video video = page.video;
         String channelId = video.channelId;
         long views = parseCount(video.views);
@@ -2964,7 +2964,7 @@ final class YoutubeiResponses {
         // Where the app goes when the video ends. In a playlist that is the next entry of the
         // queue, and the queue is also what the buttons beside the play button step through;
         // outside one it is the first related video, played only when autoplay is switched on.
-        boolean nativeCountdown = useNativeUpNext(queue, page.related);
+        boolean nativeCountdown = useNativeUpNext(queue, inPlaylist, page.related);
         if (queue != null) {
             watchResults.setAutoplayNext(queueSet(queue));
         } else if (!page.related.isEmpty()) {
@@ -3024,8 +3024,9 @@ final class YoutubeiResponses {
         return overlay;
     }
 
-    private static boolean useNativeUpNext(Queue queue, List<InnertubeEndpoint.Video> related) {
-        return isClient143853() && queue == null && !related.isEmpty();
+    private static boolean useNativeUpNext(Queue queue, boolean inPlaylist,
+                                           List<InnertubeEndpoint.Video> related) {
+        return isClient143853() && !inPlaylist && queue == null && !related.isEmpty();
     }
 
     private static byte[] upNextOverlay(InnertubeEndpoint.Video video) {

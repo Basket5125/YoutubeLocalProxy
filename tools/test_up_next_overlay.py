@@ -124,12 +124,14 @@ class UpNextCheck {
                 "playlist autoplay remains intact");
         check(queueSet(queue).getAutoplay(0).getSetCount() == 3, "shuffle and loop retained");
         setClientVersion(14, "14.38.53");
-        check(useNativeUpNext(null, Arrays.asList(video)), "supported standalone video");
-        check(!useNativeUpNext(queue, Arrays.asList(video)), "playlist excluded");
-        check(!useNativeUpNext(null, Collections.<InnertubeEndpoint.Video>emptyList()),
+        check(useNativeUpNext(null, false, Arrays.asList(video)), "supported standalone video");
+        check(!useNativeUpNext(queue, true, Arrays.asList(video)), "playlist excluded");
+        check(!useNativeUpNext(null, true, Arrays.asList(video)), "unavailable playlist queue excluded");
+        check(!useNativeUpNext(queue, false, Arrays.asList(video)), "loaded queue excluded");
+        check(!useNativeUpNext(null, false, Collections.<InnertubeEndpoint.Video>emptyList()),
                 "no overlay without next video");
         setClientVersion(14, "14.38.52");
-        check(!useNativeUpNext(null, Arrays.asList(video)), "other client versions unchanged");
+        check(!useNativeUpNext(null, false, Arrays.asList(video)), "other client versions unchanged");
     }
 }
 """

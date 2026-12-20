@@ -1706,7 +1706,7 @@ public class YoutubeiEndpoint implements Endpoint {
                 + (plusComments ? "_plus" : "")
                 + (version >= 14 ? "_v14" : "")
                 + (YoutubeiResponses.isClient143853()
-                        ? "_comments19v14_chips2_category1_hashtag3_bell1_autonav1_" + Integer.toHexString(YoutubeiResponses.tr("Related").hashCode()) : "")
+                        ? "_comments19v14_chips2_category1_hashtag3_bell1_autonav2_" + Integer.toHexString(YoutubeiResponses.tr("Related").hashCode()) : "")
                 + (playlistId.isEmpty() ? "" : "_" + playlistId + "_" + playlistIndex);
         // The subscribe button shows the account's real state, so the answer is per version of it.
         AccountActions.refreshSubscriptions(config);
@@ -1754,6 +1754,10 @@ public class YoutubeiEndpoint implements Endpoint {
             }
         }
         boolean namesReady = !YoutubeiResponses.isClient143853() || resolveCommentNames(comments, config);
+        boolean standaloneCountdown = YoutubeiResponses.isClient143853() && playlistId.isEmpty();
+        if (standaloneCountdown && page.related.isEmpty()) {
+            ensureUpNextRecommendations(page, config, context);
+        }
         // With comments switched on the token of the list belongs to them from the start, even
         // when the first ones were too slow to arrive: a list that still carried the token of
         // the related videos went on loading those under the comments.
@@ -1767,13 +1771,49 @@ public class YoutubeiEndpoint implements Endpoint {
                         highlightedId.isEmpty() ? videoId : videoId + "|" + linkedComment.browseId());
         YoutubeiResponses.Queue queue = queue(videoId, playlistId, playlistIndex, config);
         byte[] answer = YoutubeiResponses.next(page, System.currentTimeMillis(), version,
-                relatedToken, moreComments, comments, plusComments, queue, highlightedId, commentsDisabled);
+                relatedToken, moreComments, comments, plusComments, queue, !playlistId.isEmpty(),
+                highlightedId, commentsDisabled);
         preload(context, config, videoId, page, queue);
         if (linkedComment == null && !(YouTubeAuth.signedIn() && withComments) && !page.video.title.isEmpty() && commentsReady && namesReady
-                && (!YoutubeiResponses.isClient143853() || page.metadataReady)) {
+                && (!YoutubeiResponses.isClient143853() || page.metadataReady)
+                && (!standaloneCountdown || !page.related.isEmpty())) {
             store(context, key, answer);
         }
         return protobuf(answer);
+    }
+
+    private static void ensureUpNextRecommendations(InnertubeEndpoint.WatchPage page,
+                                                     Config config, Context context) {
+        try {
+            addUpNextRecommendations(page, InnertubeEndpoint.relatedPage(
+                    page.video.id, 0, 1, config).videos);
+        } catch (Exception e) {
+            android.util.Log.w(TAG, "Could not load additional related videos", e);
+        }
+        if (!page.related.isEmpty()) return;
+        if (page.video.title.trim().isEmpty()) {
+            android.util.Log.i(TAG, "No title to find an Up next video for " + page.video.id);
+            return;
+        }
+        try {
+            addUpNextRecommendations(page, InnertubeEndpoint.searchPage(
+                    page.video.title, 1, PAGE_SIZE, config, context).videos);
+        } catch (Exception e) {
+            android.util.Log.w(TAG, "Could not find a fallback Up next video", e);
+        }
+        if (page.related.isEmpty()) {
+            android.util.Log.i(TAG, "No Up next recommendation for " + page.video.id);
+        }
+    }
+
+    private static void addUpNextRecommendations(InnertubeEndpoint.WatchPage page,
+                                                  List<InnertubeEndpoint.Video> candidates) {
+        for (InnertubeEndpoint.Video candidate : candidates) {
+            if (candidate != null && InnertubeEndpoint.isValidVideoId(candidate.id)
+                    && !page.video.id.equals(candidate.id)) {
+                page.related.add(candidate);
+            }
+        }
     }
 
     /**
