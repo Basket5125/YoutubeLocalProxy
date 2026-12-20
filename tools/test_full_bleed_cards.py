@@ -69,6 +69,7 @@ class FullBleedCardsCheck {
     "    private static AndroidFullNextProto.ButtonEndpoint shareEndpoint(",
     "    private static AndroidFullNextProto.ButtonEndpoint nativeShareEndpoint(",
     "    static VideoListProto.VideoWithContextRenderer browseFeedVideo(",
+    "    private static void addFeedCard(",
 )) + "\n" + endpoint[endpoint.index("    private static String feedCardCacheSuffix() {"):
                        endpoint.index("\n    }", endpoint.index("    private static String feedCardCacheSuffix() {")) + len("\n    }")] + """
     static void check(boolean value, String message) {
@@ -129,6 +130,32 @@ class FullBleedCardsCheck {
         check(field(endpoint, signed ? 69487224 : 85383280) != null, "action endpoint");
         if (signed) check(field(menu, 1) != null, "share follows save");
     }
+    static VideoListProto.ItemSectionRenderer.IcsContents item(String duration) throws Exception {
+        InnertubeEndpoint.Video video = new InnertubeEndpoint.Video();
+        video.duration = duration;
+        VideoListProto.ItemSectionRenderer.IcsContents item = new VideoListProto.ItemSectionRenderer.IcsContents();
+        addFeedCard(item, browseFeedVideo(video, "", 0));
+        return VideoListProto.ItemSectionRenderer.IcsContents.parseFrom(item.toByteArray());
+    }
+    static void preview() throws Exception {
+        VideoListProto.ItemSectionRenderer.IcsContents item = item("3:48");
+        check(item.getFeedVideoCount() == 0, "no duplicate static card");
+        byte[] bytes = item.toByteArray();
+        ProtoReader preview = field(new ProtoReader(bytes, 0, bytes.length), 83537025);
+        check(string(field(field(preview, 1), 1), 1).equals("max/video"), "preview thumbnail");
+        check(string(field(field(preview, 2), 1), 1).equals("3:48"), "duration");
+        ProtoReader metadata = field(field(preview, 3), 83784541);
+        check(string(field(field(metadata, 1), 1), 1).equals("title"), "preview title");
+        check(string(field(field(metadata, 2), 1), 1).contains("channel"), "preview byline");
+        check(field(metadata, 4) != null && field(metadata, 5) != null, "channel avatar and navigation");
+        check(field(field(metadata, 8), 66439850) != null, "native card menu");
+        check(string(field(field(preview, 6), 48687757), 1).equals("video"), "tap target");
+        check(string(preview, 7).equals("video"), "preview id");
+        check(string(field(field(preview, 8), 48687757), 1).equals("video"), "playback target");
+        check(field(field(preview, 12), 115279480) != null, "time badge");
+        ProtoReader mode = field(preview, 13);
+        check(mode.readTag() == 8 && mode.readInt32() == 3, "muted player with native indicator");
+    }
     public static void main(String[] args) throws Exception {
         check(!card().hasCardStyle(), "unknown version");
         setClientVersion(14, "14.38.53");
@@ -136,9 +163,12 @@ class FullBleedCardsCheck {
         nativePanel(nativeShareEndpoint("https://youtube.com/post/123", ""),
                 "https://youtube.com/post/123", "");
         check(feedCardCacheSuffix().contains("share14_"), "separate native share cache");
+        preview();
+        check(item("").getFeedVideoCount() == 1, "no preview for unknown duration");
         VideoListProto.VideoWithContextRenderer card = card();
         menu(card, false);
         YouTubeAuth.signed = true;
+        preview();
         menu(card(), true);
         check(card.hasCardStyle() && card.getCardStyle().hasType()
                 && card.getCardStyle().getType() == 5, "full-bleed style");
@@ -161,6 +191,7 @@ class FullBleedCardsCheck {
         check(card.getThumbnail().getThumbCount() == 2 && card.hasAvatar(), "images");
         check(card.hasDuration() && card.getOverlayCount() == 1, "duration");
         setClientVersion(14, "14.38.52");
+        check(item("3:48").getFeedVideoCount() == 1, "static cards on other clients");
         check(shareEndpoint("video", "A title").hasShare(), "other 14.x uses system share");
         check(!feedCardCacheSuffix().contains("share14_"), "no native share cache for other clients");
         check(card().hasCardStyle(), "other 14.x version");

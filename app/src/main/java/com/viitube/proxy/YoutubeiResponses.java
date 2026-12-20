@@ -617,6 +617,37 @@ final class YoutubeiResponses {
         return card;
     }
 
+    private static void addFeedCard(VideoListProto.ItemSectionRenderer.IcsContents item,
+                                    VideoListProto.VideoWithContextRenderer card) {
+        if (!isClient143853() || !card.hasDuration() || card.getVideoId().isEmpty()) {
+            item.addFeedVideo(card);
+            return;
+        }
+        VideoListProto.VideoWithContextRenderer.ChannelAvatar.Avatar avatar = card.getAvatar().getImage(0);
+        com.viitube.proxy.proto.ProtoWriter metadata = new com.viitube.proxy.proto.ProtoWriter();
+        metadata.writeMessage(1, card.getTitle());
+        metadata.writeMessage(2, card.getByline());
+        metadata.writeMessage(4, avatar.getThumbnail());
+        if (avatar.hasNavigation()) metadata.writeMessage(5, avatar.getNavigation());
+        if (card.getRawMenu() != null) metadata.writeBytes(8, card.getRawMenu());
+
+        com.viitube.proxy.proto.ProtoWriter preview = new com.viitube.proxy.proto.ProtoWriter();
+        preview.writeMessage(1, card.getThumbnail());
+        preview.writeMessage(2, card.getDuration());
+        preview.writeBytes(3, rawField(83784541, metadata.toByteArray()));
+        preview.writeMessage(6, card.getNavData()); // Tap to watch.
+        preview.writeString(7, card.getVideoId());
+        preview.writeMessage(8, card.getNavData()); // Inline playback endpoint.
+        for (VideoListProto.VideoWithContextRenderer.Overlays overlay : card.getOverlayList()) {
+            preview.writeMessage(12, overlay);
+        }
+        // Mode 3 selects INLINE_MUTED, whose controls own the animated bars and countdown.
+        com.viitube.proxy.proto.ProtoWriter mode = new com.viitube.proxy.proto.ProtoWriter();
+        mode.writeInt32(1, 3);
+        preview.writeBytes(13, mode.toByteArray());
+        item.setInlinePlayback(preview.toByteArray());
+    }
+
     /** One item section per video, as on the reference server's home and trending tabs. */
     private static VideoListProto.Root.ResponseBody.SingleColumnBrowseResultsRenderer.Tabs.TabRenderer
             .ContentEntry.ContentData.ContentActualData videoSections(List<InnertubeEndpoint.Video> videos,
@@ -636,7 +667,7 @@ final class YoutubeiResponses {
         for (InnertubeEndpoint.Video video : videos) {
             VideoListProto.ItemSectionRenderer.IcsContents item =
                     new VideoListProto.ItemSectionRenderer.IcsContents();
-            if (feedCards) item.addFeedVideo(browseFeedVideo(video, avatars.get(video.channelId), now));
+            if (feedCards) addFeedCard(item, browseFeedVideo(video, avatars.get(video.channelId), now));
             else item.addVideo(browseVideo(video, null, now));
             content.addSection(new VideoListProto.ItemSectionRenderer().addIcsContent(item));
         }
@@ -1586,7 +1617,7 @@ final class YoutubeiResponses {
             VideoListProto.ItemSectionRenderer spotlight = new VideoListProto.ItemSectionRenderer();
             VideoListProto.ItemSectionRenderer.IcsContents item = new VideoListProto.ItemSectionRenderer.IcsContents();
             if (clientMajorVersion >= PIVOT_BAR_VERSION) {
-                item.addFeedVideo(browseFeedVideo(info.spotlight, info.avatar, now));
+                addFeedCard(item, browseFeedVideo(info.spotlight, info.avatar, now));
             } else {
                 item.addVideo(browseVideo(info.spotlight, info.avatar, now));
             }

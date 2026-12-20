@@ -2649,7 +2649,7 @@ public class YoutubeiEndpoint implements Endpoint {
     private static String feedCardCacheSuffix() {
         return YoutubeiResponses.useModernFeedLayout()
                 ? "_fullbleed3_" + (YouTubeAuth.signedIn() ? "signed_" : "guest_")
-                        + (YoutubeiResponses.isClient143853() ? "share14_" : "")
+                        + (YoutubeiResponses.isClient143853() ? "share14_inline1_" : "")
                         + Integer.toHexString(YoutubeiResponses.tr("Share").hashCode())
                 : "";
     }

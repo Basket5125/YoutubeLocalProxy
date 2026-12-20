@@ -274,6 +274,8 @@ message itemSectionRenderer {
         repeated messageRenderer message = 58508690;
         repeated accountTabLink accountLink = 79129962;
         repeated videoWithContextRenderer feedVideo = 89018663;
+        // InlinePlaybackRenderer, an alternative to the static full-bleed video card.
+        optional bytes inlinePlayback = 83537025;
         // Native horizontally scrolling card list (2019 Trending creator shelf).
         optional bytes horizontalCards = 88962895;
         // notificationRenderer: menu = 11, id = 19, read state = 28.

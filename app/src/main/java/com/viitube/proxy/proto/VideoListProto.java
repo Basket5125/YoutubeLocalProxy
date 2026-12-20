@@ -2840,6 +2840,13 @@ public final class VideoListProto {
             private byte[] mCompactList;
             private byte[] mNotification;
             private byte[] mHorizontalCards;
+            private byte[] mInlinePlayback;
+            public IcsContents setInlinePlayback(byte[] value) {
+                if (value == null) throw new NullPointerException("inlinePlayback");
+                mInlinePlayback = value;
+                return this;
+            }
+            public byte[] getInlinePlayback() { return mInlinePlayback; }
             public IcsContents setHorizontalCards(byte[] value) {
                 if (value == null) throw new NullPointerException("horizontalCards");
                 mHorizontalCards = value;
@@ -2939,6 +2946,7 @@ public final class VideoListProto {
                 if (mCompactList != null) writer.writeBytes(48602820, mCompactList);
                 if (mNotification != null) writer.writeBytes(65099882, mNotification);
                 if (mHorizontalCards != null) writer.writeBytes(88962895, mHorizontalCards);
+                if (mInlinePlayback != null) writer.writeBytes(83537025, mInlinePlayback);
             }
 
             @Override
@@ -2993,6 +3001,10 @@ public final class VideoListProto {
                         case 88962895:
                             if ((tag & 7) != 2) { reader.skip(tag); break; }
                             mHorizontalCards = reader.readBytes();
+                            break;
+                        case 83537025:
+                            if ((tag & 7) != 2) { reader.skip(tag); break; }
+                            mInlinePlayback = reader.readBytes();
                             break;
                         default:
                             reader.skip(tag);

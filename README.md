@@ -292,6 +292,11 @@ These apps ignore two of the messages the 2015-2016 apps used, so they are answe
   is a small thumbnail next to the title. Versions 13+ are sent the 14.38.53 full-bleed card
   style for edge-to-edge thumbnails in portrait and a three-dot menu with Share and, when signed
   in, Save to playlist; older versions keep their existing layout.
+- **Muted feed previews.** On 14.38.53, large video cards with a duration use the native
+  `inlinePlaybackRenderer` (`83537025`) instead of a static card. In portrait, the app can
+  play the visible thumbnail muted, subject to its playback and network preferences. The app
+  draws the remaining duration and animated audio bars (Android 5.0+). Tapping opens the
+  same video. Compact rows and cards without a duration stay static.
 - **Subscriptions channel bar.** Versions 13+ are sent larger channel pictures with names and
   an ALL button opening the subscriptions list. Older clients keep their existing channel bar.
   These renderer formats were verified against 14.38.53; rendering may differ in other versions.
