@@ -1273,7 +1273,6 @@ final class YoutubeiResponses {
             links.addIcsContent(libraryShortcut("Purchases", 4, null, null));
             String count = watchLater == null || watchLater[2].isEmpty() ? null : unwatchedCount(watchLater[2]);
             links.addIcsContent(libraryShortcut("Watch later", ICON_WATCH_LATER, "VLWL", count));
-            if (isClient143853()) links.setSeparator(librarySectionSeparator(4f, 12f));
             content.addSection(links);
         }
         if (!shortcuts) content.addSection(section);
@@ -1305,18 +1304,13 @@ final class YoutubeiResponses {
         com.viitube.proxy.proto.ProtoWriter header = new com.viitube.proxy.proto.ProtoWriter();
         header.writeMessage(1, browseRuns(tr("Recent")));
         list.writeBytes(4, rawField(120280839, header.toByteArray()));
+        com.viitube.proxy.proto.ProtoWriter separator = new com.viitube.proxy.proto.ProtoWriter();
+        separator.writeBool(1, true);
+        separator.writeFixed32(2, Float.floatToIntBits(8f));
         return tabContent().addSection(new VideoListProto.ItemSectionRenderer()
                 .addIcsContent(new VideoListProto.ItemSectionRenderer.IcsContents()
                         .setHorizontalCards(list.toByteArray()))
-                .setSeparator(librarySectionSeparator(0f, 8f)));
-    }
-
-    private static byte[] librarySectionSeparator(float topPadding, float bottomPadding) {
-        com.viitube.proxy.proto.ProtoWriter separator = new com.viitube.proxy.proto.ProtoWriter();
-        separator.writeBool(1, true);
-        separator.writeFixed32(2, Float.floatToIntBits(topPadding));
-        separator.writeFixed32(3, Float.floatToIntBits(bottomPadding));
-        return separator.toByteArray();
+                .setSeparator(separator.toByteArray()));
     }
 
     /**
