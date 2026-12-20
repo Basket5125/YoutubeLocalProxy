@@ -168,11 +168,13 @@ class InboxCheck {
         client143853 = true;
         VideoListProto.Root nativePage = VideoListProto.Root.parseFrom(inbox(Arrays.asList(item), "No notifications."));
         VideoListProto.Root.ResponseBody.SingleColumnBrowseResultsRenderer.Tabs.TabRenderer.ContentEntry
-                .ContentData.ContentActualData nativeMessages = nativePage.getContents(0).getBrowseData(0)
-                .getTab(0).getTabRender(0).getContentsEntry(0).getContentArray(0).getC(0);
-        check(nativeMessages.getSectionCount() == 3, "friends, notice and empty state sections");
+                .ContentData nativeMessages = nativePage.getContents(0).getBrowseData(0)
+                .getTab(0).getTabRender(0).getContentsEntry(0).getContentArray(0);
+        check(nativeMessages.getCCount() == 3, "friends, notice and empty state are separate entries");
+        for (int i = 0; i < 3; i++)
+            check(nativeMessages.getC(i).getSectionCount() == 1, "one renderer per section-list entry");
         for (int i = 0; i < 2; i++) {
-            VideoListProto.ItemSectionRenderer part = nativeMessages.getSection(i);
+            VideoListProto.ItemSectionRenderer part = nativeMessages.getC(i).getSection(0);
             check(part.getIcsContentCount() == 1, "one native row per section");
             byte[] partBytes = part.toByteArray();
             ProtoReader divider = field(new ProtoReader(partBytes, 0, partBytes.length), 10);
@@ -182,22 +184,32 @@ class InboxCheck {
             ProtoReader layout = field(message, 8);
             check(layout.readTag() == 8 && layout.readInt32() == 2, "native horizontal message");
         }
-        byte[] friendsBytes = nativeMessages.getSection(0).getIcsContent(0).toByteArray();
+        byte[] friendsBytes = nativeMessages.getC(0).getSection(0).getIcsContent(0).toByteArray();
         ProtoReader friends = field(new ProtoReader(friendsBytes, 0, friendsBytes.length), 58508690);
         ProtoReader friendsRun = field(field(friends, 1), 1);
         check(friendsRun.readTag() == 10 && friendsRun.readString().equals("FRIENDS"), "uppercase friends");
         check(friendsRun.readTag() == 16 && friendsRun.readInt32() == 1, "bold friends");
         check(friendsRun.readTag() == 64 && friendsRun.readInt32() == 0xFF167AC6, "blue friends");
-        byte[] nativeNoticeBytes = nativeMessages.getSection(1).getIcsContent(0).toByteArray();
+        byte[] nativeNoticeBytes = nativeMessages.getC(1).getSection(0).getIcsContent(0).toByteArray();
         ProtoReader nativeNotice = field(new ProtoReader(nativeNoticeBytes, 0, nativeNoticeBytes.length), 58508690);
         text(field(nativeNotice, 1), "Messages on YouTube will be going away after 18 September 2019");
-        ProtoReader nativeButton = field(field(nativeNotice, 6), 65678097);
+        ProtoReader nativeButton = field(field(nativeNotice, 5), 65153809);
         check(nativeButton.readTag() == 8 && nativeButton.readInt32() == 2, "native blue button style");
         text(field(nativeButton, 5), "LEARN MORE");
         ProtoReader help = field(field(nativeButton, 9), 49679253);
         check(help.readTag() == 10 && help.readString().equals("https://support.google.com/youtube/"),
                 "YouTube Help endpoint");
-        byte[] nativePromoBytes = nativeMessages.getSection(2).getIcsContent(0).toByteArray();
+        VideoListProto.ItemSectionRenderer promoSection = nativeMessages.getC(2).getSection(0);
+        byte[] promoSectionBytes = promoSection.toByteArray();
+        ProtoReader promoFields = new ProtoReader(promoSectionBytes, 0, promoSectionBytes.length);
+        boolean suppressesDivider = false;
+        while (promoFields.hasMore()) {
+            int tag = promoFields.readTag();
+            if (tag == (8 << 3)) suppressesDivider = promoFields.readBool();
+            else promoFields.skip(tag);
+        }
+        check(suppressesDivider, "no divider below empty state");
+        byte[] nativePromoBytes = promoSection.getIcsContent(0).toByteArray();
         ProtoReader nativePromo = field(new ProtoReader(nativePromoBytes, 0, nativePromoBytes.length), 94317419);
         text(field(nativePromo, 2), "Your shared videos will show up here.");
         client143853 = false;

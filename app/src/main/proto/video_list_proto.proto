@@ -262,7 +262,9 @@ message communityPostThreadRenderer {
 }
 message messageRenderer {
     optional textRuns text = 1;
-    // Serialized button wrapper.
+    // Native button wrapper.
+    optional bytes button = 5;
+    // Other message metadata.
     optional bytes action = 6;
     // Serialized native message layout.
     optional bytes layout = 8;
@@ -292,6 +294,8 @@ message itemSectionRenderer {
     }
     repeated icsContents icsContent = 1;
     repeated nextRequest next = 2;
+    optional bool suppressSeparator = 8;
+    optional bytes separator = 10;
 }
 
 message root {

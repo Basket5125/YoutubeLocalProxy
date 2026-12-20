@@ -1436,6 +1436,7 @@ final class YoutubeiResponses {
                 new VideoListProto.Root.ResponseBody.SingleColumnBrowseResultsRenderer();
         VideoListProto.Root.ResponseBody.SingleColumnBrowseResultsRenderer.Tabs.TabRenderer
                 .ContentEntry.ContentData.ContentActualData messagesContent = tabContent();
+        VideoListProto.Root.ResponseBody.SingleColumnBrowseResultsRenderer.Tabs messagesTab;
         if (isClient143853()) {
             com.viitube.proxy.proto.ProtoWriter separator = new com.viitube.proxy.proto.ProtoWriter();
             separator.writeBool(1, true);
@@ -1453,16 +1454,22 @@ final class YoutubeiResponses {
             button.writeBytes(5, formattedBytes(tr("LEARN MORE")));
             button.writeMessage(9, new VideoListProto.BrowseNavigation().setUrl(
                     new VideoListProto.BrowseNavigation.UrlData().setUrl("https://support.google.com/youtube/")));
-            messagesContent.addSection(new VideoListProto.ItemSectionRenderer()
+            VideoListProto.ItemSectionRenderer notice = new VideoListProto.ItemSectionRenderer()
                     .addIcsContent(new VideoListProto.ItemSectionRenderer.IcsContents()
                             .addMessage(new VideoListProto.MessageRenderer()
                                     .setText(browseRuns(tr("Messages on YouTube will be going away after 18 September 2019")))
-                                    .setAction(rawField(65678097, button.toByteArray()))
+                                    .setButton(rawField(65153809, button.toByteArray()))
                                     .setHorizontalLayout()))
-                    .setSeparator(separator.toByteArray()));
-            messagesContent.addSection(new VideoListProto.ItemSectionRenderer()
+                    .setSeparator(separator.toByteArray());
+            VideoListProto.ItemSectionRenderer promo = new VideoListProto.ItemSectionRenderer()
                     .addIcsContent(new VideoListProto.ItemSectionRenderer.IcsContents()
-                            .setBackgroundPromo(inboxPromo())));
+                            .setBackgroundPromo(inboxPromo()))
+                    .suppressSeparator();
+            messagesTab = tab("Messages", tr("Messages"), true, 0, messagesContent);
+            VideoListProto.Root.ResponseBody.SingleColumnBrowseResultsRenderer.Tabs.TabRenderer.ContentEntry
+                    .ContentData sections = messagesTab.getTabRender(0).getContentsEntry(0).getContentArray(0);
+            sections.addC(tabContent().addSection(notice));
+            sections.addC(tabContent().addSection(promo));
         } else {
             com.viitube.proxy.proto.ProtoWriter learnMore = new com.viitube.proxy.proto.ProtoWriter();
             learnMore.writeBytes(5, formattedBytes(tr("LEARN MORE")));
@@ -1475,9 +1482,10 @@ final class YoutubeiResponses {
                     .addIcsContent(new VideoListProto.ItemSectionRenderer.IcsContents()
                             .setBackgroundPromo(inboxPromo()));
             messagesContent.addSection(messages);
+            messagesTab = tab("Messages", tr("Messages"), true, 0, messagesContent);
         }
         VideoListProto.ItemSectionRenderer notifications = notificationSection(items, emptyMessage);
-        tabs.addTab(tab("Messages", tr("Messages"), true, 0, messagesContent));
+        tabs.addTab(messagesTab);
         tabs.addTab(tab("Notifications", tr("Notifications"), false, 0,
                 tabContent().addSection(notifications)));
         return finishBrowse(browseRoot(), tabs, null);

@@ -2800,10 +2800,12 @@ public final class VideoListProto {
     /** proto: browse_proto.messageRenderer */
     public static final class MessageRenderer extends ProtoMessage {
         private VideoListProto.TextRuns mText;
+        private byte[] mButton;
         private byte[] mAction;
         private byte[] mLayout;
         public MessageRenderer setText(VideoListProto.TextRuns value) { mText = value; return this; }
         public VideoListProto.TextRuns getText() { return mText; }
+        public MessageRenderer setButton(byte[] value) { mButton = value; return this; }
         public MessageRenderer setAction(byte[] value) { mAction = value; return this; }
         public MessageRenderer setHorizontalLayout() {
             ProtoWriter layout = new ProtoWriter();
@@ -2815,6 +2817,7 @@ public final class VideoListProto {
         @Override
         public void writeTo(ProtoWriter writer) {
             if (mText != null) writer.writeMessage(1, mText);
+            if (mButton != null) writer.writeBytes(5, mButton);
             if (mAction != null) writer.writeBytes(6, mAction);
             if (mLayout != null) writer.writeBytes(8, mLayout);
         }
@@ -2828,6 +2831,10 @@ public final class VideoListProto {
                         if ((tag & 7) != 2) { reader.skip(tag); break; }
                         if (mText == null) mText = new VideoListProto.TextRuns();
                         mText.mergeFrom(reader.readMessage());
+                        break;
+                    case 5:
+                        if ((tag & 7) != 2) { reader.skip(tag); break; }
+                        mButton = reader.readBytes();
                         break;
                     case 6:
                         if ((tag & 7) != 2) { reader.skip(tag); break; }
@@ -3054,6 +3061,8 @@ public final class VideoListProto {
         public ItemSectionRenderer setHeader(ProtoMessage value) { mHeader = value; return this; }
         private byte[] mSeparator;
         public ItemSectionRenderer setSeparator(byte[] value) { mSeparator = value; return this; }
+        private boolean mSuppressSeparator;
+        public ItemSectionRenderer suppressSeparator() { mSuppressSeparator = true; return this; }
         public ItemSectionRenderer addNext(VideoListProto.NextRequest value) {
             if (value == null) throw new NullPointerException("next");
             mNext.add(value);
@@ -3068,6 +3077,7 @@ public final class VideoListProto {
             for (int i = 0; i < mIcsContent.size(); i++) writer.writeMessage(1, mIcsContent.get(i));
             for (int i = 0; i < mNext.size(); i++) writer.writeMessage(2, mNext.get(i));
             if (mHeader != null) writer.writeMessage(5, mHeader);
+            if (mSuppressSeparator) writer.writeBool(8, true);
             if (mSeparator != null) writer.writeBytes(10, mSeparator);
         }
 
@@ -3083,6 +3093,10 @@ public final class VideoListProto {
                     case 2:
                         if ((tag & 7) != 2) { reader.skip(tag); break; }
                         { VideoListProto.NextRequest item = new VideoListProto.NextRequest(); item.mergeFrom(reader.readMessage()); mNext.add(item); }
+                        break;
+                    case 8:
+                        if ((tag & 7) != 0) { reader.skip(tag); break; }
+                        mSuppressSeparator = reader.readBool();
                         break;
                     case 10:
                         if ((tag & 7) != 2) { reader.skip(tag); break; }
