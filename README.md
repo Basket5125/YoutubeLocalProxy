@@ -581,7 +581,8 @@ draw a comment with - `commentThreadRenderer` (`62285833`) around a `commentRend
 the playlists; a channel without posts simply has no such tab.
 
 YouTube 14.38.53 uses its native Save-to-playlist sheet: "Save video to...", the
-"NEW PLAYLIST" action, checked/unchecked playlist entries and the existing Done footer.
+"NEW PLAYLIST" action with native blue text and a plus icon, checked/unchecked playlist
+entries and the existing Done footer.
 Checking or unchecking a playlist immediately adds or removes the video; Done closes
 the sheet. The native watch
 Save toggle uses the selected checkmark and blue "Saved" state, updating through the

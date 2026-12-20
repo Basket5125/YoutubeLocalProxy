@@ -148,6 +148,8 @@ class PlaylistSavingCheck {
         check(title(field(header,1)).equals("Save video to..."),"native picker title");
         byte[] button=field(field(header,2),65153809);
         check(title(field(button,5)).equals("NEW PLAYLIST"),"native create action title");
+        check(number(button,1)==13,"native blue text action style");
+        check(number(field(button,8),1)==256,"native plus icon beside new playlist");
         byte[] create=field(field(button,9),85650004);
         check(new String(field(create,1),"UTF-8").equals("abcdefghijk"),"new playlist carries video");
         byte[] entry=field(field(picker,1),74079946);
