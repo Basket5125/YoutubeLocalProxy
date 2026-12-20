@@ -505,7 +505,10 @@ message root {
     optional continuationContents continuation = 8;
     optional navigationData navigationEndpoint = 9;
     message playerOverlays {
-        message playerOverlaysRenderer {}
+        message playerOverlaysRenderer {
+            // Native player overlay union, containing playerOverlayAutoplayRenderer.
+            optional bytes autonav = 4;
+        }
         optional playerOverlaysRenderer overlay = 78882851;
     }
     optional playerOverlays poverlays = 14;

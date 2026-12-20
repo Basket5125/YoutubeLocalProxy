@@ -190,6 +190,8 @@ final class YoutubeiResponses {
         if ("From".equals(english)) return "Od";
         if ("Recently uploaded".equals(english)) return "Ostatnio przesłane";
         if ("Up next".equals(english)) return "Następny";
+        if ("Cancel".equals(english)) return "Anuluj";
+        if ("Play now".equals(english)) return "Odtwórz teraz";
         if ("Comments".equals(english)) return "Komentarze";
         if ("Autoplay".equals(english)) return "Autoodtwarzanie";
         if ("Like".equals(english)) return "Lubię";
@@ -2653,13 +2655,15 @@ final class YoutubeiResponses {
      * field 5 for AUTONAV, which is the move the app makes by itself.
      */
     private static AndroidFullNextProto.Root.Contents.SingleColumnWatchNextResults.Autoplay
-            autoplaySet(String videoId) {
+            autoplaySet(String videoId, boolean countdown) {
         // The next button steps to the video that would autoplay (the first related one), so the
         // forward arrow beside play is there on every video, not only inside a list - which is how
         // YouTube drew it. There is nothing before a video outside a list, so no previous button.
         AndroidFullNextProto.WatchNavigation target = watchNavigation(videoId, "", 0);
-        return autoplay(newSet().setAutoplayVideo(target)
-                .setNextButtonVideo(target).setAutonavVideo(autonav(target)));
+        AndroidFullNextProto.Root.Contents.SingleColumnWatchNextResults.Autoplay.AutoplayRenderer
+                .AutoplaySet set = newSet().setNextButtonVideo(target).setAutonavVideo(autonav(target));
+        if (!countdown) set.setAutoplayVideo(target);
+        return autoplay(set);
     }
 
     /** The playlist being played: what comes next, and the buttons that step through it. */
@@ -2960,17 +2964,18 @@ final class YoutubeiResponses {
         // Where the app goes when the video ends. In a playlist that is the next entry of the
         // queue, and the queue is also what the buttons beside the play button step through;
         // outside one it is the first related video, played only when autoplay is switched on.
+        boolean nativeCountdown = useNativeUpNext(queue, page.related);
         if (queue != null) {
             watchResults.setAutoplayNext(queueSet(queue));
         } else if (!page.related.isEmpty()) {
-            watchResults.setAutoplayNext(autoplaySet(page.related.get(0).id));
+            watchResults.setAutoplayNext(autoplaySet(page.related.get(0).id, nativeCountdown));
         }
         return new AndroidFullNextProto.Root()
                 .addContent(new AndroidFullNextProto.Root.Contents().addNextResults(watchResults))
                 .setNavigationEndpoint(new AndroidFullNextProto.NavigationData().setNavProperties(
                         new AndroidFullNextProto.NavigationData.NavData().setNavId(video.id)))
                 .setPoverlays(new AndroidFullNextProto.Root.PlayerOverlays().setOverlay(
-                        playerOverlay(video, page.related, now)))
+                        playerOverlay(video, page.related, now, nativeCountdown)))
                 .toByteArray();
     }
 
@@ -2979,7 +2984,8 @@ final class YoutubeiResponses {
      * videos that comes up when fullscreen is swiped up and when the video ends.
      */
     private static AndroidFullNextProto.Root.PlayerOverlays.PlayerOverlaysRenderer playerOverlay(
-            InnertubeEndpoint.Video video, List<InnertubeEndpoint.Video> related, long now) {
+            InnertubeEndpoint.Video video, List<InnertubeEndpoint.Video> related, long now,
+            boolean nativeCountdown) {
         AndroidFullNextProto.OverlayVideoDetails details = new AndroidFullNextProto.OverlayVideoDetails()
                 .setTitle(nextRuns(video.title));
         if (!video.channel.isEmpty()) details.setSubtitle(nextRuns(video.channel));
@@ -2995,6 +3001,7 @@ final class YoutubeiResponses {
                         .setIcon(new AndroidFullNextProto.IconContainer().setIconType(ICON_SHARE))
                         .setServiceEndpoint(share).setNavigationEndpoint(share)));
         if (related != null && !related.isEmpty()) {
+            if (nativeCountdown) overlay.setAutonav(upNextOverlay(related.get(0)));
             AndroidFullNextProto.EndScreen endScreen = new AndroidFullNextProto.EndScreen()
                     .setTitle(nextRuns(tr("Up next")));
             for (int i = 0; i < related.size() && i < 12; i++) {
@@ -3015,6 +3022,27 @@ final class YoutubeiResponses {
             overlay.setEndScreen(new AndroidFullNextProto.EndScreenSlot().setEndScreen(endScreen));
         }
         return overlay;
+    }
+
+    private static boolean useNativeUpNext(Queue queue, List<InnertubeEndpoint.Video> related) {
+        return isClient143853() && queue == null && !related.isEmpty();
+    }
+
+    private static byte[] upNextOverlay(InnertubeEndpoint.Video video) {
+        com.viitube.proxy.proto.ProtoWriter cancel = new com.viitube.proxy.proto.ProtoWriter();
+        cancel.writeMessage(5, nextRuns(tr("Cancel")));
+        com.viitube.proxy.proto.ProtoWriter play = new com.viitube.proxy.proto.ProtoWriter();
+        play.writeMessage(5, nextRuns(tr("Play now")));
+        play.writeMessage(9, watchNavigation(video.id, "", 0));
+        com.viitube.proxy.proto.ProtoWriter overlay = new com.viitube.proxy.proto.ProtoWriter();
+        overlay.writeMessage(1, nextRuns(tr("Up next")));
+        overlay.writeMessage(2, nextRuns(video.title));
+        overlay.writeMessage(3, nextRuns(video.channel));
+        overlay.writeMessage(7, nextThumbnails(hqThumbnail(video.id), 480, 360));
+        overlay.writeInt32(8, 8);
+        overlay.writeBytes(9, rawField(65153809, cancel.toByteArray()));
+        overlay.writeBytes(10, rawField(65153809, play.toByteArray()));
+        return rawField(92155347, overlay.toByteArray());
     }
 
     /** One entry of the section list, which holds exactly one renderer. */

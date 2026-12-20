@@ -528,6 +528,9 @@ setting with it (`hvu`, `fso`), so only the name of the switch is sent and the s
 the app - which is why there is no autoplay setting in the proxy. Older apps get the plain
 section of related videos they have always had.
 
+On YouTube 14.38.53, standalone videos use the client's native eight-second Up next overlay with
+Cancel and Play now. Playlist playback retains its existing automatic queue and shuffle behavior.
+
 The **Community tab** of a channel is served to the apps from version 11 on. The posts come
 from the channel's Posts tab (`browse` with `params` `EgVwb3N0c_IGBAoCSgA=`), where each one is a
 `backstagePostThreadRenderer` with the text, who wrote it, when, the likes and what is attached.

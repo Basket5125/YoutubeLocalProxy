@@ -4397,8 +4397,10 @@ public final class AndroidFullNextProto {
                 /** Field 3: the videos offered over the player; field 8: the fullscreen title. */
                 private AndroidFullNextProto.EndScreenSlot mEndScreen;
                 private AndroidFullNextProto.OverlayDetailsSlot mDetails;
+                private byte[] mAutonav;
                 public PlayerOverlaysRenderer setEndScreen(AndroidFullNextProto.EndScreenSlot v) { mEndScreen = v; return this; }
                 public PlayerOverlaysRenderer setDetails(AndroidFullNextProto.OverlayDetailsSlot v) { mDetails = v; return this; }
+                public PlayerOverlaysRenderer setAutonav(byte[] v) { mAutonav = v; return this; }
                 /** Field 5: the share button of the top bar (the button union, 65153809). */
                 private AndroidFullNextProto.SlimMetadataButton.SlimMetadataButtonRenderer.ButtonContainer mShareButton;
                 public PlayerOverlaysRenderer setShareButton(AndroidFullNextProto.SlimMetadataButton.SlimMetadataButtonRenderer.ButtonContainer v) { mShareButton = v; return this; }
@@ -4409,6 +4411,7 @@ public final class AndroidFullNextProto {
                 @Override
                 public void writeTo(ProtoWriter writer) {
                     if (mEndScreen != null) writer.writeMessage(3, mEndScreen);
+                    if (mAutonav != null) writer.writeBytes(4, mAutonav);
                     if (mShareButton != null) writer.writeMessage(5, mShareButton);
                     if (mDetails != null) writer.writeMessage(8, mDetails);
                     if (mFlags) {
