@@ -269,6 +269,10 @@ These apps ignore two of the messages the 2015-2016 apps used, so they are answe
   portrait and square videos within the client's screen-height limits. Black bars encoded into a
   widescreen video are not removed. After the guide loads, fully close and reopen YouTube to activate
   its cold configuration.
+  On 14.38.53, equirectangular 360-degree videos are marked with the native spherical projection when YouTube
+  or the playback instance supplies that metadata, enabling the client's look-around controls.
+  This does not convert ordinary videos into 360 videos; mesh/VR180 and stereoscopic projections
+  are not reconstructed. Device-motion controls depend on the client's hardware support.
   The app takes the bottom bar from
   the `guide` answer: an item with a `pivotBarRenderer` (field `117866661`), whose entries
   (`pivotBarItemRenderer`, `117501096`) each carry an identifier, a browse endpoint, a title and

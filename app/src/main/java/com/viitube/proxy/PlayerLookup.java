@@ -333,6 +333,24 @@ public class PlayerLookup {
         return format == null ? null : playableFormatUrl(format);
     }
 
+    static boolean isEquirectangular(JSONObject format) {
+        return format != null && "EQUIRECTANGULAR".equals(format.optString("projectionType", ""));
+    }
+
+    static boolean hasEquirectangularFormats(JSONArray formats) {
+        if (formats == null) return false;
+        for (int i = 0; i < formats.length(); i++) {
+            if (isEquirectangular(formats.optJSONObject(i))) return true;
+        }
+        return false;
+    }
+
+    static boolean isEquirectangularPlayer(JSONObject player) {
+        JSONObject data = player.optJSONObject("streamingData");
+        return data != null && (hasEquirectangularFormats(data.optJSONArray("formats"))
+                || hasEquirectangularFormats(data.optJSONArray("adaptiveFormats")));
+    }
+
     static JSONObject findProgressive360pFormat(JSONObject player) {
         try {
             JSONArray formats = player.getJSONObject("streamingData").getJSONArray("formats");

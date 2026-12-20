@@ -186,6 +186,11 @@ final class InvidiousLookup {
         final java.util.List<Integer> heights = new java.util.ArrayList<Integer>();
         private JSONArray adaptive;
 
+        boolean isEquirectangular() {
+            return PlayerLookup.isEquirectangular(progressiveFormat)
+                    || PlayerLookup.hasEquirectangularFormats(adaptive);
+        }
+
         /** The best video not above {@code maxHeight}, with the audio next to it. */
         Pair pair(int maxHeight) {
             if (adaptive == null || audio == null || audioUrl.isEmpty()) return null;

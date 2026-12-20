@@ -2247,6 +2247,8 @@ public class YoutubeiEndpoint implements Endpoint {
         String mode = config.getString("playback_mode", "360p");
         InvidiousLookup.Streams streams = InvidiousLookup.streams(videoId, config);
         boolean withInstance = streams != null;
+        info.isEquirectangular = PlayerLookup.isEquirectangularPlayer(player)
+                || (withInstance && streams.isEquirectangular());
         String proxy = "http://" + host(session) + "/video/" + videoId;
         YoutubeiResponses.StreamFormat small = url != null ? YoutubeiResponses.progressive360p(url)
                 : withInstance && !streams.progressive.isEmpty()

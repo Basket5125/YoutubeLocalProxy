@@ -3694,6 +3694,7 @@ final class YoutubeiResponses {
         long viewCount;
         boolean isLiveContent = true;
         String storyboardSpec = "";
+        boolean isEquirectangular;
         AndroidPlayerProto.Root.InfoCards infoCards;
         /** Set when there is nothing to play; the app shows it instead of starting the player. */
         String error = "";
@@ -3896,6 +3897,11 @@ final class YoutubeiResponses {
                                 .setVideoQuality(format.quality)
                                 .setQualityLabel(format.label)
                                 .setSortKey(format.sortKey);
+                // The APK's spherical renderer reads projection field 27, not the MP4 dimensions.
+                if (clientMajorVersion == 14 && info.isEquirectangular
+                        && format.mimeType.startsWith("video/")) {
+                    entry.setProjectionType(2);
+                }
                 if (!format.adaptive) {
                     formats.addNondashFormat(entry);
                     continue;

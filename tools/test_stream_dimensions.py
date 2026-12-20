@@ -35,6 +35,8 @@ class StreamDimensionsCheck {
         int optInt(String name) { return optInt(name, 0); }
         JSONObject getJSONObject(String name) { return (JSONObject) values.get(name); }
         JSONArray getJSONArray(String name) { return (JSONArray) values.get(name); }
+        JSONObject optJSONObject(String name) { return (JSONObject) values.get(name); }
+        JSONArray optJSONArray(String name) { return (JSONArray) values.get(name); }
     }
     static class JSONArray {
         List<JSONObject> values = new ArrayList<JSONObject>();
@@ -57,6 +59,9 @@ class StreamDimensionsCheck {
 ) + "\n" + "\n".join(extract(player, signature) for signature in (
     "    public static String findProgressive360pUrl(",
     "    static JSONObject findProgressive360pFormat(",
+    "    static boolean isEquirectangular(",
+    "    static boolean hasEquirectangularFormats(",
+    "    static boolean isEquirectangularPlayer(",
 )) + "\n" + extract(redirect, "    static boolean shouldMux(") + """
     static void check(boolean value, String message) {
         if (!value) throw new AssertionError(message);
@@ -105,6 +110,19 @@ class StreamDimensionsCheck {
                 "legacy direct routes unchanged");
         check(shouldMux(720, "360p", true) && shouldMux(0, "mux720", false),
                 "existing muxed routes unchanged");
+        check(!isEquirectangularPlayer(response), "ordinary video remains flat");
+        preferred.put("projectionType", "EQUIRECTANGULAR");
+        check(isEquirectangularPlayer(response), "progressive spherical metadata");
+        JSONObject spherical = video("1440x720", "720p", "sphere")
+                .put("projectionType", "EQUIRECTANGULAR");
+        response = new JSONObject().put("streamingData", new JSONObject()
+                .put("adaptiveFormats", new JSONArray().put(spherical)));
+        check(isEquirectangularPlayer(response), "adaptive spherical metadata");
+        spherical.put("projectionType", "MESH");
+        check(!isEquirectangularPlayer(response), "do not guess mesh projection");
+        spherical.put("projectionType", "RECTANGULAR");
+        check(!isEquirectangularPlayer(response), "do not infer 360 from 2:1 dimensions");
+        check(!isEquirectangularPlayer(new JSONObject()), "missing metadata");
     }
 }
 """

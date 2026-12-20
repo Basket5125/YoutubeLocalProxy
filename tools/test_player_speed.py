@@ -105,6 +105,33 @@ class PlayerSpeedCheck {
         check(withDimensions(unknown, null) == unknown
                 && withDimensions(unknown, new int[] {0, 360}) == unknown,
                 "missing dimensions keep original behavior");
+        PlayerInfo spherical = new PlayerInfo();
+        spherical.videoId = "sphere";
+        spherical.isEquirectangular = true;
+        spherical.formats.add(muxedQuality(720, "https://example.com/360"));
+        spherical.formats.add(new StreamFormat(140, "https://example.com/audio", 0, 0,
+                "tiny", "", "audio/mp4"));
+        AndroidPlayerProto.Root.PlayerFormats sphereFormats = AndroidPlayerProto.Root
+                .parseFrom(player(spherical, 14)).getFormats(0);
+        check(sphereFormats.getNondashFormat(0).getProjectionType() == 2,
+                "native spherical enum");
+        check(sphereFormats.getNondashFormat(1).getProjectionType() == 0, "audio stays non-spherical");
+        ProtoReader sphereWire = new ProtoReader(sphereFormats.getNondashFormat(0).toByteArray(),
+                0, sphereFormats.getNondashFormat(0).toByteArray().length);
+        boolean projectionFound = false;
+        while (sphereWire.hasMore()) {
+            int tag = sphereWire.readTag();
+            if ((tag >>> 3) == 27) {
+                check(tag == (27 << 3) && sphereWire.readInt32() == 2, "APK spherical wire field");
+                projectionFound = true;
+            } else sphereWire.skip(tag);
+        }
+        check(projectionFound, "projection serialized");
+        check(AndroidPlayerProto.Root.parseFrom(player(spherical, 12)).getFormats(0)
+                .getNondashFormat(0).getProjectionType() == 0, "unverified older clients unchanged");
+        spherical.isEquirectangular = false;
+        check(AndroidPlayerProto.Root.parseFrom(player(spherical, 14)).getFormats(0)
+                .getNondashFormat(0).getProjectionType() == 0, "ordinary video stays flat");
         check(!hasSpeed(player(info, 12)) && !hasSpeed(player(info, 15)), "other versions");
         String spec = "https://i.ytimg.com/sb/example/storyboard3_L$L/$N.jpg?sigh=$S"
                 + "|48#27#100#10#10#0#default#sig|160#90#101#5#5#1000#M$M#sig";

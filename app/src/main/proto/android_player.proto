@@ -67,6 +67,8 @@ message root {
             string xtags = 23;
             int32 twentyFive = 25;
             string qualityLabel = 26;
+            // Native projection enum: 2 is an equirectangular 360-degree video.
+            int32 projectionType = 27;
             /**
              * What the apps sort the formats by before building the quality menu. They then drop
              * every entry whose quality is lower than the one before it, so the list has to climb.
