@@ -3719,7 +3719,7 @@ final class YoutubeiResponses {
                 new AndroidFullNextProto.ButtonEndpoint().setAddToPlaylist(videoId));
         com.viitube.proxy.proto.ProtoWriter save = new com.viitube.proxy.proto.ProtoWriter();
         save.writeMessage(1, new AndroidFullNextProto.ButtonEndpoint().setAddToPlaylist(videoId));
-        save.writeBytes(2, rawField(63487544, saveToggle(videoId).toByteArray()));
+        save.writeBytes(2, rawField(79971800, saveToggle(videoId).toByteArray()));
         return new AndroidFullNextProto.SlimMetadataButton().setSaveButton(save.toByteArray());
     }
 

@@ -74,6 +74,10 @@ class PlaylistSavingCheck {
         static JSONObject request(String path, JSONObject p, Config c) { sent=p; return response; }
         static void forgetAccountLists() { invalidated=true; }
     }
+    static class PlaylistEndpoint {
+        static String forgotten;
+        static void forget(String id) { forgotten=id; }
+    }
     static boolean isClient143853() { return YoutubeiResponses.modern; }
     static String tr(String s) { return s; }
 """ + "\n".join(extract(actions, sig) for sig in (
@@ -83,6 +87,7 @@ class PlaylistSavingCheck {
     "    private static byte[] playlistEditEndpoint(",
     "    private static byte[] addToPlaylist(",
     "    private static byte[] createPlaylist(",
+    "    private static List<String> topLevelStrings(",
     "    private static JSONObject playlistEditPayload(",
     "    private static void editPlaylist(",
     "    private static void collect(Object",
@@ -113,7 +118,9 @@ class PlaylistSavingCheck {
     static String title(byte[] b) throws Exception { return new String(field(field(b,1),1),"UTF-8"); }
     static byte[] editRequest(byte[] endpoint) throws Exception {
         byte[] edit=field(endpoint,60666189);
+        ProtoWriter context=new ProtoWriter(); context.writeString(1,"wrongVideo1");
         ProtoWriter request=new ProtoWriter();
+        request.writeBytes(1,context.toByteArray());
         request.writeBytes(2,field(edit,2)); request.writeBytes(3,field(edit,1));
         return request.toByteArray();
     }
@@ -133,9 +140,11 @@ class PlaylistSavingCheck {
                 .put(new JSONObject().put("playlistAddToOptionRenderer",selected))
                 .put(new JSONObject().put("playlistAddToOptionRenderer",unselected)));
         InnertubeEndpoint.response=options;
-        ProtoWriter input=new ProtoWriter(); input.writeString(2,"abcdefghijk");
+        ProtoWriter context=new ProtoWriter(); context.writeString(1,"wrongVideo1");
+        ProtoWriter input=new ProtoWriter(); input.writeBytes(1,context.toByteArray()); input.writeString(2,"abcdefghijk");
         byte[] picker=field(field(addToPlaylist(input.toByteArray(),new Config()),2),88978004);
-        byte[] header=field(field(picker,2),124474691);
+        check(InnertubeEndpoint.sent.optJSONArray("videoIds").opt(0).equals("abcdefghijk"),"picker uses video ID, not context");
+        byte[] header=field(field(picker,2),82258301);
         check(title(field(header,1)).equals("Save video to..."),"native picker title");
         byte[] button=field(field(header,2),65153809);
         check(title(field(button,5)).equals("NEW PLAYLIST"),"native create action title");
@@ -143,6 +152,8 @@ class PlaylistSavingCheck {
         check(new String(field(create,1),"UTF-8").equals("abcdefghijk"),"new playlist carries video");
         byte[] entry=field(field(picker,1),74079946);
         check(number(entry,5)==3,"selected native checkbox");
+        byte[] removeAction=field(field(field(entry,8),60666189),2);
+        check(new String(field(removeAction,17),"UTF-8").equals("abcdefghijk"),"native removal event carries video ID");
         mutation(field(entry,7),false); mutation(field(entry,8),true);
         ProtoWriter unsupported=new ProtoWriter();
         unsupported.writeString(3,"abcdefghijk"); unsupported.writeInt32(6,35);
@@ -162,22 +173,39 @@ class PlaylistSavingCheck {
         check(seen==2,"both playlists");
         byte[] saved=field(saveButton("abcdefghijk").toByteArray(),186676672);
         check(field(field(saved,1),69487224)!=null,"native controller video target");
-        byte[] toggle=field(field(saved,2),63487544);
+        byte[] toggle=field(field(saved,2),79971800);
         check(number(toggle,3)==1,"initial account saved state");
         check(title(field(toggle,6)).equals("Save") && title(field(toggle,9)).equals("Saved"),"native toggle labels");
         check(number(field(toggle,8),1)==212,"native saved checkmark");
         check(field(field(toggle,7),69487224)!=null && field(field(toggle,10),69487224)!=null,"both taps open picker");
+        AndroidFullNextProto.SlimVideoMetadataRenderer metadata=new AndroidFullNextProto.SlimVideoMetadataRenderer()
+                .addButtons(saveButton("abcdefghijk"));
+        byte[] watchButton=field(metadata.toByteArray(),6);
+        check(field(field(watchButton,186676672),2)!=null,"watch metadata includes native save renderer");
+        byte[] parsedButton=AndroidFullNextProto.SlimVideoMetadataRenderer.parseFrom(metadata.toByteArray())
+                .getButtons(0).toByteArray();
+        check(field(field(parsedButton,186676672),2)!=null,"save renderer survives metadata parsing");
         YouTubeAuth.account="two";
         check(!isSaved("abcdefghijk"),"saved state isolated across accounts");
         YouTubeAuth.account="one";
+        InnertubeEndpoint.response=new JSONObject();
+        editPlaylist(editRequest(field(entry,7)),new Config());
+        JSONObject added=InnertubeEndpoint.sent.optJSONArray("actions").optJSONObject(0);
+        check(added.optString("addedVideoId","").equals("abcdefghijk"),"checking saves the selected video");
+        check(InnertubeEndpoint.sent.optString("playlistId","").equals("WL"),"checking saves to selected playlist");
+        InnertubeEndpoint.invalidated=false;
+        PlaylistEndpoint.forgotten=null;
+        SAVED.put(savedKey("abcdefghijk"),new HashSet<String>(Arrays.asList("WL")));
         InnertubeEndpoint.response=new JSONObject().put("actionResults",new JSONArray()
                 .put(new JSONObject().put("status","STATUS_FAILED")));
         try { editPlaylist(editRequest(field(entry,8)),new Config()); throw new AssertionError("failed removal accepted"); }
         catch(java.io.IOException expected) {}
         check(!InnertubeEndpoint.invalidated,"rejected removal must not invalidate as success");
+        check(PlaylistEndpoint.forgotten==null && isSaved("abcdefghijk"),"rejected removal retains cached state");
         InnertubeEndpoint.response=new JSONObject();
         editPlaylist(editRequest(field(entry,8)),new Config());
         check(InnertubeEndpoint.invalidated && !SAVED.containsKey(savedKey("abcdefghijk")),"successful mutation invalidates state");
+        check("WL".equals(PlaylistEndpoint.forgotten),"successful mutation invalidates playlist cache");
         ProtoWriter newPlaylist=new ProtoWriter();
         newPlaylist.writeString(2,"Favorites"); newPlaylist.writeString(3,"abcdefghijk");
         newPlaylist.writeInt32(4,0);

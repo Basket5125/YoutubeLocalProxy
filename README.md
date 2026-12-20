@@ -582,7 +582,8 @@ the playlists; a channel without posts simply has no such tab.
 
 YouTube 14.38.53 uses its native Save-to-playlist sheet: "Save video to...", the
 "NEW PLAYLIST" action, checked/unchecked playlist entries and the existing Done footer.
-Checkboxes add or remove the video from the actual account playlists. The native watch
+Checking or unchecking a playlist immediately adds or removes the video; Done closes
+the sheet. The native watch
 Save toggle uses the selected checkmark and blue "Saved" state, updating through the
 app's playlist events; opening a video also reloads its saved state from the account.
 On 14.38.53 and 15.33.34 the native post display style selects the larger action row and

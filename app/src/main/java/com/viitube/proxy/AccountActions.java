@@ -119,7 +119,7 @@ final class AccountActions {
 
     private static byte[] playlistEditEndpoint(String playlist, String video, boolean remove) {
         ProtoWriter action = new ProtoWriter();
-        action.writeString(remove ? 3 : 2, video);
+        action.writeString(remove ? 17 : 2, video);
         action.writeInt32(6, remove ? 18 : 1);
         ProtoWriter edit = new ProtoWriter();
         edit.writeString(1, playlist);
@@ -218,7 +218,13 @@ final class AccountActions {
      * 14.38.53 also receives the native menu title and checkbox add/remove endpoints.
      */
     private static byte[] addToPlaylist(byte[] body, Config config) {
-        List<String> ids = strings(body, VIDEO_ID);
+        List<String> ids = YoutubeiResponses.isClient143853()
+                ? topLevelStrings(body, 2) : strings(body, VIDEO_ID);
+        if (YoutubeiResponses.isClient143853()) {
+            for (int i = ids.size() - 1; i >= 0; i--) {
+                if (!VIDEO_ID.matcher(ids.get(i)).matches()) ids.remove(i);
+            }
+        }
         if (!YouTubeAuth.signedIn() || ids.isEmpty()) return null;
         ProtoWriter renderer = new ProtoWriter();                      // abpc
         try {
@@ -237,7 +243,7 @@ final class AccountActions {
                 header.writeBytes(1, formatted(YoutubeiResponses.tr("Save video to...")));
                 header.writeBytes(2, buttonUnion.toByteArray());
                 ProtoWriter headerUnion = new ProtoWriter();
-                headerUnion.writeBytes(124474691, header.toByteArray());
+                headerUnion.writeBytes(82258301, header.toByteArray());
                 renderer.writeBytes(2, headerUnion.toByteArray());
             }
             for (JSONObject option : options) {
@@ -386,20 +392,22 @@ final class AccountActions {
 
     /** Translate the native checkbox's add/remove actions to the account's playlist API. */
     private static JSONObject playlistEditPayload(byte[] body, Config config) throws Exception {
-        List<String> playlists = strings(body, PLAYLIST_ID);
-        List<String> videos = strings(body, VIDEO_ID);
-        if (!YouTubeAuth.signedIn() || playlists.isEmpty() || videos.isEmpty()) {
-            throw new java.io.IOException("edit_playlist: no account, playlist or video");
-        }
+        if (!YouTubeAuth.signedIn()) throw new java.io.IOException("edit_playlist: no account");
         if (!YoutubeiResponses.isClient143853()) {
+            List<String> playlists = strings(body, PLAYLIST_ID);
+            List<String> videos = strings(body, VIDEO_ID);
+            if (playlists.isEmpty() || videos.isEmpty())
+                throw new java.io.IOException("edit_playlist: no playlist or video");
             return InnertubeEndpoint.context(config).put("playlistId", playlists.get(0))
                     .put("actions", new JSONArray().put(new JSONObject()
                             .put("action", "ACTION_ADD_VIDEO").put("addedVideoId", videos.get(0))));
         }
         JSONArray actions = new JSONArray();
+        String playlist = "";
         ProtoReader request = new ProtoReader(body, 0, body.length);
         while (request.hasMore()) {
             int tag = request.readTag();
+            if (tag == 26) { playlist = request.readString(); continue; }
             if (tag != 18) { request.skip(tag); continue; }
             ProtoReader action = request.readMessage();
             int type = 0;
@@ -407,7 +415,7 @@ final class AccountActions {
             while (action.hasMore()) {
                 int actionTag = action.readTag();
                 if (actionTag == 18) added = action.readString();
-                else if (actionTag == 26) removed = action.readString();
+                else if (actionTag == 138) removed = action.readString();
                 else if (actionTag == 48) type = action.readInt32();
                 else action.skip(actionTag);
             }
@@ -420,10 +428,9 @@ final class AccountActions {
                 throw new java.io.IOException("Unsupported playlist edit action " + type);
             }
         }
-        // Older clients may send just the playlist and video rather than an action list.
-        if (actions.length() == 0) actions.put(new JSONObject().put("action", "ACTION_ADD_VIDEO")
-                .put("addedVideoId", videos.get(0)));
-        return InnertubeEndpoint.context(config).put("playlistId", playlists.get(0)).put("actions", actions);
+        if (!PLAYLIST_ID.matcher(playlist).matches() || actions.length() == 0)
+            throw new java.io.IOException("edit_playlist: no playlist or actions");
+        return InnertubeEndpoint.context(config).put("playlistId", playlist).put("actions", actions);
     }
 
     private static void editPlaylist(byte[] body, Config config) throws Exception {
@@ -438,8 +445,14 @@ final class AccountActions {
                     throw new java.io.IOException("Playlist edit action was rejected");
             }
         }
+        PlaylistEndpoint.forget(payload.optString("playlistId", ""));
         InnertubeEndpoint.forgetAccountLists();
-        for (String video : strings(body, VIDEO_ID)) SAVED.remove(savedKey(video));
+        JSONArray actions = payload.optJSONArray("actions");
+        for (int i = 0; i < actions.length(); i++) {
+            JSONObject action = actions.optJSONObject(i);
+            String video = action.optString("addedVideoId", action.optString("removedVideoId", ""));
+            SAVED.remove(savedKey(video));
+        }
     }
 
     private static void collect(Object node, String key, List<JSONObject> out) {

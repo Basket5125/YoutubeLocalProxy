@@ -1716,7 +1716,7 @@ public class YoutubeiEndpoint implements Endpoint {
         AccountActions.refreshSubscriptions(config);
         if (YoutubeiResponses.isClient143853()) {
             AccountActions.refreshSaved(videoId, config);
-            key += "_save1_" + (AccountActions.isSaved(videoId) ? "on" : "off");
+            key += "_save2_" + (AccountActions.isSaved(videoId) ? "on" : "off");
         }
         if (YouTubeAuth.signedIn()) {
             key += "_s" + AccountActions.subscriptionsVersion() + "_r" + AccountActions.ratingsVersion();
