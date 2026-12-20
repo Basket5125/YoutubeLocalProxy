@@ -46,9 +46,14 @@ class PlayerSpeedCheck {
                 int field = config.readTag();
                 if ((field >>> 3) == 57825011) {
                     ProtoReader media = config.readMessage();
-                    check(media.readTag() == (53 << 3) && media.readBool() && !media.hasMore(),
-                            "media field 53 must be true");
-                    supported = true;
+                    boolean nativeEngine = false;
+                    while (media.hasMore()) {
+                        int mediaTag = media.readTag();
+                        if (mediaTag == (53 << 3)) supported = media.readBool();
+                        else if (mediaTag == (122 << 3)) nativeEngine = media.readBool();
+                        else media.skip(mediaTag);
+                    }
+                    check(nativeEngine, "select native ExoPlayer v2 instead of MediaPlayer");
                 } else if ((field >>> 3) == 97972894) {
                     ProtoReader speed = config.readMessage();
                     check(speed.readTag() == 24 && !speed.readBool(),
@@ -108,6 +113,8 @@ class PlayerSpeedCheck {
         check(parsed.getPlayerconfigmsg(0).getMediaPlayer().hasPlaybackSpeedSupported()
                 && parsed.getPlayerconfigmsg(0).getMediaPlayer().getPlaybackSpeedSupported(),
                 "parse speed capability");
+        check(parsed.getPlayerconfigmsg(0).getMediaPlayer().getExoPlayerV2Enabled(),
+                "progressive video uses the native engine that supports speed");
         check(parsed.getFormatsCount() == 1 && parsed.getFormats(0).getNondashFormatCount() == 1,
                 "preserve stream");
         check(parsed.getVideoMetadata(0).getTitle().equals("title"), "preserve metadata");
@@ -138,6 +145,8 @@ class PlayerSpeedCheck {
         check(hasVr(player(spherical, 14)), "spherical video native Watch in VR");
         check(AndroidPlayerProto.Root.parseFrom(player(spherical, 14)).getPlayerconfigmsg(0)
                 .getVr().getSupported(), "parse native VR eligibility");
+        check(AndroidPlayerProto.Root.parseFrom(player(spherical, 14)).getPlayerconfigmsg(0)
+                .getMediaPlayer().getExoPlayerV2Enabled(), "VR selects a capable native engine");
         spherical.isLiveContent = false;
         byte[] vrAndSpeed = player(spherical, 14);
         check(hasVr(vrAndSpeed) && hasSpeed(vrAndSpeed)

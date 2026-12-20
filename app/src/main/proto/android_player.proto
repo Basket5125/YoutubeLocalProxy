@@ -234,6 +234,7 @@ message root {
     message playerConfig {
         message mediaPlayerConfig {
             optional bool playbackSpeedSupported = 53;
+            optional bool exoPlayerV2Enabled = 122;
         }
         mediaPlayerConfig mediaPlayer = 57825011;
         message playbackSpeedConfig {

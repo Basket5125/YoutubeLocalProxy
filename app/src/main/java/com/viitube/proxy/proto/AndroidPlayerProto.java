@@ -2233,6 +2233,8 @@ public final class AndroidPlayerProto {
             public static final class MediaPlayerConfig extends ProtoMessage {
                 private boolean mPlaybackSpeedSupported;
                 private boolean mHasPlaybackSpeedSupported;
+                private boolean mExoPlayerV2Enabled;
+                private boolean mHasExoPlayerV2Enabled;
 
                 public MediaPlayerConfig setPlaybackSpeedSupported(boolean value) {
                     mPlaybackSpeedSupported = value;
@@ -2242,9 +2244,18 @@ public final class AndroidPlayerProto {
                 public boolean getPlaybackSpeedSupported() { return mPlaybackSpeedSupported; }
                 public boolean hasPlaybackSpeedSupported() { return mHasPlaybackSpeedSupported; }
 
+                public MediaPlayerConfig setExoPlayerV2Enabled(boolean value) {
+                    mExoPlayerV2Enabled = value;
+                    mHasExoPlayerV2Enabled = true;
+                    return this;
+                }
+                public boolean getExoPlayerV2Enabled() { return mExoPlayerV2Enabled; }
+                public boolean hasExoPlayerV2Enabled() { return mHasExoPlayerV2Enabled; }
+
                 @Override
                 public void writeTo(ProtoWriter writer) {
                     if (mHasPlaybackSpeedSupported) writer.writeBool(53, mPlaybackSpeedSupported);
+                    if (mHasExoPlayerV2Enabled) writer.writeBool(122, mExoPlayerV2Enabled);
                 }
 
                 @Override
@@ -2255,6 +2266,10 @@ public final class AndroidPlayerProto {
                             case 53:
                                 if ((tag & 7) != 0) { reader.skip(tag); break; }
                                 setPlaybackSpeedSupported(reader.readBool());
+                                break;
+                            case 122:
+                                if ((tag & 7) != 0) { reader.skip(tag); break; }
+                                setExoPlayerV2Enabled(reader.readBool());
                                 break;
                             default:
                                 reader.skip(tag);

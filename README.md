@@ -456,8 +456,11 @@ stream per dubbed language and only the link says which is which (`xtags=acont=o
 `acont=dubbed:lang=pl`), so a Polish video is no longer played with its English AI dub.
 
 For version 14, non-live player responses experimentally enable the app's native playback speed
-selector in video settings and clear its "unavailable" flag. Compatible equirectangular 360 videos
-also receive the native "Watch in VR" eligibility setting. YouTube opens its built-in viewer;
+selector in video settings and clear its "unavailable" flag. The response also enables the APK's
+native ExoPlayer v2 selector (media configuration field 122): the progressive-stream MediaPlayer
+fallback does not report speed or VR capabilities, even when their menu flags are enabled.
+Compatible equirectangular 360 videos also receive the native "Watch in VR" eligibility setting.
+YouTube opens its built-in viewer;
 the APK includes this item only in its fullscreen settings menu, not its inline/portrait menu.
 VR availability still requires a gyroscope and compatible playback support. Neither menu has
 been verified on a device. Live videos keep their existing speed behavior, and other client

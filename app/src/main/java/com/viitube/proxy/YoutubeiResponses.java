@@ -3877,12 +3877,16 @@ final class YoutubeiResponses {
         if (clientMajorVersion == 14 && info.error.isEmpty()
                 && !info.formats.isEmpty() && (!info.isLiveContent || info.isEquirectangular)) {
             AndroidPlayerProto.Root.PlayerConfig config = new AndroidPlayerProto.Root.PlayerConfig();
+            // The progressive-stream fallback uses MediaPlayer, which has neither native capability.
+            AndroidPlayerProto.Root.PlayerConfig.MediaPlayerConfig media =
+                    new AndroidPlayerProto.Root.PlayerConfig.MediaPlayerConfig()
+                            .setExoPlayerV2Enabled(true);
             if (!info.isLiveContent) {
-                config.setMediaPlayer(new AndroidPlayerProto.Root.PlayerConfig.MediaPlayerConfig()
-                        .setPlaybackSpeedSupported(true));
+                media.setPlaybackSpeedSupported(true);
                 config.setPlaybackSpeed(new AndroidPlayerProto.Root.PlayerConfig.PlaybackSpeedConfig()
                         .setUnavailable(false).setEnabled(true));
             }
+            config.setMediaPlayer(media);
             if (info.isEquirectangular) {
                 config.setVr(new AndroidPlayerProto.Root.PlayerConfig.VrConfig().setSupported(true));
             }
