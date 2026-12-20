@@ -149,6 +149,7 @@ final class YoutubeiResponses {
         if ("Videos only".equals(english)) return "Tylko filmy";
         if ("Music".equals(english)) return "Muzyka";
         if ("Music app".equals(english)) return "Aplikacja YouTube Music";
+        if ("No videos found".equals(english)) return "Nie znaleziono filmów";
         if ("Subscriptions".equals(english)) return "Subskrypcje";
         if ("Don't miss new videos".equals(english)) return "Nie przegap nowych filmów";
         if ("Sign in to see updates from your favourite YouTube channels".equals(english))
@@ -742,6 +743,8 @@ final class YoutubeiResponses {
      */
     /** What the 10.x tabs show besides the feed: the signed-in account's own things. */
     static final class HomeExtras {
+        List<String> topics = new java.util.ArrayList<String>();
+        String selectedTopic = "";
         /** The subscriptions feed (Subscriptions tab, channel shelves of Home). */
         List<InnertubeEndpoint.Video> subscriptionVideos = new java.util.ArrayList<InnertubeEndpoint.Video>();
         /** {id, name, avatar} of the subscribed channels: the bar over Subscriptions. */
@@ -778,10 +781,18 @@ final class YoutubeiResponses {
         if (clientMajorVersion >= PIVOT_BAR_VERSION) {
             VideoListProto.Root.ResponseBody.SingleColumnBrowseResultsRenderer.Tabs homeTab =
                     tab("FEwhat_to_watch", "Home", true, 0, isClient143853()
-                            ? homeShortcuts() : videoSections(home, now, true, avatars));
+                            ? homeTopics(extras) : videoSections(home, now, true, avatars));
             if (isClient143853()) {
+                VideoListProto.Root.ResponseBody.SingleColumnBrowseResultsRenderer.Tabs.TabRenderer
+                        .ContentEntry.ContentData.ContentActualData feed = videoSections(home, now, true, avatars);
+                if (home.isEmpty() && !extras.selectedTopic.isEmpty()) {
+                    feed.addSection(new VideoListProto.ItemSectionRenderer().addIcsContent(
+                            new VideoListProto.ItemSectionRenderer.IcsContents().addMessage(
+                                    new VideoListProto.MessageRenderer().setText(browseRuns(tr("No videos found"))))));
+                }
                 homeTab.getTabRender(0).getContentsEntry(0).getContentArray(0)
-                        .addC(videoSections(home, now, true, avatars));
+                        .addC(homeShortcuts())
+                        .addC(feed);
             }
             tabs.addTab(homeTab);
             return finishBrowse(root, tabs, null);
@@ -818,6 +829,31 @@ final class YoutubeiResponses {
     }
 
     private static VideoListProto.Root.ResponseBody.SingleColumnBrowseResultsRenderer.Tabs.TabRenderer
+            .ContentEntry.ContentData.ContentActualData homeTopics(HomeExtras extras) {
+        com.viitube.proxy.proto.ProtoWriter cloud = new com.viitube.proxy.proto.ProtoWriter();
+        cloud.writeBytes(1, homeTopicChip(tr("All"), "", extras.selectedTopic.isEmpty()));
+        for (String topic : extras.topics) {
+            cloud.writeBytes(1, homeTopicChip(tr(topic), topic, topic.equals(extras.selectedTopic)));
+        }
+        cloud.writeBool(5, true);
+        return tabContent().setChipCloud(cloud.toByteArray());
+    }
+
+    private static byte[] homeTopicChip(String label, String topic, boolean selected) {
+        com.viitube.proxy.proto.ProtoWriter style = new com.viitube.proxy.proto.ProtoWriter();
+        style.writeInt32(1, 6);
+        com.viitube.proxy.proto.ProtoWriter chip = new com.viitube.proxy.proto.ProtoWriter();
+        chip.writeBytes(1, style.toByteArray());
+        chip.writeMessage(2, browseRuns(label));
+        chip.writeMessage(3, browseNavigation("FEwhat_to_watch",
+                topic.isEmpty() ? null : HOME_TOPIC_PARAMS + topic, null));
+        chip.writeBool(9, selected);
+        return rawField(91394224, chip.toByteArray());
+    }
+
+    static final String HOME_TOPIC_PARAMS = "vtphome:";
+
+    private static VideoListProto.Root.ResponseBody.SingleColumnBrowseResultsRenderer.Tabs.TabRenderer
             .ContentEntry.ContentData.ContentActualData homeShortcuts() {
         String musicUrl = "https://music.youtube.com/";
         VideoListProto.BrowseNavigation fallback = new VideoListProto.BrowseNavigation().setUrl(
@@ -826,14 +862,29 @@ final class YoutubeiResponses {
         deepLink.writeString(1, "com.google.android.apps.youtube.music");
         deepLink.writeString(2, musicUrl);
         deepLink.writeMessage(4, fallback);
-        VideoListProto.AccountTabLink music = browseLink(tr("Music app"), 448, null)
-                .setNavigation(new VideoListProto.BrowseNavigation().setAppDeepLink(deepLink.toByteArray()));
+        com.viitube.proxy.proto.ProtoWriter buttons = new com.viitube.proxy.proto.ProtoWriter();
+        buttons.writeBytes(1, homeShortcutButton(tr("Music app"), 448,
+                new VideoListProto.BrowseNavigation().setAppDeepLink(deepLink.toByteArray())));
         String originalsId = "UCqVDpXKLmKeBU_yyt_QkItQ";
-        VideoListProto.AccountTabLink originals = browseLink("Originals", 401, null)
-                .setNavigation(browseNavigation(originalsId, null, "/channel/" + originalsId));
+        buttons.writeBytes(1, homeShortcutButton("Originals", 401,
+                browseNavigation(originalsId, null, "/channel/" + originalsId)));
+        com.viitube.proxy.proto.ProtoWriter separator = new com.viitube.proxy.proto.ProtoWriter();
+        separator.writeBool(1, true);
+        separator.writeFixed32(2, Float.floatToIntBits(0f));
         return tabContent().addSection(new VideoListProto.ItemSectionRenderer()
-                .addIcsContent(new VideoListProto.ItemSectionRenderer.IcsContents().addAccountLink(music))
-                .addIcsContent(new VideoListProto.ItemSectionRenderer.IcsContents().addAccountLink(originals)));
+                .addIcsContent(new VideoListProto.ItemSectionRenderer.IcsContents()
+                        .setHorizontalButtons(buttons.toByteArray()))
+                .setSeparator(separator.toByteArray()));
+    }
+
+    private static byte[] homeShortcutButton(String label, int icon, VideoListProto.BrowseNavigation navigation) {
+        com.viitube.proxy.proto.ProtoWriter button = new com.viitube.proxy.proto.ProtoWriter();
+        // Style 17 preserves the branded drawable colors and uses native text and ripple colors.
+        button.writeInt32(1, 17);
+        button.writeMessage(5, browseRuns(label));
+        button.writeBytes(8, iconBytes(icon));
+        button.writeMessage(9, navigation);
+        return rawField(65678097, button.toByteArray());
     }
 
     static byte[] homeWithInboxBadge(byte[] home, int clientMajorVersion, boolean signedIn) {

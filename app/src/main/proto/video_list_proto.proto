@@ -285,6 +285,8 @@ message itemSectionRenderer {
         optional bytes inlinePlayback = 83537025;
         // Native horizontally scrolling card list (2019 Trending creator shelf).
         optional bytes horizontalCards = 88962895;
+        // Native horizontal button list (atsr), with untinted branded icons.
+        optional bytes horizontalButtons = 141960765;
         // notificationRenderer: menu = 11, id = 19, read state = 28.
         optional bytes notification = 65099882;
         // 53170873 - radio (mix) renderer
@@ -330,6 +332,7 @@ message root {
                                 repeated playlistData playlist = 54681060;
                                 // Native conversation switcher section.
                                 optional bytes conversationSection = 78383204;
+                                optional bytes chipCloud = 90823135;
                             }
                             repeated contentActualData c = 1;
                             // The section list's continuations: nextContinuationData holds the

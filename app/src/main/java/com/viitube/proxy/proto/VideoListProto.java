@@ -2884,6 +2884,13 @@ public final class VideoListProto {
             private byte[] mCompactList;
             private byte[] mNotification;
             private byte[] mHorizontalCards;
+            private byte[] mHorizontalButtons;
+            public IcsContents setHorizontalButtons(byte[] value) {
+                if (value == null) throw new NullPointerException("horizontalButtons");
+                mHorizontalButtons = value;
+                return this;
+            }
+            public byte[] getHorizontalButtons() { return mHorizontalButtons; }
             private byte[] mInlinePlayback;
             public IcsContents setInlinePlayback(byte[] value) {
                 if (value == null) throw new NullPointerException("inlinePlayback");
@@ -2990,6 +2997,7 @@ public final class VideoListProto {
                 if (mCompactList != null) writer.writeBytes(48602820, mCompactList);
                 if (mNotification != null) writer.writeBytes(65099882, mNotification);
                 if (mHorizontalCards != null) writer.writeBytes(88962895, mHorizontalCards);
+                if (mHorizontalButtons != null) writer.writeBytes(141960765, mHorizontalButtons);
                 if (mInlinePlayback != null) writer.writeBytes(83537025, mInlinePlayback);
             }
 
@@ -2998,6 +3006,10 @@ public final class VideoListProto {
                 while (reader.hasMore()) {
                     int tag = reader.readTag();
                     switch (tag >>> 3) {
+                        case 141960765:
+                            if ((tag & 7) != 2) { reader.skip(tag); break; }
+                            mHorizontalButtons = reader.readBytes();
+                            break;
                         case 50630979:
                             if ((tag & 7) != 2) { reader.skip(tag); break; }
                             { VideoListProto.CompactVideoRenderer item = new VideoListProto.CompactVideoRenderer(); item.mergeFrom(reader.readMessage()); mVideo.add(item); }
@@ -3301,6 +3313,13 @@ public final class VideoListProto {
                                     private final java.util.List<VideoListProto.ShelfRenderer> mShelf = new java.util.ArrayList<VideoListProto.ShelfRenderer>();
                                     private final java.util.List<VideoListProto.PlaylistData> mPlaylist = new java.util.ArrayList<VideoListProto.PlaylistData>();
                                     private byte[] mConversationSection;
+                                    private byte[] mChipCloud;
+                                    public ContentActualData setChipCloud(byte[] value) {
+                                        if (value == null) throw new NullPointerException("chipCloud");
+                                        mChipCloud = value;
+                                        return this;
+                                    }
+                                    public byte[] getChipCloud() { return mChipCloud; }
                                     public ContentActualData setConversationSection(byte[] value) {
                                         if (value == null) throw new NullPointerException("conversationSection");
                                         mConversationSection = value;
@@ -3337,6 +3356,7 @@ public final class VideoListProto {
                                         for (int i = 0; i < mShelf.size(); i++) writer.writeMessage(51845067, mShelf.get(i));
                                         for (int i = 0; i < mPlaylist.size(); i++) writer.writeMessage(54681060, mPlaylist.get(i));
                                         if (mConversationSection != null) writer.writeBytes(78383204, mConversationSection);
+                                        if (mChipCloud != null) writer.writeBytes(90823135, mChipCloud);
                                     }
 
                                     @Override
@@ -3344,6 +3364,10 @@ public final class VideoListProto {
                                         while (reader.hasMore()) {
                                             int tag = reader.readTag();
                                             switch (tag >>> 3) {
+                                                case 90823135:
+                                                    if ((tag & 7) != 2) { reader.skip(tag); break; }
+                                                    mChipCloud = reader.readBytes();
+                                                    break;
                                                 case 50195462:
                                                     if ((tag & 7) != 2) { reader.skip(tag); break; }
                                                     { VideoListProto.ItemSectionRenderer item = new VideoListProto.ItemSectionRenderer(); item.mergeFrom(reader.readMessage()); mSection.add(item); }
