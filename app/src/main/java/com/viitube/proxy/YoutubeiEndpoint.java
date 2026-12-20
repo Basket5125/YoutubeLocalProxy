@@ -822,7 +822,8 @@ public class YoutubeiEndpoint implements Endpoint {
 
         if (id.startsWith("FEwhat_to_watch") && YouTubeAuth.signedIn()) {
             // Signed in: the account's own recommendations, as youtube.com shows them.
-            String key = "home_account_" + Integer.toHexString(YouTubeAuth.accountName().hashCode()) + "_t7" + (version >= YoutubeiResponses.PIVOT_BAR_VERSION ? "v12" : version >= 11 ? "v11" : "v10") + feedCardCacheSuffix();
+            String key = "home_account_" + Integer.toHexString(YouTubeAuth.accountName().hashCode()) + "_t7" + (version >= YoutubeiResponses.PIVOT_BAR_VERSION ? "v12" : version >= 11 ? "v11" : "v10") + feedCardCacheSuffix()
+                    + (YoutubeiResponses.isClient143853() ? "_shortcuts1" : "");
             byte[] cached = cached(context, key, POPULAR_MAX_AGE_MS);
             if (cached != null) return protobuf(YoutubeiResponses.homeWithInboxBadge(cached, version, true));
             final Config cfg = config;
@@ -908,7 +909,8 @@ public class YoutubeiEndpoint implements Endpoint {
             final boolean v11 = version >= 11;
             String key = "home_" + gl + "_t7"
                     + (version >= YoutubeiResponses.PIVOT_BAR_VERSION ? "v12" : v11 ? "v11" : "v10")
-                    + feedCardCacheSuffix();
+                    + feedCardCacheSuffix()
+                    + (YoutubeiResponses.isClient143853() ? "_shortcuts1" : "");
             TasteProfile taste = TasteProfile.get(context);
             // Once this phone has searched for a few things, the home feed is built out of them
             // instead of the plain chart, the way the apps of today fill theirs from an account.

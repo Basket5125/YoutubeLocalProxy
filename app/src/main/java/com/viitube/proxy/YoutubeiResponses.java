@@ -148,6 +148,7 @@ final class YoutubeiResponses {
         if ("Play all".equals(english)) return "Odtwórz wszystko";
         if ("Videos only".equals(english)) return "Tylko filmy";
         if ("Music".equals(english)) return "Muzyka";
+        if ("Music app".equals(english)) return "Aplikacja YouTube Music";
         if ("Subscriptions".equals(english)) return "Subskrypcje";
         if ("Don't miss new videos".equals(english)) return "Nie przegap nowych filmów";
         if ("Sign in to see updates from your favourite YouTube channels".equals(english))
@@ -775,7 +776,14 @@ final class YoutubeiResponses {
         VideoListProto.Root.ResponseBody.SingleColumnBrowseResultsRenderer tabs =
                 new VideoListProto.Root.ResponseBody.SingleColumnBrowseResultsRenderer();
         if (clientMajorVersion >= PIVOT_BAR_VERSION) {
-            tabs.addTab(tab("FEwhat_to_watch", "Home", true, 0, videoSections(home, now, true, avatars)));
+            VideoListProto.Root.ResponseBody.SingleColumnBrowseResultsRenderer.Tabs homeTab =
+                    tab("FEwhat_to_watch", "Home", true, 0, isClient143853()
+                            ? homeShortcuts() : videoSections(home, now, true, avatars));
+            if (isClient143853()) {
+                homeTab.getTabRender(0).getContentsEntry(0).getContentArray(0)
+                        .addC(videoSections(home, now, true, avatars));
+            }
+            tabs.addTab(homeTab);
             return finishBrowse(root, tabs, null);
         }
         if (!v11Tabs) {
@@ -807,6 +815,25 @@ final class YoutubeiResponses {
                                 .addText(browseRuns("Account")))));
         tabs.addTab(tab("FEaccount", "Account", false, 69, account));
         return finishBrowse(root, tabs, textHeader("YouTube"));
+    }
+
+    private static VideoListProto.Root.ResponseBody.SingleColumnBrowseResultsRenderer.Tabs.TabRenderer
+            .ContentEntry.ContentData.ContentActualData homeShortcuts() {
+        String musicUrl = "https://music.youtube.com/";
+        VideoListProto.BrowseNavigation fallback = new VideoListProto.BrowseNavigation().setUrl(
+                new VideoListProto.BrowseNavigation.UrlData().setUrl(musicUrl));
+        com.viitube.proxy.proto.ProtoWriter deepLink = new com.viitube.proxy.proto.ProtoWriter();
+        deepLink.writeString(1, "com.google.android.apps.youtube.music");
+        deepLink.writeString(2, musicUrl);
+        deepLink.writeMessage(4, fallback);
+        VideoListProto.AccountTabLink music = browseLink(tr("Music app"), 448, null)
+                .setNavigation(new VideoListProto.BrowseNavigation().setAppDeepLink(deepLink.toByteArray()));
+        String originalsId = "UCqVDpXKLmKeBU_yyt_QkItQ";
+        VideoListProto.AccountTabLink originals = browseLink("Originals", 401, null)
+                .setNavigation(browseNavigation(originalsId, null, "/channel/" + originalsId));
+        return tabContent().addSection(new VideoListProto.ItemSectionRenderer()
+                .addIcsContent(new VideoListProto.ItemSectionRenderer.IcsContents().addAccountLink(music))
+                .addIcsContent(new VideoListProto.ItemSectionRenderer.IcsContents().addAccountLink(originals)));
     }
 
     static byte[] homeWithInboxBadge(byte[] home, int clientMajorVersion, boolean signedIn) {

@@ -702,17 +702,21 @@ public final class VideoListProto {
         }
         private VideoListProto.BrowseNavigation.BrowseData mData;
         private VideoListProto.BrowseNavigation.UrlData mUrl;
+        private byte[] mAppDeepLink;
         public BrowseNavigation setData(VideoListProto.BrowseNavigation.BrowseData value) { mData = value; return this; }
         public VideoListProto.BrowseNavigation.BrowseData getData() { return mData; }
         public boolean hasData() { return mData != null; }
         public BrowseNavigation setUrl(VideoListProto.BrowseNavigation.UrlData value) { mUrl = value; return this; }
         public VideoListProto.BrowseNavigation.UrlData getUrl() { return mUrl; }
         public boolean hasUrl() { return mUrl != null; }
+        public BrowseNavigation setAppDeepLink(byte[] value) { mAppDeepLink = value; return this; }
+        public byte[] getAppDeepLink() { return mAppDeepLink; }
 
         @Override
         public void writeTo(ProtoWriter writer) {
             if (mData != null) writer.writeMessage(48687626, mData);
             if (mUrl != null) writer.writeMessage(49679253, mUrl);
+            if (mAppDeepLink != null) writer.writeBytes(179103219, mAppDeepLink);
         }
 
         @Override
@@ -729,6 +733,10 @@ public final class VideoListProto {
                         if ((tag & 7) != 2) { reader.skip(tag); break; }
                         if (mUrl == null) mUrl = new VideoListProto.BrowseNavigation.UrlData();
                         mUrl.mergeFrom(reader.readMessage());
+                        break;
+                    case 179103219:
+                        if ((tag & 7) != 2) { reader.skip(tag); break; }
+                        mAppDeepLink = reader.readBytes();
                         break;
                     default:
                         reader.skip(tag);

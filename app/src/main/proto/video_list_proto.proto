@@ -67,6 +67,8 @@ message browseNavigation {
     }
     optional browseData data = 48687626;
     optional urlData url = 49679253;
+    // AppDeepLinkEndpoint: package = 1, URI = 2, fallback endpoint = 4.
+    optional bytes appDeepLink = 179103219;
 }
 message authorData {
     message authorDataContent {
