@@ -642,6 +642,7 @@ public class YoutubeiEndpoint implements Endpoint {
     private static final String SECTION_COMMENTS_TOKEN = "ci";
     private static final String REPLIES_TOKEN = "cr";
     private static final String NOTIFICATION_COMMENTS_TOKEN = "nc";
+    private static final String POST_COMMENTS_TOKEN = "pc";
 
     /** The reload tokens of the comments' sort menu: top comments, newest first. */
     static String commentsSortToken(String videoId, boolean newest) {
@@ -832,7 +833,13 @@ public class YoutubeiEndpoint implements Endpoint {
             if (token != null && NOTIFICATION_COMMENTS_TOKEN.equals(token[0])) {
                 return notificationCommentsPage(token[2], tokenOffset(token), config, false);
             }
+            if (token != null && POST_COMMENTS_TOKEN.equals(token[0])) {
+                return postDetailPage(token[2], tokenOffset(token), config, false);
+            }
             return browseContinuation(request.getContinuation(), config, context);
+        }
+        if ("FEpost_detail".equals(id) && YoutubeiResponses.isClient143853()) {
+            return postDetailPage(request.getParams(), 0, config, true);
         }
         if (id.startsWith(ReplyPage.PREFIX)) return repliesPage(id, 0, config);
         if (id.startsWith(NotificationCommentPage.PREFIX)) {
@@ -864,7 +871,7 @@ public class YoutubeiEndpoint implements Endpoint {
             YoutubeiResponses.HomeExtras extras = homeTopicExtras(topic, config);
             if (!extras.topics.contains(topic)) throw new IllegalArgumentException("Invalid Home topic");
             String key = "home_topic_" + gl + "_" + topic + "_" + extras.topics.hashCode()
-                    + "_" + YouTubeAuth.accountName().hashCode() + "_v4posts_"
+                    + "_" + YouTubeAuth.accountName().hashCode() + "_v5postdetail_"
                     + extras.showHomeShortcuts + feedCardCacheSuffix();
             byte[] cached = cached(context, key, PROFILE_MAX_AGE_MS);
             if (cached != null) return protobuf(YoutubeiResponses.homeWithInboxBadge(
@@ -885,7 +892,7 @@ public class YoutubeiEndpoint implements Endpoint {
         if (id.startsWith("FEwhat_to_watch") && YouTubeAuth.signedIn()) {
             // Signed in: the account's own recommendations, as youtube.com shows them.
             String key = "home_account_" + Integer.toHexString(YouTubeAuth.accountName().hashCode()) + "_t7" + (version >= YoutubeiResponses.PIVOT_BAR_VERSION ? "v12" : version >= 11 ? "v11" : "v10") + feedCardCacheSuffix()
-                    + (YoutubeiResponses.isClient143853() ? "_controls5posts_" + homeTopics.showHomeShortcuts : "");
+                    + (YoutubeiResponses.isClient143853() ? "_controls6postdetail_" + homeTopics.showHomeShortcuts : "");
             byte[] cached = cached(context, key, POPULAR_MAX_AGE_MS);
             if (cached != null) return protobuf(YoutubeiResponses.homeWithInboxBadge(cached, version, true));
             final Config cfg = config;
@@ -974,7 +981,7 @@ public class YoutubeiEndpoint implements Endpoint {
             String key = "home_" + gl + "_t7"
                     + (version >= YoutubeiResponses.PIVOT_BAR_VERSION ? "v12" : v11 ? "v11" : "v10")
                     + feedCardCacheSuffix()
-                    + (YoutubeiResponses.isClient143853() ? "_controls5posts_" + homeTopics.showHomeShortcuts : "");
+                    + (YoutubeiResponses.isClient143853() ? "_controls6postdetail_" + homeTopics.showHomeShortcuts : "");
             TasteProfile taste = TasteProfile.get(context);
             // Once this phone has searched for a few things, the home feed is built out of them
             // instead of the plain chart, the way the apps of today fill theirs from an account.
@@ -1527,7 +1534,7 @@ public class YoutubeiEndpoint implements Endpoint {
     private NanoHTTPD.Response communityPage(String channelId, int offset, Config config,
                                              Context context) throws Exception {
         String key = "community_" + channelId + "_" + offset
-                + (YoutubeiResponses.isClient143853() ? "_share14_poststyle1_poll2_video2"
+                + (YoutubeiResponses.isClient143853() ? "_share14_poststyle1_poll2_video2_detail"
                 : YoutubeiResponses.supportsNativeCommunityPosts() ? "_post15_poll2_video2" : "")
                 + (YouTubeAuth.signedIn() ? "_signed" : "_anonymous");
         byte[] cached = YouTubeAuth.signedIn() ? null : cached(context, key, 30L * 60 * 1000);
@@ -1679,7 +1686,7 @@ public class YoutubeiEndpoint implements Endpoint {
         AccountActions.refreshSubscriptions(config);
         boolean own = YouTubeAuth.signedIn() && channelId.equals(ownChannel(config));
         String key = "channel4_" + channelId + (withCommunity ? "_c" : "")
-                + (YoutubeiResponses.isClient143853() ? "_bell1_featured2_poststyle1_poll2_video2"
+                + (YoutubeiResponses.isClient143853() ? "_bell1_featured2_poststyle1_poll2_video2_detail"
                 : YoutubeiResponses.supportsNativeCommunityPosts() ? "_post15_poll2_video2" : "")
                 + (sort >= 0 ? "_sort" + sort : "")
                 + (YouTubeAuth.signedIn() ? "_s" + AccountActions.subscriptionsVersion() : "")
@@ -2206,6 +2213,57 @@ public class YoutubeiEndpoint implements Endpoint {
 
     /** Comments per page; the apps ask for the next ones as the list is scrolled. */
     private static final int COMMENT_PAGE = 20;
+
+    private NanoHTTPD.Response postDetailPage(String argument, int offset, Config config, boolean first)
+            throws Exception {
+        int separator = argument.indexOf('|');
+        String params = separator < 0 ? argument : argument.substring(0, separator);
+        if (!params.matches("[A-Za-z0-9_/%+=-]{1,8192}") || (first && separator >= 0)) {
+            throw new IOException("Invalid community post");
+        }
+        String upstream = separator < 0 ? "" : java.net.URLDecoder.decode(
+                argument.substring(separator + 1), "UTF-8");
+        if (upstream.length() > 16384) throw new IOException("Invalid post comments continuation");
+        ChannelEndpoint.Post post = first ? ChannelEndpoint.postDetail(params, config) : null;
+        ChannelEndpoint.ChannelInfo channel = null;
+        if (first && post.authorId.matches("UC[A-Za-z0-9_-]{22}")) {
+            final boolean anonymous = !YouTubeAuth.signedIn();
+            final String channelId = post.authorId;
+            Future<ChannelEndpoint.ChannelInfo> pending = LOADERS.submit(new Callable<ChannelEndpoint.ChannelInfo>() {
+                public ChannelEndpoint.ChannelInfo call() throws Exception {
+                    try {
+                        YouTubeAuth.setAnonymous(anonymous);
+                        return ChannelEndpoint.fetchChannelInfo(channelId, config);
+                    } finally {
+                        YouTubeAuth.setAnonymous(false);
+                    }
+                }
+            });
+            channel = await(pending, null);
+        }
+        InnertubeEndpoint.NotificationPostComments comments;
+        boolean failed = false;
+        try {
+            comments = InnertubeEndpoint.postComments(params, upstream, config);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw e;
+        } catch (Exception e) {
+            if (!first) throw e;
+            android.util.Log.w(TAG, "Could not load post comments", e);
+            comments = new InnertubeEndpoint.NotificationPostComments();
+            failed = true;
+        }
+        resolveCommentNames(comments.comments, config);
+        String next = "";
+        if (!comments.continuation.isEmpty() && !comments.comments.isEmpty()
+                && offset + comments.comments.size() < MAX_OFFSET) {
+            next = continuationToken(POST_COMMENTS_TOKEN, offset + comments.comments.size(),
+                    params + "|" + java.net.URLEncoder.encode(comments.continuation, "UTF-8"));
+        }
+        return protobuf(YoutubeiResponses.postDetailPage(post, channel, params, comments.comments,
+                comments.createParams, System.currentTimeMillis(), next, first, failed));
+    }
 
     private NanoHTTPD.Response notificationCommentsPage(String argument, int offset, Config config,
                                                          boolean first) throws Exception {

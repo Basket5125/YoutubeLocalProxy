@@ -2060,17 +2060,27 @@ public class InnertubeEndpoint implements Endpoint {
     static final class NotificationPostComments {
         final List<Comment> comments = new ArrayList<Comment>();
         String continuation = "";
+        String createParams = "";
     }
 
     static NotificationPostComments notificationPostComments(NotificationCommentPage page, String continuation,
                                                                Config config) throws Exception {
         if (!page.valid() || page.postParams.isEmpty()) throw new IOException("Invalid post comment page");
-        String token = continuation.isEmpty() ? highlightedPostContinuation(page.postParams, "") : continuation;
+        return postComments(page.postParams, continuation, config);
+    }
+
+    static NotificationPostComments postComments(String postParams, String continuation, Config config)
+            throws Exception {
+        String token = continuation.isEmpty() ? highlightedPostContinuation(postParams, "") : continuation;
         JSONObject response = post("browse", context(config).put("continuation", token), config);
         LoadedComments loaded = new LoadedComments();
         addComments(response, loaded, 200);
         NotificationPostComments result = new NotificationPostComments();
         result.comments.addAll(loaded.comments);
+        JSONObject header = firstObject(response, "commentsHeaderRenderer");
+        if (header != null && YouTubeAuth.signedIn()) {
+            result.createParams = findFirst(header.optJSONObject("createRenderer"), "createCommentParams");
+        }
         String next = findCommentsContinuation(response);
         if (!next.equals(token)) result.continuation = next;
         return result;

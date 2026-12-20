@@ -1007,6 +1007,17 @@ public class ChannelEndpoint implements Endpoint {
         return communityPage(channelId, limit, config).posts;
     }
 
+    static Post postDetail(String params, Config config) throws Exception {
+        if (params == null || !params.matches("[A-Za-z0-9_/%+=-]{1,8192}")) {
+            throw new java.io.IOException("Invalid post parameters");
+        }
+        JSONObject response = InnertubeEndpoint.request("browse",
+                InnertubeEndpoint.context(config).put("browseId", "FEpost_detail").put("params", params), config);
+        JSONObject renderer = findObject(response, "backstagePostRenderer");
+        if (renderer == null) throw new java.io.IOException("Community post not found");
+        return parsePost(renderer);
+    }
+
     static void clearCommunity() {
         synchronized (COMMUNITY) {
             COMMUNITY.clear();
@@ -1047,6 +1058,7 @@ public class ChannelEndpoint implements Endpoint {
                         limit + POSTS_PER_PAGE);
                 for (JSONObject renderer : threads) {
                     Post post = parsePost(renderer);
+                    if (post.authorId.isEmpty()) post.authorId = channelId;
                     if (post.text.isEmpty() && post.image.isEmpty() && post.poll == null) continue;
                     if (containsPost(loaded.posts, post.id)) continue;
                     loaded.posts.add(post);

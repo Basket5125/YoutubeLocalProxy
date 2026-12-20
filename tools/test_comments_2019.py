@@ -32,6 +32,7 @@ class Comments2019Check {
     }
     static class CommentActions {
         static String remember(String path, String params, String videoId) { return params; }
+        static String rememberPost(String params, String postParams) { return params; }
         static String replyParams(String videoId, String commentId) { return "reply-params"; }
         static String deleteAction(InnertubeEndpoint.Comment comment) { return ""; }
     }
@@ -51,6 +52,7 @@ class Comments2019Check {
         }
     }
     static class ChannelEndpoint {
+        static class ChannelInfo { String subscribers = "123"; }
         static class Post {
             String id = "post123", author = "Author", authorId = "", avatar = "", text = "Post",
                 published = "2 hours ago", likes = "323", comments = "85",
@@ -85,6 +87,9 @@ class Comments2019Check {
             this.video = video; this.comment = comment;
         }
         boolean valid() { return !comment.isEmpty(); }
+        static String postParams(String channel, String post) {
+            return channel.isEmpty() || post.isEmpty() ? "" : "post-params";
+        }
         String browseId() { return "target:" + video + ":" + comment; }
     }
     static VideoListProto.TextRuns browseRuns(String text) {
@@ -94,7 +99,13 @@ class Comments2019Check {
         return new VideoListProto.CompactVideoRenderer().setVideoId(video.id);
     }
     static VideoListProto.BrowseNavigation browseNavigation(String id, String params, String url) {
-        return new VideoListProto.BrowseNavigation();
+        return new VideoListProto.BrowseNavigation().setData(
+                new VideoListProto.BrowseNavigation.BrowseData().setBrowseId(id).setParams(params));
+    }
+    static String subscriberText(String subscribers) { return subscribers; }
+    static AndroidFullNextProto.AuthorRendererData.SubscribeButtonData.SubContents nextSubscribeButton(
+            String channel, String subscribers) {
+        return new AndroidFullNextProto.AuthorRendererData.SubscribeButtonData.SubContents().setChannelId(channel);
     }
     static ItemSectionRenderer.Header commentsHeader(String id, boolean newest) {
         return new ItemSectionRenderer.Header();
@@ -150,6 +161,7 @@ class Comments2019Check {
     "    private static void addCommentSubmit(",
     "    private static byte[] replyComposerHeader(",
     "    static byte[] repliesPage(",
+    "    static byte[] postDetailPage(",
     "    private static VideoListProto.Root.HeaderRender textHeader(",
     "    static byte[] highlightedCommentPage(",
 )) + "\n" + innertube[innertube.index("    private static String commentCountLabel("):
@@ -225,10 +237,47 @@ class Comments2019Check {
         addCommentSubmit(composerAction, 68212148, "");
         check(composerAction.toByteArray().length == 0, "missing target cannot submit");
         ChannelEndpoint.Post post = new ChannelEndpoint.Post();
+        post.authorId = "UCabcdefghijklmnopqrstuv";
         YouTubeAuth.signed = true;
         byte[] postBytes = communityPost(post).toByteArray();
         ProtoReader postRenderer = field(field(reader(postBytes), 1), 62285947);
         check(integer(field(postRenderer, 59), 1) == 1, "native community post display style");
+        postRenderer = field(field(reader(postBytes), 1), 62285947);
+        ProtoReader postNav = field(field(postRenderer, 32), 48687626);
+        check(string(postNav, 2).equals("FEpost_detail"), "native post click opens detail");
+        postRenderer = field(field(reader(postBytes), 1), 62285947);
+        postNav = field(field(postRenderer, 32), 48687626);
+        check(string(postNav, 3).equals("post-params"), "post detail receives target");
+        byte[] detail = postDetailPage(post, new ChannelEndpoint.ChannelInfo(), "post-params",
+                java.util.Arrays.asList(new InnertubeEndpoint.Comment()), "create-token", 0,
+                "next-page", true, false);
+        ProtoReader detailList = field(field(field(field(field(reader(detail), 9), 58173949), 1),
+                58174010), 4);
+        detailList = field(detailList, 49399797);
+        ProtoReader detailPost = field(field(field(field(detailList, 1), 50195462), 1), 62285833);
+        ProtoReader detailRenderer = field(field(detailPost, 1), 62285947);
+        check(has(field(detailRenderer, 24), 120744665), "detail contains native full image attachment");
+        ProtoReader authorSection = field(field(field(detailList, 1), 50195462), 1);
+        ProtoReader author = field(authorSection, 51779708);
+        check(has(author, 6), "native channel subscribe button");
+        ProtoReader commentSection = field(field(detailList, 1), 50195462);
+        ProtoReader commentsHeader = field(field(commentSection, 5), 105977417);
+        check(has(commentsHeader, 2), "signed-in post composer");
+        check(has(commentSection, 1), "post comments are included");
+        check(has(detailList, 2), "post comments continuation");
+        YouTubeAuth.signed = false;
+        detail = postDetailPage(post, null, "post-params",
+                java.util.Collections.<InnertubeEndpoint.Comment>emptyList(), "", 0, "", true, true);
+        detailList = field(field(field(field(field(field(reader(detail), 9), 58173949), 1),
+                58174010), 4), 49399797);
+        field(detailList, 1);
+        field(detailList, 1);
+        commentSection = field(field(detailList, 1), 50195462);
+        commentsHeader = field(field(commentSection, 5), 105977417);
+        ProtoReader box = field(field(commentsHeader, 2), 93764576);
+        field(field(field(field(box, 1), 65153809), 7), 49706687);
+        check(has(commentSection, 1), "comment loading failure is visible");
+        YouTubeAuth.signed = true;
         postRenderer = field(field(reader(postBytes), 1), 62285947);
         ProtoReader postButtons = field(field(postRenderer, 10), 66744747);
         ProtoReader like = field(field(postButtons, 1), 79971800);
@@ -236,6 +285,10 @@ class Comments2019Check {
         postButtons = field(field(field(field(reader(postBytes), 1), 62285947), 10), 66744747);
         ProtoReader postReply = field(field(postButtons, 2), 65153809);
         check(string(field(field(postReply, 5), 1), 1).equals("85"), "post comment count");
+        postButtons = field(field(field(field(reader(postBytes), 1), 62285947), 10), 66744747);
+        postReply = field(field(postButtons, 2), 65153809);
+        check(string(field(field(postReply, 9), 48687626), 2).equals("FEpost_detail"),
+                "post comments button opens detail");
         postButtons = field(field(field(field(reader(postBytes), 1), 62285947), 10), 66744747);
         check(has(postButtons, 7), "post dislike action");
         postRenderer = field(field(reader(postBytes), 1), 62285947);

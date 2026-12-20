@@ -675,7 +675,9 @@ not one search followed by another, and it is kept for fifteen minutes under a k
 with every new search. **Clear cache** forgets it and the feed goes back to the plain chart.
 
 On YouTube 14.38.53, Home also places native community posts from channels in the feed after
-every three videos, when posts are available. This does not change other feeds.
+every three videos, when posts are available. Tapping a post opens a native detail page with its
+image, channel and comments. Comment submission is available when YouTube supplies a posting
+endpoint; the post detail page does not currently offer comment sorting.
 
 ## The proof-of-origin token
 

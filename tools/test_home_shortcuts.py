@@ -374,7 +374,7 @@ class HomeShortcutsCheck {
 }
 """
 
-assert endpoint.count('YoutubeiResponses.isClient143853() ? "_controls5posts_" + homeTopics.showHomeShortcuts : ""') == 2
+assert endpoint.count('YoutubeiResponses.isClient143853() ? "_controls6postdetail_" + homeTopics.showHomeShortcuts : ""') == 2
 with tempfile.TemporaryDirectory() as directory:
     directory = Path(directory)
     test = directory / "HomeShortcutsCheck.java"

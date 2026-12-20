@@ -32,6 +32,15 @@ final class CommentActions {
         return "";
     }
 
+    static synchronized String rememberPost(String params, String postParams) {
+        if (YouTubeAuth.signedIn() && params != null && !params.isEmpty()
+                && postParams != null && postParams.matches("[A-Za-z0-9_/%+=-]{1,8192}")) {
+            TARGETS.put("comment/create_comment:" + params, "post:" + postParams);
+            return params;
+        }
+        return "";
+    }
+
     static String replyParams(String videoId, String commentId) {
         if (!InnertubeEndpoint.isValidVideoId(videoId)
                 || commentId == null || !commentId.matches("[A-Za-z0-9_-]+")) return "";
@@ -86,7 +95,7 @@ final class CommentActions {
                 .put(reply ? "createReplyParams" : "createCommentParams", params)
                 .put("commentText", text), config);
         checkResponse(response);
-        InnertubeEndpoint.invalidateComments(videoId);
+        if (!videoId.startsWith("post:")) InnertubeEndpoint.invalidateComments(videoId);
         return AccountActions.DONE;
     }
 

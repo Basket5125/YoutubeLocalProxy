@@ -105,6 +105,15 @@ class CommentActionsCheck {
         YouTubeAuth.signed = true;
         CommentActions.clear();
         rejected(path, body("issued", "hello"));
+        check(CommentActions.rememberPost("post-issued", "bad post").isEmpty(), "invalid post rejected");
+        check(CommentActions.rememberPost("post-issued", "post-params").equals("post-issued"),
+                "post comment target issued");
+        InnertubeEndpoint.response = new JSONObject();
+        InnertubeEndpoint.invalidated = null;
+        CommentActions.answer(path, body("post-issued", "post comment"), new Config());
+        check(InnertubeEndpoint.sent.optString("createCommentParams", "").equals("post-issued"),
+                "post comment uses upstream target");
+        check(InnertubeEndpoint.invalidated == null, "post submission does not invalidate video comments");
         String reply = CommentActions.replyParams(video, "Ugz123");
         check(!reply.isEmpty(), "reply target");
         String replyPath = "comment/create_comment_reply";
