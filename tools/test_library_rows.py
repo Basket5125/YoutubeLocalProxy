@@ -31,7 +31,7 @@ class LibraryRowsCheck {
     static class YouTubeAuth { static boolean signedIn() { return true; } }
     static class InnertubeEndpoint {
         static class Video {
-            String id, title, channel = "Channel", views = "123", published = "", duration = "1:23";
+            String id, title, channel = "Channel", views = "123", published = "", duration = "1:23", thumbnail = "";
             Video(String id, String title) { this.id = id; this.title = title; }
         }
     }
@@ -66,6 +66,8 @@ class LibraryRowsCheck {
     "    static String videoCount(",
     "    static byte[] library(List<String[]> playlists, boolean signedIn, String ownChannel,",
     "    static byte[] library(List<String[]> playlists, boolean signedIn, String ownChannel,\n                          List<InnertubeEndpoint.Video> history, long now, int sort) {",
+    "    private static VideoListProto.Root.ResponseBody.SingleColumnBrowseResultsRenderer.Tabs.TabRenderer\n            .ContentEntry.ContentData.ContentActualData libraryRecent(",
+    "    private static byte[] creatorShelfVideo(InnertubeEndpoint.Video video, String creatorName, long now,\n",
     "    private static byte[] shelfVideo(",
     "    private static VideoListProto.Root.ResponseBody.SingleColumnBrowseResultsRenderer.Tabs.TabRenderer\n            .ContentEntry.ContentData.ContentActualData shelfPart(String title, String subtitle,\n                                                                  String avatar, String channelId,",
     "    private static boolean shareIntentKnown() {",
@@ -97,7 +99,7 @@ class LibraryRowsCheck {
     }
     static ProtoReader recentList(byte[] response) throws Exception {
         ProtoReader r = reader(response);
-        for (int n : new int[]{9, 58173949, 1, 58174010, 4, 49399797, 1, 51845067, 5, 51431404})
+        for (int n : new int[]{9, 58173949, 1, 58174010, 4, 49399797, 1, 50195462, 1, 88962895})
             r = field(r, n);
         return r;
     }
@@ -116,6 +118,19 @@ class LibraryRowsCheck {
     }
     static void shortcut(VideoListProto.Root root, int index, String title, int icon,
                          String destination, String subtitle) throws Exception {
+        if (isClient143853() && subtitle != null) {
+            ProtoReader row = field(item(root, 0, index), 48602820);
+            check(row != null, title + " is a two-line native row");
+            text(row, 1, title);
+            text(field(item(root, 0, index), 48602820), 2, subtitle);
+            ProtoReader icons = field(field(field(item(root, 0, index), 48602820), 3), 94583035);
+            icons = field(icons, 1);
+            check(icons.readTag() == 8 && icons.readInt32() == icon, title + " icon");
+            ProtoReader nav = field(field(item(root, 0, index), 48602820), 4);
+            check((destination == null) == (nav == null), title + " navigation");
+            if (destination != null) navigation(field(item(root, 0, index), 48602820), destination);
+            return;
+        }
         ProtoReader row = field(item(root, 0, index), 79129962);
         check(row != null && field(item(root, 0, index), 48602820) == null, title + " is a slim account link");
         ProtoReader icons = field(field(item(root, 0, index), 79129962), 1);
@@ -198,20 +213,27 @@ class LibraryRowsCheck {
         VideoListProto.Root.ResponseBody.SingleColumnBrowseResultsRenderer.Tabs.TabRenderer
                 .ContentEntry.ContentData groups = recent.getContents(0).getBrowseData(0).getTab(0)
                     .getTabRender(0).getContentsEntry(0).getContentArray(0);
-        check(groups.getCCount() == 3 && groups.getC(0).getShelfCount() == 1
+        check(groups.getCCount() == 3 && groups.getC(0).getSectionCount() == 1
                 && groups.getC(1).getSectionCount() == 1 && groups.getC(2).getSectionCount() == 1,
                 "recent, shortcuts and playlists are separate ordered sections");
-        check(groups.getC(0).getShelf(0).getHeader().getContent(0).getShelfName().equals("Recent"),
-                "recent heading");
+        ProtoReader recentHeader = field(field(recentList(response), 4), 120280839);
+        text(recentHeader, 1, "Recent");
         ProtoReader list = recentList(response);
         for (String id : new String[]{"first", "second"}) {
-            ProtoReader card = field(field(list, 1), 60373625);
+            ProtoReader wrapper = field(list, 1);
+            check(wrapper.readTag() == (120168182 << 3 | 2), "native video card");
+            byte[] cardBytes = wrapper.readBytes();
+            ProtoReader card = reader(cardBytes);
             ProtoReader thumb = field(field(card, 2), 1);
             check(thumb.readTag() == 10 && thumb.readString().contains("/" + id + "/"), "thumbnail");
             text(card, 3, id.equals("first") ? "First video" : "Second video");
-            ProtoReader watch = field(field(card, 8), 48687757);
+            text(card, 4, "Channel");
+            check(field(reader(cardBytes), 5) == null, "recent card omits unrelated views and age");
+            text(card, 6, "1:23");
+            ProtoReader watch = field(field(card, 7), 48687757);
             check(watch.readTag() == 10 && watch.readString().equals(id), "watch endpoint");
-            text(card, 10, "Channel");
+            check(field(card, 14) != null, "recent video menu");
+            text(field(field(reader(cardBytes), 12), 121720768), 1, "1:23");
         }
         check(field(list, 1) == null, "recent item count");
         List<InnertubeEndpoint.Video> many = new ArrayList<InnertubeEndpoint.Video>(history);
@@ -229,15 +251,21 @@ class LibraryRowsCheck {
         for (int n : new int[]{9, 58173949, 1, 58174010, 4, 49399797}) sortList = field(sortList, n);
         field(sortList, 1);
         ProtoReader sortSection = field(field(sortList, 1), 50195462);
-        ProtoReader header = field(field(sortSection, 5), 88941025);
-        text(header, 3, "Playlists");
-        ProtoReader menu = field(field(header, 4), 76818770);
+        ProtoReader header = field(field(sortSection, 5), 199213812);
+        text(header, 1, "Playlists");
+        ProtoReader menu = field(field(header, 2), 76818770);
         ProtoReader recentOption = field(menu, 1);
         check(recentOption.readTag() == 10 && recentOption.readString().equals("Recently added"),
                 "recent sort option");
+        ProtoReader recentNav = field(field(recentOption, 5), 48687626);
+        check(recentNav.readTag() == 18 && recentNav.readString().equals("FElibrary"), "recent sort destination");
+        check(recentNav.readTag() == 26 && recentNav.readString().equals("vtpsort:0"), "recent sort params");
         ProtoReader azOption = field(menu, 1);
         check(azOption.readTag() == 10 && azOption.readString().equals("A-Z"), "A-Z sort option");
         check(azOption.readTag() == 16 && azOption.readBool(), "A-Z selected");
+        ProtoReader azNav = field(field(azOption, 5), 48687626);
+        check(azNav.readTag() == 18 && azNav.readString().equals("FElibrary"), "A-Z sort destination");
+        check(azNav.readTag() == 26 && azNav.readString().equals("vtpsort:1"), "A-Z sort params");
         check(unwatchedCount("1").equals("1 unwatched video"), "singular unwatched count");
         check(unwatchedCount("0").equals("No unwatched videos"), "zero unwatched count");
         setClientVersion(12, "12.45.56");

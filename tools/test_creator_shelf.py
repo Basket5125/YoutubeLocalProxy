@@ -89,6 +89,7 @@ class CreatorShelfCheck {
     extract(responses, "    static byte[] videoList(String identifier, String title, List<InnertubeEndpoint.Video> videos,\n                            long now, boolean feedCards, java.util.Map<String, String> avatars,\n                            com.viitube.proxy.proto.ChannelBarProto bar,\n                            com.viitube.proxy.proto.ProtoMessage sectionHeader, CreatorShelf creator)"),
     extract(responses, "    private static VideoListProto.Root.ResponseBody.SingleColumnBrowseResultsRenderer.Tabs.TabRenderer\n            .ContentEntry.ContentData.ContentActualData creatorShelfPart("),
     extract(responses, "    private static byte[] creatorShelfVideo("),
+    extract(responses, "    private static byte[] creatorShelfVideo(InnertubeEndpoint.Video video, String creatorName, long now,\n"),
     extract(endpoint, "    private static YoutubeiResponses.CreatorShelf loadCreatorShelf("),
     extract(endpoint, "    private static boolean shouldLoadCreatorShelf("),
 )) + """

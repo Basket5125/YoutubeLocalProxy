@@ -1148,6 +1148,10 @@ final class YoutubeiResponses {
     /** A slim native row (icon, title, optional grey subtitle), as the 10.x Account links are. */
     private static VideoListProto.ItemSectionRenderer.IcsContents libraryShortcut(
             String title, int icon, String browseId, String subtitle) {
+        if (isClient143853() && subtitle != null) {
+            byte[] image = rawField(94583035, rawField(1, iconBytes(icon)));
+            return libraryCompactRow(tr(title), subtitle, image, browseId);
+        }
         VideoListProto.AccountTabLink link = browseLink(tr(title), icon, browseId);
         if (subtitle != null) link.setSubtitle(browseRuns(subtitle));
         return new VideoListProto.ItemSectionRenderer.IcsContents().addAccountLink(link);
@@ -1214,8 +1218,10 @@ final class YoutubeiResponses {
             com.viitube.proxy.proto.ProtoMessage[] endpoints = new com.viitube.proxy.proto.ProtoMessage[2];
             for (int i = 0; i < 2; i++) endpoints[i] = browseNavigation("FElibrary", SORT_PARAMS + i, null);
             int selected = sort == 1 ? 1 : 0;
-            section.setHeader(new com.viitube.proxy.proto.SortMenuProto(labels[selected], labels, endpoints,
-                    selected).withoutIcon().header(tr("Playlists")));
+            com.viitube.proxy.proto.SortMenuProto menu = new com.viitube.proxy.proto.SortMenuProto(
+                    labels[selected], labels, endpoints, selected).withoutIcon();
+            section.setHeader(isClient143853() ? menu.titleMenuHeader(tr("Playlists"))
+                    : menu.header(tr("Playlists")));
         } else {
             section.setHeader(new com.viitube.proxy.proto.SortMenuProto.TitleHeader(tr("Playlists")));
         }
@@ -1267,7 +1273,8 @@ final class YoutubeiResponses {
         if (!shortcuts) content.addSection(section);
         VideoListProto.Root.ResponseBody.SingleColumnBrowseResultsRenderer.Tabs libraryTab =
                 tab("FElibrary", tr("Library"), true, 0, recent
-                        ? shelfPart(tr("Recent"), null, null, null, history, now, false, false) : content);
+                        ? (isClient143853() ? libraryRecent(history, now)
+                        : shelfPart(tr("Recent"), null, null, null, history, now, false, false)) : content);
         if (recent) {
             libraryTab.getTabRender(0).getContentsEntry(0).getContentArray(0).addC(content);
         }
@@ -1279,6 +1286,21 @@ final class YoutubeiResponses {
                 new VideoListProto.Root.ResponseBody.SingleColumnBrowseResultsRenderer()
                         .addTab(libraryTab);
         return finishBrowse(browseRoot(), tabs, textHeader(tr("Library")));
+    }
+
+    private static VideoListProto.Root.ResponseBody.SingleColumnBrowseResultsRenderer.Tabs.TabRenderer
+            .ContentEntry.ContentData.ContentActualData libraryRecent(List<InnertubeEndpoint.Video> videos,
+                                                                       long now) {
+        com.viitube.proxy.proto.ProtoWriter list = new com.viitube.proxy.proto.ProtoWriter();
+        for (int i = 0; i < videos.size() && i < SHELF_MAX; i++) {
+            InnertubeEndpoint.Video video = videos.get(i);
+            list.writeBytes(1, rawField(120168182, creatorShelfVideo(video, video.channel, now, false)));
+        }
+        com.viitube.proxy.proto.ProtoWriter header = new com.viitube.proxy.proto.ProtoWriter();
+        header.writeMessage(1, browseRuns(tr("Recent")));
+        list.writeBytes(4, rawField(120280839, header.toByteArray()));
+        return tabContent().addSection(new VideoListProto.ItemSectionRenderer().addIcsContent(
+                new VideoListProto.ItemSectionRenderer.IcsContents().setHorizontalCards(list.toByteArray())));
     }
 
     /**
@@ -1557,6 +1579,11 @@ final class YoutubeiResponses {
     }
 
     private static byte[] creatorShelfVideo(InnertubeEndpoint.Video video, String creatorName, long now) {
+        return creatorShelfVideo(video, creatorName, now, true);
+    }
+
+    private static byte[] creatorShelfVideo(InnertubeEndpoint.Video video, String creatorName, long now,
+                                            boolean showDetails) {
         com.viitube.proxy.proto.ProtoWriter card = new com.viitube.proxy.proto.ProtoWriter();
         String thumbnail = video.thumbnail.isEmpty()
                 ? "https://i.ytimg.com/vi/" + video.id + "/mqdefault.jpg" : video.thumbnail;
@@ -1567,7 +1594,7 @@ final class YoutubeiResponses {
         long views = parseCount(video.views);
         String metadata = views > 0 ? shortCount(views, "views") : "";
         if (!age.isEmpty()) metadata = metadata.isEmpty() ? age : metadata + " · " + age;
-        if (!metadata.isEmpty()) card.writeMessage(5, browseRuns(metadata));
+        if (showDetails && !metadata.isEmpty()) card.writeMessage(5, browseRuns(metadata));
         String duration = lengthText(video.duration);
         if (!duration.isEmpty()) card.writeMessage(6, browseRuns(duration));
         card.writeMessage(7, new VideoListProto.NavigationData().setNavProperties(

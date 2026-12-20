@@ -113,6 +113,29 @@ public final class SortMenuProto extends ProtoMessage {
         };
     }
 
+    /** The native title-and-menu header, with the title opposite the sort selector. */
+    public ProtoMessage titleMenuHeader(final String heading) {
+        final SortMenuProto menu = this;
+        return new ProtoMessage() {
+            @Override
+            public void writeTo(ProtoWriter writer) {
+                ProtoWriter run = new ProtoWriter();
+                run.writeString(1, heading);
+                ProtoWriter text = new ProtoWriter();
+                text.writeBytes(1, run.toByteArray());
+                ProtoWriter renderer = new ProtoWriter();
+                renderer.writeBytes(1, text.toByteArray());
+                renderer.writeMessage(2, menu);
+                writer.writeBytes(199213812, renderer.toByteArray());
+            }
+
+            @Override
+            public void mergeFrom(ProtoReader reader) throws java.io.IOException {
+                while (reader.hasMore()) reader.skip(reader.readTag());
+            }
+        };
+    }
+
     @Override
     public void mergeFrom(ProtoReader reader) throws java.io.IOException {
         while (reader.hasMore()) reader.skip(reader.readTag());
