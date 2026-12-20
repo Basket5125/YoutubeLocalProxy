@@ -328,9 +328,13 @@ These apps ignore two of the messages the 2015-2016 apps used, so they are answe
   screen, including its permission prompt when access has not been granted. Video uploading itself
   is not supported by the proxy. The optional second Create menu in proxy Settings uses the
   14.38.53 client's native sheet; Video opens the gallery, while Live, Story and Post are placeholders.
-- **Account menu.** Version 14.38.53 receives the 2019 account layout. YouTube Studio opens its
-  website or an app that handles its link. Your channel, Switch account and Settings retain their
-  existing actions; the other added entries are decorative.
+- **Account menu.** On 14.38.53, proxy Settings has an optional **Use the new account menu**
+  checkbox. The native menu shows the account email when known, Google Account management, the
+  2019 menu entries, and Privacy Policy and Terms of Service links. The YouTube TV, Premium,
+  memberships, time watched and help entries open web links. Incognito remains decorative and
+  does not hide activity. Google Account management uses the YouTube app's native account
+  handler. Restart YouTube after changing the setting. With the checkbox off, the existing
+  account menu is unchanged.
 - **Account switcher.** Version 14.38.53 shows the signed-in email and, when available, the
   channel's subscriber count. Signed-out requests do not receive the proxy account's details.
 - **The watch page.** Version 12 parses `videoMetadataRenderer` but has no view for it, which is

@@ -40,6 +40,17 @@ class SettingsActivity {
         activity.categories(screen);
         CheckBox checkbox = (CheckBox) screen.last;
         CheckBox home = (CheckBox) screen.views.get(1);
+        CheckBox account = (CheckBox) screen.views.get(2);
+        if (account.checked) throw new AssertionError("new account menu disabled by default");
+        account.setChecked(true);
+        if (!activity.config.getBool("new_account_menu", false)
+                || !activity.config.saved.get("new_account_menu"))
+            throw new AssertionError("account menu preference not saved");
+        activity.config.fail = true;
+        account.setChecked(false);
+        if (!account.checked || !activity.config.getBool("new_account_menu", false))
+            throw new AssertionError("failed account menu save must restore preference");
+        activity.config.fail = false;
         if (!home.checked) throw new AssertionError("home shortcuts enabled by default");
         home.setChecked(false);
         if (activity.config.getBool("home_music_originals", true)
@@ -63,7 +74,8 @@ class SettingsActivity {
         activity.config.fail = false;
         screen.views.clear();
         activity.categories(screen);
-        if (!((CheckBox) screen.last).checked || ((CheckBox) screen.views.get(1)).checked)
+        if (!((CheckBox) screen.last).checked || ((CheckBox) screen.views.get(1)).checked
+                || !((CheckBox) screen.views.get(2)).checked)
             throw new AssertionError("saved setting was not restored");
     }
 }

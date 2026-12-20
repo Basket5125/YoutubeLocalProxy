@@ -173,6 +173,10 @@ final class YoutubeiResponses {
         if ("Your channel".equals(english)) return "Twój kanał";
         if ("Account".equals(english)) return "Konto";
         if ("Time watched".equals(english)) return "Czas oglądania";
+        if ("Get YouTube TV".equals(english)) return "Wypróbuj YouTube TV";
+        if ("Manage your Google Account".equals(english)) return "Zarządzaj kontem Google";
+        if ("Privacy Policy".equals(english)) return "Polityka prywatności";
+        if ("Terms of Service".equals(english)) return "Warunki korzystania z usługi";
         if ("Get YouTube Premium".equals(english)) return "Kup YouTube Premium";
         if ("Paid memberships".equals(english)) return "Płatne subskrypcje";
         if ("Turn on Incognito".equals(english)) return "Włącz tryb incognito";

@@ -24,7 +24,12 @@ import com.viitube.proxy.proto.*;
 class CameraButtonCheck {
     static class Config {
         static boolean second;
-        boolean getBool(String name, boolean fallback) { return second; }
+        static boolean newAccount;
+        boolean getBool(String name, boolean fallback) {
+            if (name.equals("second_create_menu")) return second;
+            if (name.equals("new_account_menu")) return newAccount;
+            return fallback;
+        }
     }
     static class YouTubeAuth {
         static String accountName() { return "Name"; }
@@ -59,6 +64,7 @@ class CameraButtonCheck {
     "    private static byte[] creationEntry(",
     "    private static byte[] creationOption(",
     "    private static byte[] menuLink(",
+    "    private static byte[] menuUrl(",
     "    private static byte[] icon(",
 )) + """
     static void check(boolean value, String message) {
@@ -157,6 +163,67 @@ class CameraButtonCheck {
         item(section, "Sign out", 381, SIGN_OUT_ENDPOINT);
         check(!section.hasMore() && !menu.hasMore(), "older menu unchanged");
     }
+    static void url(ProtoReader r, String expected) throws Exception {
+        ProtoReader endpoint = field(r, 49679253);
+        check(endpoint.readTag() == 10 && endpoint.readString().equals(expected), "URL " + expected);
+    }
+    static void urlItem(ProtoReader section, String title, int iconType, String expected) throws Exception {
+        ProtoReader link = field(field(section, 1), COMPACT_LINK);
+        ProtoReader icon = field(link, 1);
+        check(icon.readTag() == 8 && icon.readInt32() == iconType, title + " icon");
+        text(field(link, 3), title);
+        url(field(link, 4), expected);
+        check(!link.hasMore(), title + " navigation only");
+    }
+    static void newAccountMenu() throws Exception {
+        YoutubeiResponses.modern = true;
+        Config.newAccount = true;
+        channel = "UCchannel";
+        byte[] raw = topbar(new Config(), 14);
+        ProtoReader bar = new ProtoReader(raw, 0, raw.length);
+        field(bar, 4);
+        field(bar, 4);
+        ProtoReader menu = field(field(field(field(bar, 4), TOPBAR_AVATAR), 3), MULTI_PAGE_MENU);
+        ProtoReader header = field(field(menu, 1), ACTIVE_ACCOUNT_HEADER);
+        text(field(header, 1), "Name");
+        field(header, 2);
+        text(field(header, 9), "example@example.test");
+        text(field(header, 11), "Manage your Google Account");
+        check(!header.hasMore(), "native new header fields");
+        ProtoReader first = field(field(menu, 2), MENU_SECTION);
+        item(first, "Your channel", 258, BROWSE_ENDPOINT);
+        urlItem(first, "Time watched", 149, "https://www.youtube.com/account_time_watched");
+        urlItem(first, "Get YouTube TV", 473, "https://tv.youtube.com/");
+        urlItem(first, "Get YouTube Premium", 117, "https://www.youtube.com/premium");
+        urlItem(first, "Paid memberships", 321, "https://www.youtube.com/paid_memberships");
+        item(first, "Switch account", 182, SIGN_IN_ENDPOINT);
+        item(first, "Turn on Incognito", 504, 0);
+        check(!first.hasMore(), "first section complete");
+        ProtoReader second = field(field(menu, 2), MENU_SECTION);
+        item(second, "Settings", 44, SETTINGS_ENDPOINT);
+        urlItem(second, "Help & feedback", 80, "https://support.google.com/youtube/");
+        check(!second.hasMore(), "second section complete");
+        ProtoReader footer = field(field(menu, 5), MENU_FOOTER);
+        text(field(footer, 1), "Privacy Policy");
+        text(field(footer, 2), "Terms of Service");
+        url(field(footer, 4), "https://policies.google.com/privacy");
+        url(field(footer, 5), "https://www.youtube.com/t/terms");
+        text(field(field(field(menu, 6), MENU_TITLE), 2), "Account");
+        check(!menu.hasMore(), "new menu complete");
+        YouTubeAuth.email = "";
+        raw = topbar(new Config(), 14);
+        bar = new ProtoReader(raw, 0, raw.length);
+        field(bar, 4);
+        field(bar, 4);
+        menu = field(field(field(field(bar, 4), TOPBAR_AVATAR), 3), MULTI_PAGE_MENU);
+        header = field(field(menu, 1), ACTIVE_ACCOUNT_HEADER);
+        field(header, 1);
+        field(header, 2);
+        text(field(header, 11), "Manage your Google Account");
+        YouTubeAuth.email = "example@example.test";
+        olderMenu();
+        Config.newAccount = false;
+    }
     static void accountDetails() throws Exception {
         YoutubeiResponses.modern = true;
         channel = "UCchannel";
@@ -228,6 +295,7 @@ class CameraButtonCheck {
         accountMenu(true);
         accountMenu(false);
         olderMenu();
+        newAccountMenu();
         accountDetails();
         createMenu();
     }

@@ -404,6 +404,7 @@ public class YoutubeiEndpoint implements Endpoint {
     private static final int MENU_SECTION = 122175950;
     private static final int COMPACT_LINK = 79129962;
     private static final int MENU_TITLE = 123890900;
+    private static final int MENU_FOOTER = 242554289;
     // NavigationEndpoint (acdz) fields the menu uses; each has a handler in the app (cdv's map).
     private static final int UPLOAD_ENDPOINT = 63555155;      // afur: the system's video picker
     private static final int CAMERA_ENDPOINT = 98957793;      // 14.38.53: native camera/gallery
@@ -428,6 +429,7 @@ public class YoutubeiEndpoint implements Endpoint {
     private static final int ICON_INCOGNITO = 504;
     private static final int ICON_PRIVACY = 573;
     private static final int ICON_HELP = 80;
+    private static final int ICON_YOUTUBE_TV = 473;
 
     private static byte[] topbar(Config config, int clientVersion) {
         ProtoWriter camera = new ProtoWriter();                      // abxa buttonRenderer
@@ -443,6 +445,7 @@ public class YoutubeiEndpoint implements Endpoint {
         String email = signedInEmail(config);
         String name = YouTubeAuth.accountName();
         boolean account2019 = YoutubeiResponses.isClient143853();
+        boolean newAccountMenu = account2019 && config.getBool("new_account_menu", false);
         if (name.isEmpty()) name = account2019 ? YoutubeiResponses.tr("Account") : email;
         String picture = YouTubeAuth.accountPhoto();
         ProtoWriter photo = new ProtoWriter();                       // afov
@@ -452,7 +455,12 @@ public class YoutubeiEndpoint implements Endpoint {
         ProtoWriter header = new ProtoWriter();                      // ablu
         header.writeBytes(1, formattedString(name));
         header.writeBytes(2, photo.toByteArray());
-        if (!account2019) header.writeBytes(7, formattedString(email));
+        if (newAccountMenu) {
+            if (!YouTubeAuth.storedEmail().isEmpty()) header.writeBytes(9, formattedString(email));
+            header.writeBytes(11, formattedString(YoutubeiResponses.tr("Manage your Google Account")));
+        } else if (!account2019) {
+            header.writeBytes(7, formattedString(email));
+        }
 
         ProtoWriter section = new ProtoWriter();                     // aeep
         String channel = ownChannel(config);
@@ -466,16 +474,25 @@ public class YoutubeiEndpoint implements Endpoint {
             section.writeBytes(1, bytesField(COMPACT_LINK, menuLink(ICON_ACCOUNT_BOX,
                     YoutubeiResponses.tr(account2019 ? "Your channel" : "My channel"), channelEndpoint)));
         }
-        if (account2019) {
+        if (account2019 && !newAccountMenu) {
             section.writeBytes(1, bytesField(COMPACT_LINK, menuLink(ICON_CREATOR_STUDIO,
                     YoutubeiResponses.tr("YouTube Studio"),
                     new AndroidFullNextProto.NavigationData().setUrl("https://studio.youtube.com/").toByteArray())));
+        }
+        if (account2019) {
             section.writeBytes(1, bytesField(COMPACT_LINK, menuLink(ICON_ANALYTICS,
-                    YoutubeiResponses.tr("Time watched"), null)));
+                    YoutubeiResponses.tr("Time watched"), newAccountMenu
+                            ? menuUrl("https://www.youtube.com/account_time_watched") : null)));
+            if (newAccountMenu) {
+                section.writeBytes(1, bytesField(COMPACT_LINK, menuLink(ICON_YOUTUBE_TV,
+                        YoutubeiResponses.tr("Get YouTube TV"), menuUrl("https://tv.youtube.com/"))));
+            }
             section.writeBytes(1, bytesField(COMPACT_LINK, menuLink(ICON_YOUTUBE,
-                    YoutubeiResponses.tr("Get YouTube Premium"), null)));
+                    YoutubeiResponses.tr("Get YouTube Premium"), newAccountMenu
+                            ? menuUrl("https://www.youtube.com/premium") : null)));
             section.writeBytes(1, bytesField(COMPACT_LINK, menuLink(ICON_PAID,
-                    YoutubeiResponses.tr("Paid memberships"), null)));
+                    YoutubeiResponses.tr("Paid memberships"), newAccountMenu
+                            ? menuUrl("https://www.youtube.com/paid_memberships") : null)));
         }
         section.writeBytes(1, bytesField(COMPACT_LINK, menuLink(ICON_SWITCH_ACCOUNT,
                 YoutubeiResponses.tr("Switch account"), bytesField(SIGN_IN_ENDPOINT, new byte[0]))));
@@ -490,16 +507,27 @@ public class YoutubeiEndpoint implements Endpoint {
         }
         section.writeBytes(1, bytesField(COMPACT_LINK, menuLink(ICON_SETTINGS,
                 YoutubeiResponses.tr("Settings"), bytesField(SETTINGS_ENDPOINT, new byte[0]))));
-        if (account2019) {
+        if (account2019 && !newAccountMenu) {
             section.writeBytes(1, bytesField(COMPACT_LINK, menuLink(ICON_PRIVACY,
                     YoutubeiResponses.tr("Terms & privacy policy"), null)));
+        }
+        if (account2019) {
             section.writeBytes(1, bytesField(COMPACT_LINK, menuLink(ICON_HELP,
-                    YoutubeiResponses.tr("Help & feedback"), null)));
+                    YoutubeiResponses.tr("Help & feedback"), newAccountMenu
+                            ? menuUrl("https://support.google.com/youtube/") : null)));
         } else {
             section.writeBytes(1, bytesField(COMPACT_LINK, menuLink(ICON_EXIT,
                     YoutubeiResponses.tr("Sign out"), bytesField(SIGN_OUT_ENDPOINT, new byte[0]))));
         }
         menu.writeBytes(2, bytesField(MENU_SECTION, section.toByteArray()));
+        if (newAccountMenu) {
+            ProtoWriter footer = new ProtoWriter();
+            footer.writeBytes(1, formattedString(YoutubeiResponses.tr("Privacy Policy")));
+            footer.writeBytes(2, formattedString(YoutubeiResponses.tr("Terms of Service")));
+            footer.writeBytes(4, menuUrl("https://policies.google.com/privacy"));
+            footer.writeBytes(5, menuUrl("https://www.youtube.com/t/terms"));
+            menu.writeBytes(5, bytesField(MENU_FOOTER, footer.toByteArray()));
+        }
         if (account2019) {
             menu.writeBytes(6, bytesField(MENU_TITLE, bytesField(2, formattedString(YoutubeiResponses.tr("Account")))));
         }
@@ -548,6 +576,10 @@ public class YoutubeiEndpoint implements Endpoint {
         link.writeBytes(3, formattedString(title));
         if (endpoint != null) link.writeBytes(4, endpoint);
         return link.toByteArray();
+    }
+
+    private static byte[] menuUrl(String url) {
+        return new AndroidFullNextProto.NavigationData().setUrl(url).toByteArray();
     }
 
     /** Icon adkz {iconType = 1}. */

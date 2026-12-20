@@ -300,6 +300,11 @@ public class SettingsActivity extends Activity {
         homeShortcuts.setChecked(config.getBool("home_music_originals", true));
         homeShortcuts.setOnCheckedChangeListener(new SettingWatcher(this, "home_music_originals"));
         screen.addView(homeShortcuts);
+        CheckBox accountMenu = new CheckBox(this);
+        accountMenu.setText("Use the new account menu");
+        accountMenu.setChecked(config.getBool("new_account_menu", false));
+        accountMenu.setOnCheckedChangeListener(new SettingWatcher(this, "new_account_menu"));
+        screen.addView(accountMenu);
         CheckBox createMenu = new CheckBox(this);
         createMenu.setText("Use the second version of create menu");
         createMenu.setChecked(config.getBool("second_create_menu", false));
