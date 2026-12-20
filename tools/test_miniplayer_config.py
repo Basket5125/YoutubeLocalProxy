@@ -22,6 +22,7 @@ import java.util.*;
 class MiniplayerConfigCheck {
     static final String TAG = "test";
     static final String MINIPLAYER_COLD_HASH = "bWluaXBsYXllcjE0djU";
+    static final String PREVIEW_HOT_HASH = "cHJldmlldzE0djE";
     static final java.util.regex.Pattern MAJOR_VERSION = java.util.regex.Pattern.compile("^(\\\\d+)");
     static JSONObject lastObject;
     static class YoutubeiResponses {
@@ -63,6 +64,7 @@ class MiniplayerConfigCheck {
         public String getRemoteIpAddress() { return "127.0.0.1"; }
     }
 """ + "\n".join(extract(s) for s in (
+    "    private static byte[] previewHotConfig(int version) {",
     "    private static byte[] miniPlayerColdConfig(int version) {",
     "    private static byte[] guideWithMiniPlayerConfig(",
     "    private static NanoHTTPD.Response config(",
@@ -86,13 +88,22 @@ class MiniplayerConfigCheck {
         JSONObject context = lastObject.getObject("responseContext");
         check(context.getString("visitorData").equals("visitor"), "visitor preserved");
         JSONObject group = context.getObject("globalConfigGroup");
-        check(group.getString("hotConfigData").isEmpty(), "hot config unchanged");
+        byte[] hot = java.util.Base64.getUrlDecoder().decode(group.getString("hotConfigData"));
         byte[] cold = java.util.Base64.getUrlDecoder().decode(group.getString("coldConfigData"));
         if (!enabled) {
             check(cold.length == 0, "other client config unchanged");
+            check(hot.length == 0, "other client hot config unchanged");
             check(group.getString("coldHashData").equals("b25iYm1pbmRlY2hhbm5lbA=="), "original cold hash");
+            check(group.getString("hotHashData").equals("b25iYm1pbmRlY2hhbm5lbA=="), "original hot hash");
             return;
         }
+        ProtoReader hotOuter = new ProtoReader(hot, 0, hot.length);
+        check(hotOuter.readTag() == (132499096 << 3 | 2), "inline playback configuration");
+        ProtoReader inlineSettings = hotOuter.readMessage();
+        check(inlineSettings.readTag() == (118 << 3) && inlineSettings.readInt32() == 2000,
+              "native muted preview delay is 2000ms");
+        check(!inlineSettings.hasMore() && !hotOuter.hasMore(), "no unrelated hot flags");
+        check(group.getString("hotHashData").equals(PREVIEW_HOT_HASH), "preview hot hash");
         ProtoReader outer = new ProtoReader(cold, 0, cold.length);
         int outerTag = outer.readTag();
         check((outerTag >>> 3) == 131749530 && (outerTag & 7) == 2, "watch configuration");
@@ -131,10 +142,14 @@ class MiniplayerConfigCheck {
         ProtoReader context = root.readMessage();
         check(context.readTag() == (16 << 3 | 2), "global config group");
         ProtoReader group = context.readMessage();
+        check(group.readTag() == (4 << 3 | 2), "hot hash field");
+        check(group.readString().equals(PREVIEW_HOT_HASH), "hot hash");
         check(group.readTag() == (5 << 3 | 2), "cold hash field");
         check(group.readString().equals(MINIPLAYER_COLD_HASH), "cold hash");
         check(group.readTag() == (6 << 3 | 2), "serialized cold config field");
         check(Arrays.equals(group.readBytes(), miniPlayerColdConfig(14)), "cold config payload");
+        check(group.readTag() == (7 << 3 | 2), "serialized hot config field");
+        check(Arrays.equals(group.readBytes(), previewHotConfig(14)), "hot config payload");
         check(!group.hasMore() && !context.hasMore(), "no unrelated context fields");
         check(root.readTag() == (4 << 3 | 2), "original guide item");
         check(root.readMessage().readTag() == (2 << 3 | 2), "guide item preserved");

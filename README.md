@@ -294,7 +294,8 @@ These apps ignore two of the messages the 2015-2016 apps used, so they are answe
   in, Save to playlist; older versions keep their existing layout.
 - **Muted feed previews.** On 14.38.53, large video cards with a duration use the native
   `inlinePlaybackRenderer` (`83537025`) instead of a static card. In portrait, the app can
-  play the visible thumbnail muted, subject to its playback and network preferences. The app
+  begin loading the visible thumbnail after a two-second native delay and play it muted,
+  subject to its playback and network preferences. The app
   draws the remaining duration and animated audio bars (Android 5.0+). Tapping opens the
   same video. Compact rows and cards without a duration stay static.
 - **Native Autoplay settings.** On 14.38.53, Settings > Autoplay contains the native
