@@ -66,6 +66,7 @@ class LibraryRowsCheck {
     "    static String videoCount(",
     "    static byte[] library(List<String[]> playlists, boolean signedIn, String ownChannel,",
     "    static byte[] library(List<String[]> playlists, boolean signedIn, String ownChannel,\n                          List<InnertubeEndpoint.Video> history, long now, int sort) {",
+    "    private static byte[] librarySectionSeparator(",
     "    private static VideoListProto.Root.ResponseBody.SingleColumnBrowseResultsRenderer.Tabs.TabRenderer\n            .ContentEntry.ContentData.ContentActualData libraryRecent(",
     "    private static byte[] creatorShelfVideo(InnertubeEndpoint.Video video, String creatorName, long now,\n",
     "    private static byte[] shelfVideo(",
@@ -167,6 +168,17 @@ class LibraryRowsCheck {
                   .getContentsEntry(0).getContentArray(0).getC(1).getSection(0)
                   .getIcsContentCount() == 4, "Watch later not duplicated in playlists");
             check(field(item(root, 1, 0), 79129962) != null, "create playlist preserved");
+            if (isClient143853()) {
+                ProtoReader playlistSpacing = field(reader(groups.getC(0).getSection(0).toByteArray()), 10);
+                check(playlistSpacing != null && playlistSpacing.readTag() == 8
+                        && playlistSpacing.readBool(), "native spacing separator enabled");
+                check(playlistSpacing.readTag() == 21
+                        && Float.intBitsToFloat(playlistSpacing.readFixed32()) == 4f,
+                        "small gap below Watch later");
+                check(playlistSpacing.readTag() == 29
+                        && Float.intBitsToFloat(playlistSpacing.readFixed32()) == 12f,
+                        "larger gap before Playlists header");
+            }
             ProtoReader row = field(item(root, 1, 2), 48602820);
             text(row, 1, "Playlist");
             text(row, 2, "5 videos");
@@ -220,10 +232,17 @@ class LibraryRowsCheck {
         ProtoReader separator = field(reader(sectionBytes), 10);
         check(separator != null && separator.readTag() == 8 && separator.readBool(),
                 "native Recent separator enabled");
-        check(separator.readTag() == 21 && Float.intBitsToFloat(separator.readFixed32()) == 8f,
-                "space below Recent separator");
-        check(field(reader(groups.getC(1).getSection(0).toByteArray()), 10) == null,
-                "shortcuts retain their existing separator");
+        check(separator.readTag() == 21 && Float.intBitsToFloat(separator.readFixed32()) == 0f,
+                "Recent separator has no top inset");
+        check(separator.readTag() == 29 && Float.intBitsToFloat(separator.readFixed32()) == 8f,
+                "space above History");
+        ProtoReader playlistSpacing = field(reader(groups.getC(1).getSection(0).toByteArray()), 10);
+        check(playlistSpacing != null && playlistSpacing.readTag() == 8 && playlistSpacing.readBool(),
+                "native separator after History shelf");
+        check(playlistSpacing.readTag() == 21 && Float.intBitsToFloat(playlistSpacing.readFixed32()) == 4f,
+                "small gap below Watch later");
+        check(playlistSpacing.readTag() == 29 && Float.intBitsToFloat(playlistSpacing.readFixed32()) == 12f,
+                "larger gap before Playlists header");
         ProtoReader recentHeader = field(field(recentList(response), 4), 120280839);
         text(recentHeader, 1, "Recent");
         ProtoReader list = recentList(response);
