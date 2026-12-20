@@ -41,6 +41,7 @@ final class YoutubeiResponses {
     /** SHARE_ARROW: the curved arrow (ic_share); SHARE (48) is the three dots instead. */
     private static final int ICON_SHARE = 100;
     private static final int ICON_ADDTO = 46;
+    private static final int ICON_PLAYLIST_ADD_CHECK = 212;
     /** The circled arrow of the Download button, which the apps from version 14 have a row for. */
     private static final int ICON_DOWNLOAD = 147;
     /** The bottom bar's own icons */
@@ -105,6 +106,10 @@ final class YoutubeiResponses {
         if ("History".equals(english)) return "Historia";
         if ("Recent".equals(english)) return "Ostatnio oglądane";
         if ("Recently added".equals(english)) return "Ostatnio dodane";
+        if ("Save video to...".equals(english)) return "Zapisz film w...";
+        if ("NEW PLAYLIST".equals(english)) return "NOWA PLAYLISTA";
+        if ("Saved".equals(english)) return "Zapisano";
+        if ("Save".equals(english)) return "Zapisz";
         if ("Downloads".equals(english)) return "Pobrane";
         if ("20 recommendations".equals(english)) return "20 polecanych";
         if ("Purchases".equals(english)) return "Zakupy";
@@ -3698,6 +3703,26 @@ final class YoutubeiResponses {
                                 .ButtonContainer().setButton(button)));
     }
 
+    private static AndroidFullNextProto.ToggleButtonRenderer saveToggle(String videoId) {
+        AndroidFullNextProto.ButtonEndpoint endpoint =
+                new AndroidFullNextProto.ButtonEndpoint().setAddToPlaylist(videoId);
+        return new AndroidFullNextProto.ToggleButtonRenderer()
+                .setIsToggled(AccountActions.isSaved(videoId) ? 1 : 0)
+                .setDefaultIcon(new AndroidFullNextProto.IconContainer().setIconType(ICON_ADDTO))
+                .setToggledIcon(new AndroidFullNextProto.IconContainer().setIconType(ICON_PLAYLIST_ADD_CHECK))
+                .setDefaultText(nextRuns(tr("Save"))).setToggledText(nextRuns(tr("Saved")))
+                .setDefaultServiceEndpoint(endpoint).setToggledServiceEndpoint(endpoint);
+    }
+
+    private static AndroidFullNextProto.SlimMetadataButton saveButton(String videoId) {
+        if (!isClient143853()) return slimButton(ICON_ADDTO, tr("Save"),
+                new AndroidFullNextProto.ButtonEndpoint().setAddToPlaylist(videoId));
+        com.viitube.proxy.proto.ProtoWriter save = new com.viitube.proxy.proto.ProtoWriter();
+        save.writeMessage(1, new AndroidFullNextProto.ButtonEndpoint().setAddToPlaylist(videoId));
+        save.writeBytes(2, rawField(63487544, saveToggle(videoId).toByteArray()));
+        return new AndroidFullNextProto.SlimMetadataButton().setSaveButton(save.toByteArray());
+    }
+
     /**
      * The watch metadata of the 2017 apps: title, the collapsed and the expanded subtitle, the
      * like and dislike buttons, the channel row and the description (the apps show it after the
@@ -3753,8 +3778,7 @@ final class YoutubeiResponses {
         if (clientMajorVersion >= DOWNLOAD_BUTTON_VERSION) {
             slim.addButtons(slimButton(ICON_DOWNLOAD, tr("Download")));
         }
-        slim.addButtons(slimButton(ICON_ADDTO, "Save",
-                new AndroidFullNextProto.ButtonEndpoint().setAddToPlaylist(video.id)));
+        slim.addButtons(saveButton(video.id));
 
         AndroidFullNextProto.SlimOwner.SlimOwnerRenderer owner =
                 new AndroidFullNextProto.SlimOwner.SlimOwnerRenderer()

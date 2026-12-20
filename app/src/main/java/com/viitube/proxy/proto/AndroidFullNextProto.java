@@ -2477,11 +2477,14 @@ public final class AndroidFullNextProto {
         /** slimMetadataToggleButtonRenderer (124608045): the like and the dislike button. */
         private ProtoMessage mToggleButton;
         public SlimMetadataButton setToggleButton(ProtoMessage value) { mToggleButton = value; return this; }
+        private byte[] mSaveButton;
+        public SlimMetadataButton setSaveButton(byte[] value) { mSaveButton = value; return this; }
 
         @Override
         public void writeTo(ProtoWriter writer) {
             for (int i = 0; i < mButton.size(); i++) writer.writeMessage(124608017, mButton.get(i));
             if (mToggleButton != null) writer.writeMessage(124608045, mToggleButton);
+            if (mSaveButton != null) writer.writeBytes(186676672, mSaveButton);
         }
 
         @Override
@@ -2492,6 +2495,10 @@ public final class AndroidFullNextProto {
                     case 124608017:
                         if ((tag & 7) != 2) { reader.skip(tag); break; }
                         { AndroidFullNextProto.SlimMetadataButton.SlimMetadataButtonRenderer item = new AndroidFullNextProto.SlimMetadataButton.SlimMetadataButtonRenderer(); item.mergeFrom(reader.readMessage()); mButton.add(item); }
+                        break;
+                    case 186676672:
+                        if ((tag & 7) != 2) { reader.skip(tag); break; }
+                        mSaveButton = reader.readBytes();
                         break;
                     default:
                         reader.skip(tag);

@@ -112,8 +112,8 @@ public class YoutubeiEndpoint implements Endpoint {
             // A /youtubei/v1 endpoint this proxy does not serve (liking, subscribing, uploading).
             // An empty message leaves that part of the screen empty; a 404 or a 400 shows an error.
             String path = session.getUri().substring(session.getUri().indexOf("/v1/") + 4);
+            guideVersion(body, session);
             if ("account/get_setting".equals(path)) {
-                guideVersion(body, session);
                 return protobuf(YoutubeiResponses.autoplaySettings());
             }
             byte[] notificationAction = NotificationActions.answer(path, body);
@@ -1714,6 +1714,10 @@ public class YoutubeiEndpoint implements Endpoint {
                 + (playlistId.isEmpty() ? "" : "_" + playlistId + "_" + playlistIndex);
         // The subscribe button shows the account's real state, so the answer is per version of it.
         AccountActions.refreshSubscriptions(config);
+        if (YoutubeiResponses.isClient143853()) {
+            AccountActions.refreshSaved(videoId, config);
+            key += "_save1_" + (AccountActions.isSaved(videoId) ? "on" : "off");
+        }
         if (YouTubeAuth.signedIn()) {
             key += "_s" + AccountActions.subscriptionsVersion() + "_r" + AccountActions.ratingsVersion();
         }
