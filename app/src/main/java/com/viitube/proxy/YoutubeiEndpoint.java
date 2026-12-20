@@ -426,10 +426,11 @@ public class YoutubeiEndpoint implements Endpoint {
     private static final int ICON_ANALYTICS = 149;
     private static final int ICON_YOUTUBE = 117;
     private static final int ICON_PAID = 321;
+    private static final int ICON_MEMBERSHIPS = 501;
     private static final int ICON_INCOGNITO = 504;
     private static final int ICON_PRIVACY = 573;
     private static final int ICON_HELP = 80;
-    private static final int ICON_YOUTUBE_TV = 473;
+    private static final int ICON_YOUTUBE_TV = 369;
 
     private static byte[] topbar(Config config, int clientVersion) {
         ProtoWriter camera = new ProtoWriter();                      // abxa buttonRenderer
@@ -490,7 +491,7 @@ public class YoutubeiEndpoint implements Endpoint {
             section.writeBytes(1, bytesField(COMPACT_LINK, menuLink(ICON_YOUTUBE,
                     YoutubeiResponses.tr("Get YouTube Premium"), newAccountMenu
                             ? menuUrl("https://www.youtube.com/premium") : null)));
-            section.writeBytes(1, bytesField(COMPACT_LINK, menuLink(ICON_PAID,
+            section.writeBytes(1, bytesField(COMPACT_LINK, menuLink(newAccountMenu ? ICON_MEMBERSHIPS : ICON_PAID,
                     YoutubeiResponses.tr("Paid memberships"), newAccountMenu
                             ? menuUrl("https://www.youtube.com/paid_memberships") : null)));
         }

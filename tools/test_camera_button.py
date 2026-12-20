@@ -193,9 +193,9 @@ class CameraButtonCheck {
         ProtoReader first = field(field(menu, 2), MENU_SECTION);
         item(first, "Your channel", 258, BROWSE_ENDPOINT);
         urlItem(first, "Time watched", 149, "https://www.youtube.com/account_time_watched");
-        urlItem(first, "Get YouTube TV", 473, "https://tv.youtube.com/");
+        urlItem(first, "Get YouTube TV", 369, "https://tv.youtube.com/");
         urlItem(first, "Get YouTube Premium", 117, "https://www.youtube.com/premium");
-        urlItem(first, "Paid memberships", 321, "https://www.youtube.com/paid_memberships");
+        urlItem(first, "Paid memberships", 501, "https://www.youtube.com/paid_memberships");
         item(first, "Switch account", 182, SIGN_IN_ENDPOINT);
         item(first, "Turn on Incognito", 504, 0);
         check(!first.hasMore(), "first section complete");
