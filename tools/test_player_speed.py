@@ -91,10 +91,19 @@ class PlayerSpeedCheck {
         info.storyboardSpec = spec;
         parsed = AndroidPlayerProto.Root.parseFrom(player(info, 14));
         check(parsed.getStoryboardCount() == 1, "storyboard present");
-        check(parsed.getStoryboard(0).getSbCount() == 0, "not legacy storyboard");
-        check(parsed.getStoryboard(0).getPlayerStoryboardSpecCount() == 1
-                && parsed.getStoryboard(0).getPlayerStoryboardSpec(0).getSpec().equals(spec),
-                "modern storyboard spec");
+        check(parsed.getStoryboard(0).getSbCount() == 1
+                && parsed.getStoryboard(0).getSb(0).getSbLink().equals(spec),
+                "native VOD storyboard spec");
+        check(parsed.getStoryboard(0).getPlayerStoryboardSpecCount() == 0,
+                "do not send a VOD spec as a live storyboard");
+        byte[] storyboard = parsed.getStoryboard(0).toByteArray();
+        ProtoReader storyboardReader = new ProtoReader(storyboard, 0, storyboard.length);
+        check(storyboardReader.readTag() == (55735497 << 3 | 2),
+                "APK standard storyboard renderer");
+        ProtoReader nativeSpec = storyboardReader.readMessage();
+        check(nativeSpec.readTag() == 10 && nativeSpec.readString().equals(spec)
+                && !nativeSpec.hasMore() && !storyboardReader.hasMore(),
+                "native storyboard reads the complete spec in field 1");
         check(AndroidPlayerProto.Root.parseFrom(player(info, 12)).getStoryboardCount() == 0,
                 "unverified older version");
         for (String invalid : new String[] {"", "https://example.test/x|1#2",

@@ -3814,8 +3814,8 @@ final class YoutubeiResponses {
                 && info.lengthSeconds <= Integer.MAX_VALUE / 1000
                 && validStoryboardSpec(info.storyboardSpec)) {
             root.addStoryboard(new AndroidPlayerProto.Root.StoryboardData()
-                    .addPlayerStoryboardSpec(new AndroidPlayerProto.Root.StoryboardData
-                            .PlayerStoryboardSpecRenderer().setSpec(info.storyboardSpec)));
+                    .addSb(new AndroidPlayerProto.Root.StoryboardData
+                            .SbContainer().setSbLink(info.storyboardSpec)));
         }
 
         if (clientMajorVersion == 14 && info.error.isEmpty()

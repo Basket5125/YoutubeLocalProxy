@@ -260,7 +260,9 @@ These apps ignore two of the messages the 2015-2016 apps used, so they are answe
   Opening the video from that page carries the highlight into its comments.
   Friends and Learn more are placeholders; private messages are no longer
   supported by YouTube. When a video supplies compatible storyboard
-  data, version 14 can also show seek-preview thumbnails; if the playback response omits it, the
+  data, version 14 can also show native seek-preview thumbnails above the red seekbar while
+  dragging. The proxy sends the standard VOD storyboard renderer (`55735497`), not the live
+  preview format. If the playback response omits it, the
   proxy makes a separate short-timeout player request. Version 14 also receives the native
   bar-style miniplayer setting in the guide response. After the guide loads, fully close and reopen
   YouTube to activate its cold configuration.
