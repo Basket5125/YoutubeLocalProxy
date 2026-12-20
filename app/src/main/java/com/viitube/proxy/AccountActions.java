@@ -235,12 +235,15 @@ final class AccountActions {
                 create.writeString(1, ids.get(0));
                 createEndpoint.writeBytes(85650004, create.toByteArray());
                 ProtoWriter button = new ProtoWriter();
-                button.writeInt32(1, 13); // Native blue text action.
                 button.writeBytes(5, formatted(YoutubeiResponses.tr("NEW PLAYLIST")));
                 ProtoWriter icon = new ProtoWriter();
-                icon.writeInt32(1, 256); // Native ADD icon.
+                icon.writeInt32(1, 560); // Native small blue ADD icon.
                 button.writeBytes(8, icon.toByteArray());
                 button.writeBytes(9, createEndpoint.toByteArray());
+                ProtoWriter colors = new ProtoWriter();
+                colors.writeInt32(1, 12); // Native static blue text.
+                colors.writeInt32(2, 12);
+                button.writeBytes(20, colors.toByteArray());
                 ProtoWriter buttonUnion = new ProtoWriter();
                 buttonUnion.writeBytes(65153809, button.toByteArray());
                 ProtoWriter header = new ProtoWriter();
