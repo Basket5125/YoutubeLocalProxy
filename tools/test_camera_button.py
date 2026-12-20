@@ -25,9 +25,11 @@ class CameraButtonCheck {
     static class Config {
         static boolean second;
         static boolean newAccount;
+        static boolean premium;
         boolean getBool(String name, boolean fallback) {
             if (name.equals("second_create_menu")) return second;
             if (name.equals("new_account_menu")) return newAccount;
+            if (name.equals("home_music_originals")) return premium;
             return fallback;
         }
     }
@@ -118,6 +120,7 @@ class CameraButtonCheck {
         field(bar, 4);
         ProtoReader avatar = field(field(bar, 4), TOPBAR_AVATAR);
         ProtoReader menu = field(field(avatar, 3), MULTI_PAGE_MENU);
+        check(avatar.readTag() == (12 << 3) && !avatar.readBool(), "Premium wordmark disabled");
         ProtoReader header = field(field(menu, 1), ACTIVE_ACCOUNT_HEADER);
         text(field(header, 1), "Name");
         field(header, 2);
@@ -133,7 +136,7 @@ class CameraButtonCheck {
                 "Studio URL");
         item(first, "Time watched", 149, 0);
         item(first, "Get YouTube Premium", 117, 0);
-        item(first, "Paid memberships", 321, 0);
+        item(first, "Paid memberships", 501, 0);
         item(first, "Switch account", 182, SIGN_IN_ENDPOINT);
         item(first, "Turn on Incognito", 504, 0);
         check(!first.hasMore(), "first section ends before divider");
@@ -224,6 +227,54 @@ class CameraButtonCheck {
         olderMenu();
         Config.newAccount = false;
     }
+    static void premiumAppearance(boolean newMenu) throws Exception {
+        YoutubeiResponses.modern = true;
+        Config.newAccount = newMenu;
+        Config.premium = true;
+        byte[] raw = topbar(new Config(), 14);
+        ProtoReader bar = new ProtoReader(raw, 0, raw.length);
+        field(bar, 4);
+        field(bar, 4);
+        ProtoReader avatar = field(field(bar, 4), TOPBAR_AVATAR);
+        ProtoReader menu = field(field(avatar, 3), MULTI_PAGE_MENU);
+        check(avatar.readTag() == (12 << 3) && avatar.readBool(), "native Premium wordmark flag");
+        ProtoReader header = field(field(menu, 1), ACTIVE_ACCOUNT_HEADER);
+        field(header, 1);
+        field(header, 2);
+        text(field(header, 9), "example@example.test");
+        text(field(header, 11), "Manage your Google Account");
+        text(field(header, 7), "YouTube Premium");
+        check(!header.hasMore(), "native status-strip fields");
+        ProtoReader first = field(field(menu, 2), MENU_SECTION);
+        item(first, "Your channel", 258, BROWSE_ENDPOINT);
+        if (!newMenu) {
+            ProtoReader studio = field(field(first, 1), COMPACT_LINK);
+            field(studio, 1);
+            text(field(studio, 3), "YouTube Studio");
+        }
+        if (newMenu) {
+            urlItem(first, "Time watched", 149, "https://www.youtube.com/account_time_watched");
+            urlItem(first, "Get YouTube TV", 369, "https://tv.youtube.com/");
+            urlItem(first, "Paid memberships", 501, "https://www.youtube.com/paid_memberships");
+        } else {
+            item(first, "Time watched", 149, 0);
+            item(first, "Paid memberships", 501, 0);
+        }
+        item(first, "Switch account", 182, SIGN_IN_ENDPOINT);
+        item(first, "Turn on Incognito", 504, 0);
+        check(!first.hasMore(), "Premium purchase row removed");
+        YoutubeiResponses.modern = false;
+        raw = topbar(new Config(), 12);
+        bar = new ProtoReader(raw, 0, raw.length);
+        field(bar, 4);
+        field(bar, 4);
+        avatar = field(field(bar, 4), TOPBAR_AVATAR);
+        field(avatar, 2);
+        field(avatar, 3);
+        check(!avatar.hasMore(), "older client has no Premium flag");
+        Config.premium = false;
+        Config.newAccount = false;
+    }
     static void accountDetails() throws Exception {
         YoutubeiResponses.modern = true;
         channel = "UCchannel";
@@ -296,6 +347,8 @@ class CameraButtonCheck {
         accountMenu(false);
         olderMenu();
         newAccountMenu();
+        premiumAppearance(false);
+        premiumAppearance(true);
         accountDetails();
         createMenu();
     }

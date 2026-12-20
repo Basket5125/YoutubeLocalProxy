@@ -425,7 +425,6 @@ public class YoutubeiEndpoint implements Endpoint {
     private static final int ICON_CREATOR_STUDIO = 34;
     private static final int ICON_ANALYTICS = 149;
     private static final int ICON_YOUTUBE = 117;
-    private static final int ICON_PAID = 321;
     private static final int ICON_MEMBERSHIPS = 501;
     private static final int ICON_INCOGNITO = 504;
     private static final int ICON_PRIVACY = 573;
@@ -447,6 +446,7 @@ public class YoutubeiEndpoint implements Endpoint {
         String name = YouTubeAuth.accountName();
         boolean account2019 = YoutubeiResponses.isClient143853();
         boolean newAccountMenu = account2019 && config.getBool("new_account_menu", false);
+        boolean premiumAppearance = account2019 && config.getBool("home_music_originals", true);
         if (name.isEmpty()) name = account2019 ? YoutubeiResponses.tr("Account") : email;
         String picture = YouTubeAuth.accountPhoto();
         ProtoWriter photo = new ProtoWriter();                       // afov
@@ -456,12 +456,13 @@ public class YoutubeiEndpoint implements Endpoint {
         ProtoWriter header = new ProtoWriter();                      // ablu
         header.writeBytes(1, formattedString(name));
         header.writeBytes(2, photo.toByteArray());
-        if (newAccountMenu) {
+        if (newAccountMenu || premiumAppearance) {
             if (!YouTubeAuth.storedEmail().isEmpty()) header.writeBytes(9, formattedString(email));
             header.writeBytes(11, formattedString(YoutubeiResponses.tr("Manage your Google Account")));
         } else if (!account2019) {
             header.writeBytes(7, formattedString(email));
         }
+        if (premiumAppearance) header.writeBytes(7, formattedString("YouTube Premium"));
 
         ProtoWriter section = new ProtoWriter();                     // aeep
         String channel = ownChannel(config);
@@ -488,10 +489,12 @@ public class YoutubeiEndpoint implements Endpoint {
                 section.writeBytes(1, bytesField(COMPACT_LINK, menuLink(ICON_YOUTUBE_TV,
                         YoutubeiResponses.tr("Get YouTube TV"), menuUrl("https://tv.youtube.com/"))));
             }
-            section.writeBytes(1, bytesField(COMPACT_LINK, menuLink(ICON_YOUTUBE,
-                    YoutubeiResponses.tr("Get YouTube Premium"), newAccountMenu
-                            ? menuUrl("https://www.youtube.com/premium") : null)));
-            section.writeBytes(1, bytesField(COMPACT_LINK, menuLink(newAccountMenu ? ICON_MEMBERSHIPS : ICON_PAID,
+            if (!premiumAppearance) {
+                section.writeBytes(1, bytesField(COMPACT_LINK, menuLink(ICON_YOUTUBE,
+                        YoutubeiResponses.tr("Get YouTube Premium"), newAccountMenu
+                                ? menuUrl("https://www.youtube.com/premium") : null)));
+            }
+            section.writeBytes(1, bytesField(COMPACT_LINK, menuLink(ICON_MEMBERSHIPS,
                     YoutubeiResponses.tr("Paid memberships"), newAccountMenu
                             ? menuUrl("https://www.youtube.com/paid_memberships") : null)));
         }
@@ -536,6 +539,7 @@ public class YoutubeiEndpoint implements Endpoint {
         ProtoWriter avatar = new ProtoWriter();                      // afqs
         avatar.writeBytes(2, photo.toByteArray());
         avatar.writeBytes(3, bytesField(MULTI_PAGE_MENU, menu.toByteArray()));
+        if (account2019) avatar.writeBool(12, premiumAppearance);
 
         ProtoWriter bar = new ProtoWriter();                         // aedl
         // Search, as the app expects it here: a button with an empty searchEndpoint (afcn), which

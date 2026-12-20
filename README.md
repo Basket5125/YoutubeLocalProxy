@@ -334,8 +334,13 @@ These apps ignore two of the messages the 2015-2016 apps used, so they are answe
   memberships, time watched and help entries open web links. Incognito remains decorative and
   does not hide activity. Google Account management uses the YouTube app's native account
   handler. Restart YouTube after changing the setting. With the checkbox off, the existing
-  account menu is unchanged. The new menu uses the native YouTube TV logo and circular
-  membership icon. The account name and caret placement are controlled by YouTube's layout.
+  account menu is retained. Both menus use the circular membership icon; the new menu uses
+  the native YouTube TV logo. The account name and caret placement are controlled by YouTube's layout.
+  **Enable YouTube Premium (Adds the Music app and Originals button in homepage and more)**
+  retains the existing Home-shortcut preference and defaults to on. On 14.38.53 it also enables
+  the native Premium wordmark and account-header status strip in either account menu, and hides
+  the Premium purchase row. This is local appearance only, not a paid subscription or access
+  to Premium services. The status strip's placement and separator are controlled by the client.
 - **Account switcher.** Version 14.38.53 shows the signed-in email and, when available, the
   channel's subscriber count. Signed-out requests do not receive the proxy account's details.
 - **The watch page.** Version 12 parses `videoMetadataRenderer` but has no view for it, which is

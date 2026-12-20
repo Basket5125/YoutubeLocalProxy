@@ -296,7 +296,7 @@ public class SettingsActivity extends Activity {
         row(screen, STORAGE, "Storage", android.R.drawable.ic_menu_delete,
                 "What the proxy keeps on this phone.");
         CheckBox homeShortcuts = new CheckBox(this);
-        homeShortcuts.setText("Add the Music app and Originals button in homepage");
+        homeShortcuts.setText("Enable YouTube Premium (Adds the Music app and Originals button in homepage and more)");
         homeShortcuts.setChecked(config.getBool("home_music_originals", true));
         homeShortcuts.setOnCheckedChangeListener(new SettingWatcher(this, "home_music_originals"));
         screen.addView(homeShortcuts);

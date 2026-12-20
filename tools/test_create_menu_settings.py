@@ -40,6 +40,8 @@ class SettingsActivity {
         activity.categories(screen);
         CheckBox checkbox = (CheckBox) screen.last;
         CheckBox home = (CheckBox) screen.views.get(1);
+        if (!home.text.equals("Enable YouTube Premium (Adds the Music app and Originals button in homepage and more)"))
+            throw new AssertionError("Premium preference label");
         CheckBox account = (CheckBox) screen.views.get(2);
         if (account.checked) throw new AssertionError("new account menu disabled by default");
         account.setChecked(true);
@@ -106,7 +108,8 @@ public class CompoundButton {
     "android/widget/CheckBox.java": """package android.widget;
 public class CheckBox extends CompoundButton {
     public CheckBox(Object context) {}
-    public void setText(String text) {}
+    public String text;
+    public void setText(String text) { this.text = text; }
 }
 """,
     "android/widget/LinearLayout.java": """package android.widget;
