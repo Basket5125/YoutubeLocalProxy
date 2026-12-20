@@ -74,7 +74,7 @@ public class YoutubeiEndpoint implements Endpoint {
         android.util.Log.i(TAG, "req " + mode + " " + session.getUri()
                 + (auth == null ? " (no auth)" : auth.toLowerCase(java.util.Locale.US).startsWith("bearer")
                         ? " (Bearer len " + auth.length() + ")" : " (" + auth.split(" ")[0] + ")"));
-        if ("config".equals(mode)) return config(session, body);
+        if ("config".equals(mode)) return config(session, body, config);
         if ("device_204".equals(mode)) {
             return NanoHTTPD.newFixedLengthResponse(NanoHTTPD.Response.Status.NO_CONTENT, "text/plain", "");
         }
@@ -106,7 +106,8 @@ public class YoutubeiEndpoint implements Endpoint {
             if (auth != null && version < SIGN_IN_VERSION && YouTubeAuth.signedIn()) {
                 guide = signedInDrawer(config);
             }
-            return protobuf(guideWithMiniPlayerConfig(guide, version));
+            return protobuf(guideWithMiniPlayerConfig(guide, version,
+                    YoutubeiResponses.isClient143853() && config.getBool("home_music_originals", true)));
         }
         if ("unknown".equals(mode)) {
             // A /youtubei/v1 endpoint this proxy does not serve (liking, subscribing, uploading).
@@ -2631,14 +2632,21 @@ public class YoutubeiEndpoint implements Endpoint {
 
     private static final String MINIPLAYER_COLD_HASH = "bWluaXBsYXllcjE0djU";
     private static final String PREVIEW_HOT_HASH = "cHJldmlldzE0djE";
+    private static final String PREMIUM_HOT_HASH = "cHJldmlldzE0cHJlbWl1bTE";
 
-    private static byte[] previewHotConfig(int version) {
+    private static byte[] previewHotConfig(int version, boolean premium) {
         if (version != 14) return new byte[0];
         // The native inline-muted controller delays its playback transition in milliseconds.
         ProtoWriter inlineSettings = new ProtoWriter();
         inlineSettings.writeInt32(118, 2000);
         ProtoWriter hotConfig = new ProtoWriter();
         hotConfig.writeBytes(132499096, inlineSettings.toByteArray());
+        if (premium) {
+            // Select the client's theme-aware Premium wordmark instead of its YouTube Red fallback.
+            ProtoWriter branding = new ProtoWriter();
+            branding.writeString(3, "YouTube Premium");
+            hotConfig.writeBytes(167174573, branding.toByteArray());
+        }
         return hotConfig.toByteArray();
     }
 
@@ -2661,15 +2669,15 @@ public class YoutubeiEndpoint implements Endpoint {
         return coldConfig.toByteArray();
     }
 
-    private static byte[] guideWithMiniPlayerConfig(byte[] guide, int version) {
+    private static byte[] guideWithMiniPlayerConfig(byte[] guide, int version, boolean premium) {
         if (version != 14) return guide;
         // The 14.38 guide response carries ResponseContext (1), GlobalConfigGroup (16),
         // and the raw cold- and hot-config protobufs (6 and 7).
         ProtoWriter group = new ProtoWriter();
-        group.writeString(4, PREVIEW_HOT_HASH);
+        group.writeString(4, premium ? PREMIUM_HOT_HASH : PREVIEW_HOT_HASH);
         group.writeString(5, MINIPLAYER_COLD_HASH);
         group.writeBytes(6, miniPlayerColdConfig(version));
-        group.writeBytes(7, previewHotConfig(version));
+        group.writeBytes(7, previewHotConfig(version, premium));
         ProtoWriter responseContext = new ProtoWriter();
         responseContext.writeBytes(16, group.toByteArray());
         ProtoWriter response = new ProtoWriter();
@@ -2679,7 +2687,8 @@ public class YoutubeiEndpoint implements Endpoint {
     }
 
     /** JSON configuration and visitor id, as expected by the app. */
-    private static NanoHTTPD.Response config(NanoHTTPD.IHTTPSession session, byte[] body) throws Exception {
+    private static NanoHTTPD.Response config(NanoHTTPD.IHTTPSession session, byte[] body,
+                                              Config config) throws Exception {
         String visitor = session.getHeaders().get("x-goog-visitor-id");
         if (visitor == null || visitor.isEmpty()) visitor = session.getRemoteIpAddress();
         BareAndroidRequestProto.Root request = new BareAndroidRequestProto.Root();
@@ -2689,8 +2698,9 @@ public class YoutubeiEndpoint implements Endpoint {
             android.util.Log.i(TAG, "Config request without a readable context: " + e);
         }
         int version = clientMajorVersion(request, session);
+        boolean premium = YoutubeiResponses.isClient143853() && config.getBool("home_music_originals", true);
         byte[] coldConfig = miniPlayerColdConfig(version);
-        byte[] hotConfig = previewHotConfig(version);
+        byte[] hotConfig = previewHotConfig(version, premium);
         JSONObject answer = new JSONObject().put("responseContext", new JSONObject()
                 .put("globalConfigGroup", new JSONObject()
                         .put("coldConfigData", android.util.Base64.encodeToString(coldConfig,
@@ -2698,7 +2708,8 @@ public class YoutubeiEndpoint implements Endpoint {
                         .put("hotConfigData", android.util.Base64.encodeToString(hotConfig,
                                 android.util.Base64.URL_SAFE | android.util.Base64.NO_WRAP))
                         .put("coldHashData", version == 14 ? MINIPLAYER_COLD_HASH : "b25iYm1pbmRlY2hhbm5lbA==")
-                        .put("hotHashData", version == 14 ? PREVIEW_HOT_HASH : "b25iYm1pbmRlY2hhbm5lbA=="))
+                        .put("hotHashData", version == 14
+                                ? (premium ? PREMIUM_HOT_HASH : PREVIEW_HOT_HASH) : "b25iYm1pbmRlY2hhbm5lbA=="))
                 .put("visitorData", visitor));
         return NanoHTTPD.newFixedLengthResponse(NanoHTTPD.Response.Status.OK, "application/json",
                 answer.toString());
