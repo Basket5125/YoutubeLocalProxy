@@ -101,9 +101,12 @@ public final class VideoListProto {
             private String mText = "";
             private int mBold = 0;
             private boolean hasBold;
+            private int mColor;
+            private boolean hasColor;
             public TextRun setText(String value) { mText = value == null ? "" : value; return this; }
             public String getText() { return mText; }
             public TextRun setBold(int value) { mBold = value; hasBold = true; return this; }
+            public TextRun setColor(int value) { mColor = value; hasColor = true; return this; }
             /** Field 5: where tapping this run goes (a link in a description). */
             private ProtoMessage mNavigation;
             public TextRun setNavigation(ProtoMessage value) { mNavigation = value; return this; }
@@ -115,6 +118,7 @@ public final class VideoListProto {
                 if (mText.length() > 0) writer.writeString(1, mText);
                 if (hasBold) writer.writeInt32(2, mBold);
                 if (mNavigation != null) writer.writeMessage(5, mNavigation);
+                if (hasColor) writer.writeUInt32(8, mColor);
             }
 
             @Override
@@ -130,6 +134,11 @@ public final class VideoListProto {
                             if ((tag & 7) != 0) { reader.skip(tag); break; }
                             mBold = reader.readInt32();
                             hasBold = true;
+                            break;
+                        case 8:
+                            if ((tag & 7) != 0) { reader.skip(tag); break; }
+                            mColor = reader.readInt32();
+                            hasColor = true;
                             break;
                         default:
                             reader.skip(tag);
@@ -2792,14 +2801,22 @@ public final class VideoListProto {
     public static final class MessageRenderer extends ProtoMessage {
         private VideoListProto.TextRuns mText;
         private byte[] mAction;
+        private byte[] mLayout;
         public MessageRenderer setText(VideoListProto.TextRuns value) { mText = value; return this; }
         public VideoListProto.TextRuns getText() { return mText; }
         public MessageRenderer setAction(byte[] value) { mAction = value; return this; }
+        public MessageRenderer setHorizontalLayout() {
+            ProtoWriter layout = new ProtoWriter();
+            layout.writeInt32(1, 2);
+            mLayout = layout.toByteArray();
+            return this;
+        }
 
         @Override
         public void writeTo(ProtoWriter writer) {
             if (mText != null) writer.writeMessage(1, mText);
             if (mAction != null) writer.writeBytes(6, mAction);
+            if (mLayout != null) writer.writeBytes(8, mLayout);
         }
 
         @Override
@@ -2815,6 +2832,10 @@ public final class VideoListProto {
                     case 6:
                         if ((tag & 7) != 2) { reader.skip(tag); break; }
                         mAction = reader.readBytes();
+                        break;
+                    case 8:
+                        if ((tag & 7) != 2) { reader.skip(tag); break; }
+                        mLayout = reader.readBytes();
                         break;
                     default:
                         reader.skip(tag);

@@ -258,7 +258,8 @@ These apps ignore two of the messages the 2015-2016 apps used, so they are answe
   Notifications linking to a video or community-post comment open a native Comments page with the
   linked comment or reply highlighted when YouTube returns it, followed by the remaining comments.
   Opening the video from that page carries the highlight into its comments.
-  Friends and Learn more are placeholders; private messages are no longer
+  Friends is a placeholder; on 14.38.53 the native Learn more button opens YouTube Help.
+  Private messages are no longer
   supported by YouTube. When a video supplies compatible storyboard
   data, version 14 can also show native seek-preview thumbnails above the red seekbar while
   dragging. The proxy sends the standard VOD storyboard renderer (`55735497`), not the live

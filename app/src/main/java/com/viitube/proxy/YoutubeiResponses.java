@@ -1434,18 +1434,50 @@ final class YoutubeiResponses {
     static byte[] inbox(List<InnertubeEndpoint.Notification> items, String emptyMessage) {
         VideoListProto.Root.ResponseBody.SingleColumnBrowseResultsRenderer tabs =
                 new VideoListProto.Root.ResponseBody.SingleColumnBrowseResultsRenderer();
-        com.viitube.proxy.proto.ProtoWriter learnMore = new com.viitube.proxy.proto.ProtoWriter();
-        learnMore.writeBytes(5, formattedBytes(tr("LEARN MORE")));
-        VideoListProto.ItemSectionRenderer messages = new VideoListProto.ItemSectionRenderer()
-                .setHeader(new com.viitube.proxy.proto.SortMenuProto.TitleHeader(tr("Friends"), 0xFF167AC6))
-                .addIcsContent(new VideoListProto.ItemSectionRenderer.IcsContents()
-                        .addMessage(new VideoListProto.MessageRenderer()
-                                .setText(browseRuns(tr("Messages on YouTube will be going away after 18 September 2019")))
-                                .setAction(rawField(65153809, learnMore.toByteArray()))))
-                .addIcsContent(new VideoListProto.ItemSectionRenderer.IcsContents()
-                        .setBackgroundPromo(inboxPromo()));
+        VideoListProto.Root.ResponseBody.SingleColumnBrowseResultsRenderer.Tabs.TabRenderer
+                .ContentEntry.ContentData.ContentActualData messagesContent = tabContent();
+        if (isClient143853()) {
+            com.viitube.proxy.proto.ProtoWriter separator = new com.viitube.proxy.proto.ProtoWriter();
+            separator.writeBool(1, true);
+            VideoListProto.TextRuns friendsText = new VideoListProto.TextRuns().addRun(
+                    new VideoListProto.TextRuns.TextRun()
+                            .setText(tr("Friends").toUpperCase(Locale.ROOT))
+                            .setBold(1).setColor(0xFF167AC6));
+            messagesContent.addSection(new VideoListProto.ItemSectionRenderer()
+                    .addIcsContent(new VideoListProto.ItemSectionRenderer.IcsContents()
+                            .addMessage(new VideoListProto.MessageRenderer()
+                                    .setText(friendsText).setHorizontalLayout()))
+                    .setSeparator(separator.toByteArray()));
+            com.viitube.proxy.proto.ProtoWriter button = new com.viitube.proxy.proto.ProtoWriter();
+            button.writeInt32(1, 2);
+            button.writeBytes(5, formattedBytes(tr("LEARN MORE")));
+            button.writeMessage(9, new VideoListProto.BrowseNavigation().setUrl(
+                    new VideoListProto.BrowseNavigation.UrlData().setUrl("https://support.google.com/youtube/")));
+            messagesContent.addSection(new VideoListProto.ItemSectionRenderer()
+                    .addIcsContent(new VideoListProto.ItemSectionRenderer.IcsContents()
+                            .addMessage(new VideoListProto.MessageRenderer()
+                                    .setText(browseRuns(tr("Messages on YouTube will be going away after 18 September 2019")))
+                                    .setAction(rawField(65678097, button.toByteArray()))
+                                    .setHorizontalLayout()))
+                    .setSeparator(separator.toByteArray()));
+            messagesContent.addSection(new VideoListProto.ItemSectionRenderer()
+                    .addIcsContent(new VideoListProto.ItemSectionRenderer.IcsContents()
+                            .setBackgroundPromo(inboxPromo())));
+        } else {
+            com.viitube.proxy.proto.ProtoWriter learnMore = new com.viitube.proxy.proto.ProtoWriter();
+            learnMore.writeBytes(5, formattedBytes(tr("LEARN MORE")));
+            VideoListProto.ItemSectionRenderer messages = new VideoListProto.ItemSectionRenderer()
+                    .setHeader(new com.viitube.proxy.proto.SortMenuProto.TitleHeader(tr("Friends"), 0xFF167AC6))
+                    .addIcsContent(new VideoListProto.ItemSectionRenderer.IcsContents()
+                            .addMessage(new VideoListProto.MessageRenderer()
+                                    .setText(browseRuns(tr("Messages on YouTube will be going away after 18 September 2019")))
+                                    .setAction(rawField(65153809, learnMore.toByteArray()))))
+                    .addIcsContent(new VideoListProto.ItemSectionRenderer.IcsContents()
+                            .setBackgroundPromo(inboxPromo()));
+            messagesContent.addSection(messages);
+        }
         VideoListProto.ItemSectionRenderer notifications = notificationSection(items, emptyMessage);
-        tabs.addTab(tab("Messages", tr("Messages"), true, 0, tabContent().addSection(messages)));
+        tabs.addTab(tab("Messages", tr("Messages"), true, 0, messagesContent));
         tabs.addTab(tab("Notifications", tr("Notifications"), false, 0,
                 tabContent().addSection(notifications)));
         return finishBrowse(browseRoot(), tabs, null);

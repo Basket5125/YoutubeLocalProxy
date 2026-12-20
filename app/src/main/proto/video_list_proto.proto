@@ -14,6 +14,7 @@ message textRuns {
         string text = 1;
         /** The app draws the run with a bold typeface. */
         optional int32 bold = 2;
+        optional uint32 color = 8;
     }
     repeated textRun run = 1;
 }
@@ -261,8 +262,10 @@ message communityPostThreadRenderer {
 }
 message messageRenderer {
     optional textRuns text = 1;
-    // Serialized button renderer union.
+    // Serialized button wrapper.
     optional bytes action = 6;
+    // Serialized native message layout.
+    optional bytes layout = 8;
 }
 message itemSectionRenderer {
     message icsContents {

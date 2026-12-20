@@ -43,6 +43,8 @@ class NotificationActions {
     static String remember(String key) { return key.isEmpty() ? "" : "action"; }
 }
 class InboxCheck {
+    static boolean client143853;
+    static boolean isClient143853() { return client143853; }
     static final int ICON_PIVOT_HOME = 406, ICON_PIVOT_TRENDING = 407,
         ICON_PIVOT_SUBSCRIPTIONS = 408, ICON_PIVOT_INBOX = 534, ICON_PIVOT_LIBRARY = 410;
     static String tr(String s) { return s; }
@@ -163,6 +165,42 @@ class InboxCheck {
         ProtoReader run = field(title, 1);
         check(run.readTag() == 10 && run.readString().equals("Friends"), "Friends header");
         check(run.readTag() == 64 && run.readInt32() == 0xFF167AC6, "blue Friends");
+        client143853 = true;
+        VideoListProto.Root nativePage = VideoListProto.Root.parseFrom(inbox(Arrays.asList(item), "No notifications."));
+        VideoListProto.Root.ResponseBody.SingleColumnBrowseResultsRenderer.Tabs.TabRenderer.ContentEntry
+                .ContentData.ContentActualData nativeMessages = nativePage.getContents(0).getBrowseData(0)
+                .getTab(0).getTabRender(0).getContentsEntry(0).getContentArray(0).getC(0);
+        check(nativeMessages.getSectionCount() == 3, "friends, notice and empty state sections");
+        for (int i = 0; i < 2; i++) {
+            VideoListProto.ItemSectionRenderer part = nativeMessages.getSection(i);
+            check(part.getIcsContentCount() == 1, "one native row per section");
+            byte[] partBytes = part.toByteArray();
+            ProtoReader divider = field(new ProtoReader(partBytes, 0, partBytes.length), 10);
+            check(divider.readTag() == 8 && divider.readBool(), "native divider enabled");
+            byte[] messageBytes = part.getIcsContent(0).toByteArray();
+            ProtoReader message = field(new ProtoReader(messageBytes, 0, messageBytes.length), 58508690);
+            ProtoReader layout = field(message, 8);
+            check(layout.readTag() == 8 && layout.readInt32() == 2, "native horizontal message");
+        }
+        byte[] friendsBytes = nativeMessages.getSection(0).getIcsContent(0).toByteArray();
+        ProtoReader friends = field(new ProtoReader(friendsBytes, 0, friendsBytes.length), 58508690);
+        ProtoReader friendsRun = field(field(friends, 1), 1);
+        check(friendsRun.readTag() == 10 && friendsRun.readString().equals("FRIENDS"), "uppercase friends");
+        check(friendsRun.readTag() == 16 && friendsRun.readInt32() == 1, "bold friends");
+        check(friendsRun.readTag() == 64 && friendsRun.readInt32() == 0xFF167AC6, "blue friends");
+        byte[] nativeNoticeBytes = nativeMessages.getSection(1).getIcsContent(0).toByteArray();
+        ProtoReader nativeNotice = field(new ProtoReader(nativeNoticeBytes, 0, nativeNoticeBytes.length), 58508690);
+        text(field(nativeNotice, 1), "Messages on YouTube will be going away after 18 September 2019");
+        ProtoReader nativeButton = field(field(nativeNotice, 6), 65678097);
+        check(nativeButton.readTag() == 8 && nativeButton.readInt32() == 2, "native blue button style");
+        text(field(nativeButton, 5), "LEARN MORE");
+        ProtoReader help = field(field(nativeButton, 9), 49679253);
+        check(help.readTag() == 10 && help.readString().equals("https://support.google.com/youtube/"),
+                "YouTube Help endpoint");
+        byte[] nativePromoBytes = nativeMessages.getSection(2).getIcsContent(0).toByteArray();
+        ProtoReader nativePromo = field(new ProtoReader(nativePromoBytes, 0, nativePromoBytes.length), 94317419);
+        text(field(nativePromo, 2), "Your shared videos will show up here.");
+        client143853 = false;
         String encoded = new String(response, java.nio.charset.StandardCharsets.ISO_8859_1);
         check(!encoded.contains("New group"), "no new group");
         check(!encoded.contains("Messages are no longer available."), "no old caption");
