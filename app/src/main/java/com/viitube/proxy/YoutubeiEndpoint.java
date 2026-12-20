@@ -2494,13 +2494,15 @@ public class YoutubeiEndpoint implements Endpoint {
         return "";
     }
 
-    private static final String MINIPLAYER_COLD_HASH = "bWluaXBsYXllcjE0djM";
+    private static final String MINIPLAYER_COLD_HASH = "bWluaXBsYXllcjE0djQ";
 
     private static byte[] miniPlayerColdConfig(int version) {
         if (version != 14) return new byte[0];
         // The 14.38 client's watch config selects the native floaty bar over the floating box.
         ProtoWriter watchSettings = new ProtoWriter();
         watchSettings.writeBool(43, true);
+        // Select the client's explicit-action Up next overlay instead of its older layout.
+        watchSettings.writeBool(343, true);
         ProtoWriter coldConfig = new ProtoWriter();
         coldConfig.writeBytes(131749530, watchSettings.toByteArray());
         // The native post image loader rounds full-width post thumbnails on supported Android versions.

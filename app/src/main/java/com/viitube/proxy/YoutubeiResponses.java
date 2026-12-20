@@ -3042,6 +3042,12 @@ final class YoutubeiResponses {
         overlay.writeInt32(8, 8);
         overlay.writeBytes(9, rawField(65153809, cancel.toByteArray()));
         overlay.writeBytes(10, rawField(65153809, play.toByteArray()));
+        String duration = lengthText(video.duration);
+        if (!duration.isEmpty()) {
+            com.viitube.proxy.proto.ProtoWriter time = new com.viitube.proxy.proto.ProtoWriter();
+            time.writeMessage(1, nextRuns(duration));
+            overlay.writeBytes(16, rawField(121720768, time.toByteArray()));
+        }
         return rawField(92155347, overlay.toByteArray());
     }
 

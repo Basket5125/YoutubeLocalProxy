@@ -8,6 +8,7 @@ import tempfile
 root = Path(__file__).resolve().parents[1]
 proto_dir = root / "app/src/main/java/com/viitube/proxy/proto"
 source = (root / "app/src/main/java/com/viitube/proxy/YoutubeiResponses.java").read_text()
+innertube_source = (root / "app/src/main/java/com/viitube/proxy/InnertubeEndpoint.java").read_text()
 
 
 def extract(signature):
@@ -20,8 +21,14 @@ import com.viitube.proxy.proto.*;
 import java.util.*;
 class InnertubeEndpoint {
     static class Video {
-        String id = "", title = "", channel = "";
+        String id = "", title = "", channel = "", duration = "";
     }
+    private static final java.util.regex.Pattern ISO_DURATION =
+            java.util.regex.Pattern.compile("(?:(\\\\d+)H)?(?:(\\\\d+)M)?(?:(\\\\d+)S)?");
+""" + innertube_source[
+    innertube_source.index("    static int durationSecondsPublic("):
+    innertube_source.index("\n    }", innertube_source.index("    static int durationSecondsPublic(")) + len("\n    }")
+] + """
 }
 class UpNextCheck {
     static String tr(String s) { return s; }
@@ -30,6 +37,7 @@ class UpNextCheck {
     static final int SET_SHUFFLE = 2, SET_LOOP = 3;
 """ + "\n".join(extract(s) for s in (
     "    private static String hqThumbnail(",
+    "    static String lengthText(",
     "    static void setClientVersion(",
     "    static boolean isClient143853(",
     "    private static byte[] rawField(",
@@ -71,6 +79,7 @@ class UpNextCheck {
     public static void main(String[] args) throws Exception {
         InnertubeEndpoint.Video video = new InnertubeEndpoint.Video();
         video.id = "abcdefghijk"; video.title = "Next video"; video.channel = "Creator";
+        video.duration = "7:20";
         AndroidFullNextProto.Root.PlayerOverlays.PlayerOverlaysRenderer renderer =
                 new AndroidFullNextProto.Root.PlayerOverlays.PlayerOverlaysRenderer()
                         .setAutonav(upNextOverlay(video));
@@ -87,6 +96,18 @@ class UpNextCheck {
         ProtoReader play = field(field(overlay, 10), 65153809);
         check(text(field(play, 5)).equals("Play now"), "play label");
         target(field(play, 9));
+        check(text(field(field(field(overlay, 16), 121720768), 1)).equals("7:20"),
+                "native duration badge");
+        video.duration = "";
+        byte[] noDuration = upNextOverlay(video);
+        ProtoReader noDurationOverlay = field(new ProtoReader(noDuration, 0, noDuration.length), 92155347);
+        boolean foundDuration = false;
+        while (noDurationOverlay.hasMore()) {
+            int tag = noDurationOverlay.readTag();
+            if ((tag >>> 3) == 16) foundDuration = true;
+            noDurationOverlay.skip(tag);
+        }
+        check(!foundDuration, "missing duration does not show a badge");
 
         AndroidFullNextProto.Root.Contents.SingleColumnWatchNextResults.Autoplay.AutoplayRenderer
                 .AutoplaySet countdown = autoplaySet(video.id, true).getAutoplay(0).getSet(0);
