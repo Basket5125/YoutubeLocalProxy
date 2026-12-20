@@ -3292,6 +3292,12 @@ public final class VideoListProto {
                                     private final java.util.List<VideoListProto.ItemSectionRenderer> mSection = new java.util.ArrayList<VideoListProto.ItemSectionRenderer>();
                                     private final java.util.List<VideoListProto.ShelfRenderer> mShelf = new java.util.ArrayList<VideoListProto.ShelfRenderer>();
                                     private final java.util.List<VideoListProto.PlaylistData> mPlaylist = new java.util.ArrayList<VideoListProto.PlaylistData>();
+                                    private byte[] mConversationSection;
+                                    public ContentActualData setConversationSection(byte[] value) {
+                                        if (value == null) throw new NullPointerException("conversationSection");
+                                        mConversationSection = value;
+                                        return this;
+                                    }
                                     public ContentActualData addSection(VideoListProto.ItemSectionRenderer value) {
                                         if (value == null) throw new NullPointerException("section");
                                         mSection.add(value);
@@ -3322,6 +3328,7 @@ public final class VideoListProto {
                                         for (int i = 0; i < mSection.size(); i++) writer.writeMessage(50195462, mSection.get(i));
                                         for (int i = 0; i < mShelf.size(); i++) writer.writeMessage(51845067, mShelf.get(i));
                                         for (int i = 0; i < mPlaylist.size(); i++) writer.writeMessage(54681060, mPlaylist.get(i));
+                                        if (mConversationSection != null) writer.writeBytes(78383204, mConversationSection);
                                     }
 
                                     @Override
@@ -3340,6 +3347,10 @@ public final class VideoListProto {
                                                 case 54681060:
                                                     if ((tag & 7) != 2) { reader.skip(tag); break; }
                                                     { VideoListProto.PlaylistData item = new VideoListProto.PlaylistData(); item.mergeFrom(reader.readMessage()); mPlaylist.add(item); }
+                                                    break;
+                                                case 78383204:
+                                                    if ((tag & 7) != 2) { reader.skip(tag); break; }
+                                                    mConversationSection = reader.readBytes();
                                                     break;
                                                 default:
                                                     reader.skip(tag);

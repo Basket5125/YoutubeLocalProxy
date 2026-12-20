@@ -1464,6 +1464,15 @@ final class YoutubeiResponses {
                                     .setButton(rawField(65153809, button.toByteArray()))
                                     .setHorizontalLayout()))
                     .setSeparator(separator.toByteArray());
+            com.viitube.proxy.proto.ProtoWriter conversation = new com.viitube.proxy.proto.ProtoWriter();
+            conversation.writeMessage(1, browseThumbnails(
+                    "http://127.0.0.1:8080/proxy/icon/youtube-profile.jpg", 160, 160));
+            conversation.writeMessage(2, browseRuns("YouTube"));
+            conversation.writeMessage(6, browseRuns(tr("Introducing a new way to share")));
+            conversation.writeMessage(11, browseRuns(tr("2 years ago")));
+            conversation.writeString(17, "local-youtube-introduction");
+            com.viitube.proxy.proto.ProtoWriter conversationSection = new com.viitube.proxy.proto.ProtoWriter();
+            conversationSection.writeBytes(2, rawField(78383206, conversation.toByteArray()));
             VideoListProto.ItemSectionRenderer promo = new VideoListProto.ItemSectionRenderer()
                     .addIcsContent(new VideoListProto.ItemSectionRenderer.IcsContents()
                             .setBackgroundPromo(inboxPromo()))
@@ -1472,6 +1481,7 @@ final class YoutubeiResponses {
             VideoListProto.Root.ResponseBody.SingleColumnBrowseResultsRenderer.Tabs.TabRenderer.ContentEntry
                     .ContentData sections = messagesTab.getTabRender(0).getContentsEntry(0).getContentArray(0);
             sections.addC(tabContent().addSection(notice));
+            sections.addC(tabContent().setConversationSection(conversationSection.toByteArray()));
             sections.addC(tabContent().addSection(promo));
         } else {
             com.viitube.proxy.proto.ProtoWriter learnMore = new com.viitube.proxy.proto.ProtoWriter();

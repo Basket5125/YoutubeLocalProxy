@@ -31,6 +31,20 @@ public class IconEndpoint implements Endpoint {
                                      Config config, Context context) throws Exception {
         String uri = session.getUri();
         String name = uri.substring(uri.lastIndexOf('/') + 1);
+        if (name.equals("youtube-profile.jpg")) {
+            try (InputStream input = context.getAssets().open("youtube-profile.jpg")) {
+                ByteArrayOutputStream output = new ByteArrayOutputStream();
+                byte[] buffer = new byte[4096];
+                int count;
+                while ((count = input.read(buffer)) != -1) output.write(buffer, 0, count);
+                byte[] image = output.toByteArray();
+                NanoHTTPD.Response response = NanoHTTPD.newFixedLengthResponse(
+                        NanoHTTPD.Response.Status.OK, "image/jpeg",
+                        new java.io.ByteArrayInputStream(image), image.length);
+                response.addHeader("Cache-Control", "max-age=86400");
+                return response;
+            }
+        }
         byte[] png;
         if (name.equals("add.png")) {
             if (add == null) add = drawPlus();

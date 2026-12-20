@@ -254,7 +254,9 @@ These apps ignore two of the messages the 2015-2016 apps used, so they are answe
   For signed-in version 14+ clients, the proxy also supplies a local native new-content dot on
   Subscriptions and a decorative Inbox count of 5; these do not represent actual unread counts.
   Notifications use the account's latest native notification rows; the Inbox is hidden when signed
-  out. The notification menu can hide a row locally until the proxy account is signed in again.
+  out. In YouTube 14.38.53, Messages includes a local, decorative YouTube introduction row below
+  the shutdown notice; it is not a real conversation. The notification menu can hide a row locally
+  until the proxy account is signed in again.
   Notifications linking to a video or community-post comment open a native Comments page with the
   linked comment or reply highlighted when YouTube returns it, followed by the remaining comments.
   Opening the video from that page carries the highlight into its comments.

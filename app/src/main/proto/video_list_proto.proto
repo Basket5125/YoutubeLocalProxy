@@ -326,6 +326,8 @@ message root {
                                 repeated itemSectionRenderer section = 50195462;
                                 repeated shelfRenderer shelf = 51845067;
                                 repeated playlistData playlist = 54681060;
+                                // Native conversation switcher section.
+                                optional bytes conversationSection = 78383204;
                             }
                             repeated contentActualData c = 1;
                             // The section list's continuations: nextContinuationData holds the

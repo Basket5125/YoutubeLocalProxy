@@ -170,8 +170,8 @@ class InboxCheck {
         VideoListProto.Root.ResponseBody.SingleColumnBrowseResultsRenderer.Tabs.TabRenderer.ContentEntry
                 .ContentData nativeMessages = nativePage.getContents(0).getBrowseData(0)
                 .getTab(0).getTabRender(0).getContentsEntry(0).getContentArray(0);
-        check(nativeMessages.getCCount() == 3, "friends, notice and empty state are separate entries");
-        for (int i = 0; i < 3; i++)
+        check(nativeMessages.getCCount() == 4, "friends, notice, conversation and shared videos are separate entries");
+        for (int i = 0; i < 2; i++)
             check(nativeMessages.getC(i).getSectionCount() == 1, "one renderer per section-list entry");
         for (int i = 0; i < 2; i++) {
             VideoListProto.ItemSectionRenderer part = nativeMessages.getC(i).getSection(0);
@@ -205,7 +205,19 @@ class InboxCheck {
         ProtoReader help = field(field(nativeButton, 9), 49679253);
         check(help.readTag() == 10 && help.readString().equals("https://support.google.com/youtube/"),
                 "YouTube Help endpoint");
-        VideoListProto.ItemSectionRenderer promoSection = nativeMessages.getC(2).getSection(0);
+        byte[] sectionBytes = nativeMessages.getC(2).toByteArray();
+        ProtoReader conversationSection = field(new ProtoReader(sectionBytes, 0, sectionBytes.length), 78383204);
+        ProtoReader conversation = field(field(conversationSection, 2), 78383206);
+        ProtoReader avatar = field(field(conversation, 1), 1);
+        check(avatar.readTag() == 10 && avatar.readString().equals(
+                "http://127.0.0.1:8080/proxy/icon/youtube-profile.jpg"), "local conversation avatar");
+        text(field(conversation, 2), "YouTube");
+        text(field(conversation, 6), "Introducing a new way to share");
+        text(field(conversation, 11), "2 years ago");
+        check(conversation.readTag() == (17 << 3 | 2)
+                && conversation.readString().equals("local-youtube-introduction"), "local conversation id");
+        check(!conversation.hasMore(), "no unsupported conversation action");
+        VideoListProto.ItemSectionRenderer promoSection = nativeMessages.getC(3).getSection(0);
         byte[] promoSectionBytes = promoSection.toByteArray();
         ProtoReader promoFields = new ProtoReader(promoSectionBytes, 0, promoSectionBytes.length);
         boolean suppressesDivider = false;
@@ -214,7 +226,7 @@ class InboxCheck {
             if (tag == (8 << 3)) suppressesDivider = promoFields.readBool();
             else promoFields.skip(tag);
         }
-        check(suppressesDivider, "no divider below empty state");
+        check(suppressesDivider, "no divider below shared videos notice");
         byte[] nativePromoBytes = promoSection.getIcsContent(0).toByteArray();
         ProtoReader nativePromo = field(new ProtoReader(nativePromoBytes, 0, nativePromoBytes.length), 94317419);
         text(field(nativePromo, 2), "Your shared videos will show up here.");
