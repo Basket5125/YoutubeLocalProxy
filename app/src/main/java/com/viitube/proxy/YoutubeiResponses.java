@@ -1304,8 +1304,13 @@ final class YoutubeiResponses {
         com.viitube.proxy.proto.ProtoWriter header = new com.viitube.proxy.proto.ProtoWriter();
         header.writeMessage(1, browseRuns(tr("Recent")));
         list.writeBytes(4, rawField(120280839, header.toByteArray()));
-        return tabContent().addSection(new VideoListProto.ItemSectionRenderer().addIcsContent(
-                new VideoListProto.ItemSectionRenderer.IcsContents().setHorizontalCards(list.toByteArray())));
+        com.viitube.proxy.proto.ProtoWriter separator = new com.viitube.proxy.proto.ProtoWriter();
+        separator.writeBool(1, true);
+        separator.writeFixed32(2, Float.floatToIntBits(8f));
+        return tabContent().addSection(new VideoListProto.ItemSectionRenderer()
+                .addIcsContent(new VideoListProto.ItemSectionRenderer.IcsContents()
+                        .setHorizontalCards(list.toByteArray()))
+                .setSeparator(separator.toByteArray()));
     }
 
     /**

@@ -3031,6 +3031,8 @@ public final class VideoListProto {
         /** Field 5, the header (union adpa): e.g. the "Sort by" header of SortMenuProto.header(). */
         private ProtoMessage mHeader;
         public ItemSectionRenderer setHeader(ProtoMessage value) { mHeader = value; return this; }
+        private byte[] mSeparator;
+        public ItemSectionRenderer setSeparator(byte[] value) { mSeparator = value; return this; }
         public ItemSectionRenderer addNext(VideoListProto.NextRequest value) {
             if (value == null) throw new NullPointerException("next");
             mNext.add(value);
@@ -3045,6 +3047,7 @@ public final class VideoListProto {
             for (int i = 0; i < mIcsContent.size(); i++) writer.writeMessage(1, mIcsContent.get(i));
             for (int i = 0; i < mNext.size(); i++) writer.writeMessage(2, mNext.get(i));
             if (mHeader != null) writer.writeMessage(5, mHeader);
+            if (mSeparator != null) writer.writeBytes(10, mSeparator);
         }
 
         @Override
@@ -3059,6 +3062,10 @@ public final class VideoListProto {
                     case 2:
                         if ((tag & 7) != 2) { reader.skip(tag); break; }
                         { VideoListProto.NextRequest item = new VideoListProto.NextRequest(); item.mergeFrom(reader.readMessage()); mNext.add(item); }
+                        break;
+                    case 10:
+                        if ((tag & 7) != 2) { reader.skip(tag); break; }
+                        mSeparator = reader.readBytes();
                         break;
                     default:
                         reader.skip(tag);

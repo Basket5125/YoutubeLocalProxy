@@ -318,7 +318,8 @@ These apps ignore two of the messages the 2015-2016 apps used, so they are answe
   playlist count as unwatched; the upstream count does not distinguish watched videos.
   When available, signed-in YouTube watch history appears in a Recent shelf with video menus.
   On 14.38.53, Recent uses the native horizontal video cards, the Playlists header places its
-  sort selector on the right, and shortcut subtitles appear below their titles.
+  sort selector on the right, shortcut subtitles appear below their titles, and the Recent
+  shelf's native separator adds space above History.
   Playback progress and resume positions are not supported.
 - **Camera button.** The signed-in version 14 top bar opens the client's native camera/gallery
   screen, including its permission prompt when access has not been granted. Video uploading itself

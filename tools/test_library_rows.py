@@ -216,6 +216,14 @@ class LibraryRowsCheck {
         check(groups.getCCount() == 3 && groups.getC(0).getSectionCount() == 1
                 && groups.getC(1).getSectionCount() == 1 && groups.getC(2).getSectionCount() == 1,
                 "recent, shortcuts and playlists are separate ordered sections");
+        byte[] sectionBytes = groups.getC(0).getSection(0).toByteArray();
+        ProtoReader separator = field(reader(sectionBytes), 10);
+        check(separator != null && separator.readTag() == 8 && separator.readBool(),
+                "native Recent separator enabled");
+        check(separator.readTag() == 21 && Float.intBitsToFloat(separator.readFixed32()) == 8f,
+                "space below Recent separator");
+        check(field(reader(groups.getC(1).getSection(0).toByteArray()), 10) == null,
+                "shortcuts retain their existing separator");
         ProtoReader recentHeader = field(field(recentList(response), 4), 120280839);
         text(recentHeader, 1, "Recent");
         ProtoReader list = recentList(response);
