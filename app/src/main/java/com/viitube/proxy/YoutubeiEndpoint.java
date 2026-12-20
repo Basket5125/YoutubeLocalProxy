@@ -2534,13 +2534,16 @@ public class YoutubeiEndpoint implements Endpoint {
         return "";
     }
 
-    private static final String MINIPLAYER_COLD_HASH = "bWluaXBsYXllcjE0djQ";
+    private static final String MINIPLAYER_COLD_HASH = "bWluaXBsYXllcjE0djU";
 
     private static byte[] miniPlayerColdConfig(int version) {
         if (version != 14) return new byte[0];
         // The 14.38 client's watch config selects the native floaty bar over the floating box.
         ProtoWriter watchSettings = new ProtoWriter();
+        // Select the Flexy controller and watch layout, which use decoded video aspect ratios.
+        watchSettings.writeBool(39, true);
         watchSettings.writeBool(43, true);
+        watchSettings.writeBool(111, true);
         // Select the client's explicit-action Up next overlay instead of its older layout.
         watchSettings.writeBool(343, true);
         ProtoWriter coldConfig = new ProtoWriter();

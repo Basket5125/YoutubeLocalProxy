@@ -264,8 +264,10 @@ These apps ignore two of the messages the 2015-2016 apps used, so they are answe
   dragging. The proxy sends the standard VOD storyboard renderer (`55735497`), not the live
   preview format. If the playback response omits it, the
   proxy makes a separate short-timeout player request. Version 14 also receives the native
-  bar-style miniplayer setting in the guide response. After the guide loads, fully close and reopen
-  YouTube to activate its cold configuration.
+  bar-style miniplayer and adaptive watch-layout settings in the guide response. The native
+  layout uses decoded video dimensions to resize the inline player for portrait and square videos,
+  within the client's screen-height limits. Black bars encoded into a widescreen video are not
+  removed. After the guide loads, fully close and reopen YouTube to activate its cold configuration.
   The app takes the bottom bar from
   the `guide` answer: an item with a `pivotBarRenderer` (field `117866661`), whose entries
   (`pivotBarItemRenderer`, `117501096`) each carry an identifier, a browse endpoint, a title and

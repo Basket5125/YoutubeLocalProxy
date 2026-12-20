@@ -21,7 +21,7 @@ import java.io.IOException;
 import java.util.*;
 class MiniplayerConfigCheck {
     static final String TAG = "test";
-    static final String MINIPLAYER_COLD_HASH = "bWluaXBsYXllcjE0djQ";
+    static final String MINIPLAYER_COLD_HASH = "bWluaXBsYXllcjE0djU";
     static final java.util.regex.Pattern MAJOR_VERSION = java.util.regex.Pattern.compile("^(\\\\d+)");
     static JSONObject lastObject;
     static class YoutubeiResponses {
@@ -95,7 +95,9 @@ class MiniplayerConfigCheck {
         int outerTag = outer.readTag();
         check((outerTag >>> 3) == 131749530 && (outerTag & 7) == 2, "watch configuration");
         ProtoReader watch = outer.readMessage();
+        check(watch.readTag() == (39 << 3) && watch.readBool(), "native aspect-ratio controller enabled");
         check(watch.readTag() == (43 << 3) && watch.readBool(), "floaty bar enabled");
+        check(watch.readTag() == (111 << 3) && watch.readBool(), "native adaptive watch layout enabled");
         check(watch.readTag() == (343 << 3) && watch.readBool(), "new autoplay layout enabled");
         check(!watch.hasMore(), "no unrelated watch flags");
         check(outer.readTag() == (129681807 << 3 | 2), "post image configuration");
@@ -142,7 +144,7 @@ class MiniplayerConfigCheck {
 
 assert 'if ("config".equals(mode)) return config(session, body);' in source
 assert 'return protobuf(guideWithMiniPlayerConfig(guide, version));' in source
-assert 'private static final String MINIPLAYER_COLD_HASH = "bWluaXBsYXllcjE0djQ";' in source
+assert 'private static final String MINIPLAYER_COLD_HASH = "bWluaXBsYXllcjE0djU";' in source
 with tempfile.TemporaryDirectory() as directory:
     directory = Path(directory)
     test = directory / "MiniplayerConfigCheck.java"
