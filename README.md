@@ -537,7 +537,9 @@ close and reopen YouTube to activate its updated cold configuration. Playlist pl
 existing automatic queue and shuffle behavior.
 With autoplay off, the fullscreen end screen also receives the client's native engagement
 overlay: the video title, channel avatar and subscription row, and Like, Dislike, Share and Save
-actions above and below the related-video strip. The app controls when this overlay is shown.
+actions above and below the related-video strip. Each recommendation shows the creator below
+the title and, when known, the duration in a bottom-right thumbnail badge. The app controls
+when this overlay is shown.
 
 The **Community tab** of a channel is served to the apps from version 11 on. The posts come
 from the channel's Posts tab (`browse` with `params` `EgVwb3N0c_IGBAoCSgA=`), where each one is a

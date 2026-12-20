@@ -51,6 +51,8 @@ class UpNextCheck {
     "    private static AndroidFullNextProto.Root.Contents.SingleColumnWatchNextResults.Autoplay\n            .AutoplayRenderer.AutoplaySet.Autonav autonav(",
     "    private static AndroidFullNextProto.Root.Contents.SingleColumnWatchNextResults.Autoplay\n            autoplay(",
     "    private static byte[] upNextOverlay(",
+    "    private static byte[] durationBadge(",
+    "    private static void setEndScreenDuration(",
     "    private static boolean useNativeUpNext(",
 )) + """
     static void check(boolean value, String message) {
@@ -124,6 +126,19 @@ class UpNextCheck {
                 "playlist autoplay remains intact");
         check(queueSet(queue).getAutoplay(0).getSetCount() == 3, "shuffle and loop retained");
         setClientVersion(14, "14.38.53");
+        AndroidFullNextProto.EndScreenVideo card = new AndroidFullNextProto.EndScreenVideo()
+                .setByline(nextRuns(video.channel));
+        setEndScreenDuration(card, "440");
+        byte[] cardBytes = card.toByteArray();
+        ProtoReader item = new ProtoReader(cardBytes, 0, cardBytes.length);
+        check(text(field(item, 4)).equals("Creator"), "creator byline");
+        check(item.readTag() == (16 << 3 | 2), "no field 5 overriding the byline");
+        check(text(field(field(item.readMessage(), 121720768), 1)).equals("7:20"),
+                "end-screen thumbnail duration");
+        setEndScreenDuration(card, "");
+        cardBytes = card.toByteArray();
+        item = new ProtoReader(cardBytes, 0, cardBytes.length);
+        check(text(field(item, 4)).equals("Creator") && !item.hasMore(), "no empty badge");
         check(useNativeUpNext(null, false, Arrays.asList(video)), "supported standalone video");
         check(!useNativeUpNext(queue, true, Arrays.asList(video)), "playlist excluded");
         check(!useNativeUpNext(null, true, Arrays.asList(video)), "unavailable playlist queue excluded");
@@ -131,6 +146,10 @@ class UpNextCheck {
         check(!useNativeUpNext(null, false, Collections.<InnertubeEndpoint.Video>emptyList()),
                 "no overlay without next video");
         setClientVersion(14, "14.38.52");
+        setEndScreenDuration(card, "440");
+        cardBytes = card.toByteArray();
+        item = new ProtoReader(cardBytes, 0, cardBytes.length);
+        check(text(field(item, 5)).equals("7:20") && !item.hasMore(), "legacy duration");
         check(!useNativeUpNext(null, false, Arrays.asList(video)), "other client versions unchanged");
     }
 }

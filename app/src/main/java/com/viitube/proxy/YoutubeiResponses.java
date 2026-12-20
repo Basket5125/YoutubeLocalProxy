@@ -3048,16 +3048,28 @@ final class YoutubeiResponses {
                         .setThumbnail(nextThumbnails(hqThumbnail(item.id), 480, 360))
                         .setTitle(nextRuns(item.title))
                         .setByline(nextRuns(item.channel))
-                        .setLength(nextRuns(lengthText(item.duration)))
                         .setViews(nextRuns(shortCount(views, "views")))
                         .setLengthSeconds(InnertubeEndpoint.durationSecondsPublic(item.duration))
                         .setNavigation(new AndroidFullNextProto.NavigationData().setNavProperties(
                                 new AndroidFullNextProto.NavigationData.NavData().setNavId(item.id)));
+                setEndScreenDuration(entry, item.duration);
                 endScreen.addResult(new AndroidFullNextProto.EndScreenItem().setVideo(entry));
             }
             overlay.setEndScreen(new AndroidFullNextProto.EndScreenSlot().setEndScreen(endScreen));
         }
         return overlay;
+    }
+
+    private static void setEndScreenDuration(AndroidFullNextProto.EndScreenVideo entry, String duration) {
+        // 14.38.53 prefers field 5 over the creator byline in field 4.
+        if (isClient143853()) entry.setDurationBadge(durationBadge(duration));
+        else entry.setLength(nextRuns(lengthText(duration)));
+    }
+
+    private static byte[] durationBadge(String duration) {
+        String text = lengthText(duration);
+        if (text.isEmpty()) return null;
+        return rawField(121720768, rawField(1, nextRuns(text).toByteArray()));
     }
 
     private static boolean useNativeUpNext(Queue queue, boolean inPlaylist,
@@ -3079,12 +3091,8 @@ final class YoutubeiResponses {
         overlay.writeInt32(8, 8);
         overlay.writeBytes(9, rawField(65153809, cancel.toByteArray()));
         overlay.writeBytes(10, rawField(65153809, play.toByteArray()));
-        String duration = lengthText(video.duration);
-        if (!duration.isEmpty()) {
-            com.viitube.proxy.proto.ProtoWriter time = new com.viitube.proxy.proto.ProtoWriter();
-            time.writeMessage(1, nextRuns(duration));
-            overlay.writeBytes(16, rawField(121720768, time.toByteArray()));
-        }
+        byte[] badge = durationBadge(video.duration);
+        if (badge != null) overlay.writeBytes(16, badge);
         return rawField(92155347, overlay.toByteArray());
     }
 

@@ -3012,6 +3012,8 @@ public final class AndroidFullNextProto {
         public EndScreenVideo setByline(AndroidFullNextProto.TextRuns v) { mByline = v; return this; }
         private AndroidFullNextProto.TextRuns mLength;
         public EndScreenVideo setLength(AndroidFullNextProto.TextRuns v) { mLength = v; return this; }
+        private byte[] mDurationBadge;
+        public EndScreenVideo setDurationBadge(byte[] v) { mDurationBadge = v; return this; }
         private AndroidFullNextProto.TextRuns mViews;
         public EndScreenVideo setViews(AndroidFullNextProto.TextRuns v) { mViews = v; return this; }
         private int mLengthSeconds;
@@ -3028,6 +3030,7 @@ public final class AndroidFullNextProto {
             if (mViews != null) writer.writeMessage(6, mViews);
             if (mLengthSeconds != 0) writer.writeInt32(8, mLengthSeconds);
             if (mNavigation != null) writer.writeMessage(10, mNavigation);
+            if (mDurationBadge != null) writer.writeBytes(16, mDurationBadge);
         }
         @Override
         public void mergeFrom(ProtoReader reader) throws java.io.IOException {
