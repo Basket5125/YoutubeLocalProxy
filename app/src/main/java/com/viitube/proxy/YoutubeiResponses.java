@@ -884,7 +884,7 @@ final class YoutubeiResponses {
         button.writeMessage(5, browseRuns(label));
         button.writeBytes(8, iconBytes(icon));
         button.writeMessage(9, navigation);
-        return rawField(65678097, button.toByteArray());
+        return rawField(65153809, button.toByteArray());
     }
 
     static byte[] homeWithInboxBadge(byte[] home, int clientMajorVersion, boolean signedIn) {

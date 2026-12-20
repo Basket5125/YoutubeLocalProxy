@@ -205,8 +205,11 @@ class HomeShortcutsCheck {
                 var contents = section.getIcsContent(0);
                 check(contents.getAccountLinkCount() == 0, "no gray-tinted compact links");
                 byte[] buttons = contents.getHorizontalButtons();
-                byte[] music = field(field(buttons, 1), 65678097);
-                byte[] originals = field(field(buttons, 1, 1), 65678097);
+                // aqwb's APK message descriptor encodes its button field as U+EB11, U+1F11.
+                int apkButtonField = (0xEB11 & 0x1FFF) | (0x1F11 << 13);
+                byte[] music = field(field(buttons, 1), apkButtonField);
+                byte[] originals = field(field(buttons, 1, 1), apkButtonField);
+                check(music != null && originals != null, "APK button wrapper field");
                 check(field(buttons, 1, 2) == null, "exactly two buttons");
                 check(stringField(field(field(music, 5), 1), 1).equals("Music app")
                         && integer(field(music, 8), 1) == 448, "Music title and native red icon");
@@ -296,7 +299,7 @@ class HomeShortcutsCheck {
 }
 """
 
-assert endpoint.count('YoutubeiResponses.isClient143853() ? "_controls2_" + homeTopics.topics.hashCode() : ""') == 2
+assert endpoint.count('YoutubeiResponses.isClient143853() ? "_controls3_" + homeTopics.topics.hashCode() : ""') == 2
 with tempfile.TemporaryDirectory() as directory:
     directory = Path(directory)
     test = directory / "HomeShortcutsCheck.java"
