@@ -2975,8 +2975,44 @@ final class YoutubeiResponses {
                 .setNavigationEndpoint(new AndroidFullNextProto.NavigationData().setNavProperties(
                         new AndroidFullNextProto.NavigationData.NavData().setNavId(video.id)))
                 .setPoverlays(new AndroidFullNextProto.Root.PlayerOverlays().setOverlay(
-                        playerOverlay(video, page.related, now, nativeCountdown)))
+                        playerOverlay(video, page.related, now, nativeCountdown)
+                                .setEngagement(isClient143853()
+                                        ? fullscreenEngagement(page, subscribe) : null)))
                 .toByteArray();
+    }
+
+    private static byte[] fullscreenEngagement(InnertubeEndpoint.WatchPage page,
+            AndroidFullNextProto.AuthorRendererData.SubscribeButtonData.SubContents subscribe) {
+        InnertubeEndpoint.Video video = page.video;
+        com.viitube.proxy.proto.ProtoWriter channel = new com.viitube.proxy.proto.ProtoWriter();
+        channel.writeMessage(1, nextThumbnails(avatarOrDefault(page.ownerAvatar), 88, 88));
+        channel.writeMessage(2, nextRuns(video.channel));
+        channel.writeMessage(3, nextRuns(subscriberText(page.subscribers)));
+        if (!video.channelId.isEmpty()) channel.writeMessage(4, nextChannelNavigation(video.channelId));
+        channel.writeBytes(5, rawField(55419609, subscribe.toByteArray()));
+
+        com.viitube.proxy.proto.ProtoWriter actions = new com.viitube.proxy.proto.ProtoWriter();
+        actions.writeMessage(1, likeButton(video.id, true, parseCount(video.likes),
+                tr("Like"), "LIKE".equals(page.likeStatus)));
+        actions.writeMessage(1, likeButton(video.id, false, parseCount(video.dislikes),
+                tr("Dislike"), "DISLIKE".equals(page.likeStatus)));
+        actions.writeMessage(1, slimButton(ICON_SHARE, tr("Share"), shareEndpoint(video.id, video.title)));
+        AndroidFullNextProto.ButtonEndpoint saveEndpoint =
+                new AndroidFullNextProto.ButtonEndpoint().setAddToPlaylist(video.id);
+        AndroidFullNextProto.ButtonRenderer saveButton = new AndroidFullNextProto.ButtonRenderer()
+                .setText(nextRuns(tr("Save")))
+                .setIcon(new AndroidFullNextProto.IconContainer().setIconType(ICON_ADDTO))
+                .setNavigationEndpoint(saveEndpoint).setServiceEndpoint(saveEndpoint);
+        com.viitube.proxy.proto.ProtoWriter save = new com.viitube.proxy.proto.ProtoWriter();
+        save.writeBytes(1, rawField(65153809, saveButton.toByteArray()));
+        save.writeMessage(2, saveEndpoint);
+        actions.writeBytes(1, rawField(223882085, save.toByteArray()));
+
+        com.viitube.proxy.proto.ProtoWriter engagement = new com.viitube.proxy.proto.ProtoWriter();
+        engagement.writeMessage(1, nextRuns(video.title));
+        engagement.writeBytes(5, rawField(213527322, channel.toByteArray()));
+        engagement.writeBytes(6, rawField(216237820, actions.toByteArray()));
+        return rawField(193948706, engagement.toByteArray());
     }
 
     /**

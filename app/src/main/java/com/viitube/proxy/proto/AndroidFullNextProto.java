@@ -4398,9 +4398,11 @@ public final class AndroidFullNextProto {
                 private AndroidFullNextProto.EndScreenSlot mEndScreen;
                 private AndroidFullNextProto.OverlayDetailsSlot mDetails;
                 private byte[] mAutonav;
+                private byte[] mEngagement;
                 public PlayerOverlaysRenderer setEndScreen(AndroidFullNextProto.EndScreenSlot v) { mEndScreen = v; return this; }
                 public PlayerOverlaysRenderer setDetails(AndroidFullNextProto.OverlayDetailsSlot v) { mDetails = v; return this; }
                 public PlayerOverlaysRenderer setAutonav(byte[] v) { mAutonav = v; return this; }
+                public PlayerOverlaysRenderer setEngagement(byte[] v) { mEngagement = v; return this; }
                 /** Field 5: the share button of the top bar (the button union, 65153809). */
                 private AndroidFullNextProto.SlimMetadataButton.SlimMetadataButtonRenderer.ButtonContainer mShareButton;
                 public PlayerOverlaysRenderer setShareButton(AndroidFullNextProto.SlimMetadataButton.SlimMetadataButtonRenderer.ButtonContainer v) { mShareButton = v; return this; }
@@ -4417,6 +4419,7 @@ public final class AndroidFullNextProto {
                     if (mFlags) {
                         for (int field = 9; field <= 12; field++) writer.writeBool(field, true);
                     }
+                    if (mEngagement != null) writer.writeBytes(15, mEngagement);
                 }
 
                 @Override

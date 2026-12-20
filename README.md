@@ -535,6 +535,9 @@ Cancel and Play now, when autoplay is enabled and a next video is available. If 
 are unavailable, the proxy looks for a suitable next video by title. After the guide loads, fully
 close and reopen YouTube to activate its updated cold configuration. Playlist playback retains its
 existing automatic queue and shuffle behavior.
+With autoplay off, the fullscreen end screen also receives the client's native engagement
+overlay: the video title, channel avatar and subscription row, and Like, Dislike, Share and Save
+actions above and below the related-video strip. The app controls when this overlay is shown.
 
 The **Community tab** of a channel is served to the apps from version 11 on. The posts come
 from the channel's Posts tab (`browse` with `params` `EgVwb3N0c_IGBAoCSgA=`), where each one is a

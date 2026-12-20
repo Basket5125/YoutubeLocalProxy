@@ -508,6 +508,8 @@ message root {
         message playerOverlaysRenderer {
             // Native player overlay union, containing playerOverlayAutoplayRenderer.
             optional bytes autonav = 4;
+            // Native fullscreenEngagementOverlayRenderer union (193948706).
+            optional bytes engagement = 15;
         }
         optional playerOverlaysRenderer overlay = 78882851;
     }
