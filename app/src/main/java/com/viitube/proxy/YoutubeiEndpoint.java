@@ -2596,15 +2596,6 @@ public class YoutubeiEndpoint implements Endpoint {
             android.util.Log.i(TAG, "Config request without a readable context: " + e);
         }
         int version = clientMajorVersion(request, session);
-        boolean hasBodyVersion = request.getContextCount() > 0
-                && request.getContext(0).getClientCount() > 0
-                && !request.getContext(0).getClient(0).getClientVersion().isEmpty();
-        String headerVersion = session.getHeaders().get("x-youtube-client-version");
-        if (!hasBodyVersion && (headerVersion == null || headerVersion.isEmpty())) {
-            String agent = session.getHeaders().get("user-agent");
-            if (agent != null && java.util.regex.Pattern.compile(
-                    "(?i)com\\.google\\.android\\.youtube/14\\.").matcher(agent).find()) version = 14;
-        }
         byte[] coldConfig = miniPlayerColdConfig(version);
         JSONObject answer = new JSONObject().put("responseContext", new JSONObject()
                 .put("globalConfigGroup", new JSONObject()
@@ -2639,6 +2630,15 @@ public class YoutubeiEndpoint implements Endpoint {
         if (version.isEmpty()) {
             String header = session.getHeaders().get("x-youtube-client-version");
             if (header != null) version = header;
+        }
+        if (version.trim().isEmpty()) {
+            String agent = session.getHeaders().get("user-agent");
+            if (agent != null) {
+                java.util.regex.Matcher client = java.util.regex.Pattern.compile(
+                        "(?i)\\bcom\\.google\\.android\\.youtube/(\\d+(?:\\.\\d+)*)\\b")
+                        .matcher(agent);
+                if (client.find()) version = client.group(1);
+            }
         }
         java.util.regex.Matcher major = MAJOR_VERSION.matcher(version.trim());
         int number = major.find() ? Integer.parseInt(major.group(1)) : 6;

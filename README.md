@@ -328,7 +328,9 @@ These apps ignore two of the messages the 2015-2016 apps used, so they are answe
   cards are decorative and do not change notification settings.
 
 Older apps keep the previous messages; the version comes from the request context, with the
-`x-youtube-client-version` header as a fallback.
+`x-youtube-client-version` header as a fallback, then the YouTube package version in the
+User-Agent. This detection is shared by player, guide, and configuration requests, so requests
+without an explicit version still receive the matching native settings and layout.
 
 The message layouts come from the gdatav2innertube server. Its `.proto` files are
 in `app/src/main/proto/`, and `tools/protoc_java.py` compiles them to plain Java
@@ -456,6 +458,7 @@ stream per dubbed language and only the link says which is which (`xtags=acont=o
 For version 14, non-live player responses experimentally enable the app's native playback speed
 selector in video settings and clear its "unavailable" flag. Compatible equirectangular 360 videos
 also receive the native "Watch in VR" eligibility setting. YouTube opens its built-in viewer;
+the APK includes this item only in its fullscreen settings menu, not its inline/portrait menu.
 VR availability still requires a gyroscope and compatible playback support. Neither menu has
 been verified on a device. Live videos keep their existing speed behavior, and other client
 versions keep their existing settings.

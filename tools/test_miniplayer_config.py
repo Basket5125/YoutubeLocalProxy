@@ -25,7 +25,9 @@ class MiniplayerConfigCheck {
     static final java.util.regex.Pattern MAJOR_VERSION = java.util.regex.Pattern.compile("^(\\\\d+)");
     static JSONObject lastObject;
     static class YoutubeiResponses {
-        static void setClientVersion(int version, String full) { }
+        static int version;
+        static String fullVersion;
+        static void setClientVersion(int major, String full) { version = major; fullVersion = full; }
     }
     static class JSONObject {
         Map<String, Object> values = new HashMap<String, Object>();
@@ -106,6 +108,15 @@ class MiniplayerConfigCheck {
         check(!postImages.hasMore() && !outer.hasMore(), "no unrelated flags");
         check(group.getString("coldHashData").equals(MINIPLAYER_COLD_HASH), "new cold hash");
     }
+    static void checkClientVersion(String header, String agent, int major, String full) {
+        Session session = new Session();
+        if (header != null) session.headers.put("x-youtube-client-version", header);
+        if (agent != null) session.headers.put("user-agent", agent);
+        int actual = clientMajorVersion(new BareAndroidRequestProto.Root(), session);
+        check(actual == major, "player and guide client version");
+        check(YoutubeiResponses.version == major, "response layout client version");
+        check(YoutubeiResponses.fullVersion.equals(full), "full client version preserved");
+    }
     static void checkGuide() throws Exception {
         ProtoWriter item = new ProtoWriter();
         item.writeString(2, "guide content");
@@ -137,6 +148,12 @@ class MiniplayerConfigCheck {
         checkConfig("6.0", null, "com.google.android.youtube/14.38.53", false);
         checkConfig(null, "15.0", "com.google.android.youtube/14.38.53", false);
         checkConfig(null, null, null, false);
+        checkClientVersion(null, "com.google.android.youtube/14.38.53 (Linux; Android)", 14, "14.38.53");
+        checkClientVersion(null, "COM.GOOGLE.ANDROID.YOUTUBE/14.38.53", 14, "14.38.53");
+        checkClientVersion("12.01", "com.google.android.youtube/14.38.53", 12, "12.01");
+        checkClientVersion(null, "com.google.android.youtube/15.0", 15, "15.0");
+        checkClientVersion(null, "Mozilla/5.0 (Linux; Android 14)", 6, "");
+        checkClientVersion(null, null, 6, "");
         checkGuide();
     }
 }
