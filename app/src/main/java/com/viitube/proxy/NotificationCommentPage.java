@@ -35,6 +35,31 @@ final class NotificationCommentPage {
         return Base64.encodeToString(wrapper.toByteArray(), Base64.URL_SAFE | Base64.NO_WRAP);
     }
 
+    static String[] postContext(String params) throws IOException {
+        byte[] bytes;
+        try {
+            bytes = Base64.decode(java.net.URLDecoder.decode(params, "UTF-8"), Base64.URL_SAFE | Base64.NO_WRAP);
+        } catch (IllegalArgumentException e) {
+            throw new IOException("Invalid post context", e);
+        }
+        ProtoReader reader = new ProtoReader(bytes, 0, bytes.length);
+        String channel = "", post = "";
+        while (reader.hasMore()) {
+            int tag = reader.readTag();
+            if (tag == (56 << 3 | 2)) {
+                ProtoReader context = reader.readMessage();
+                while (context.hasMore()) {
+                    int field = context.readTag();
+                    if (field == 18) channel = context.readString();
+                    else if (field == 26) post = context.readString();
+                    else context.skip(field);
+                }
+            } else reader.skip(tag);
+        }
+        if (postParams(channel, post).isEmpty()) throw new IOException("Incomplete post context");
+        return new String[]{channel, post};
+    }
+
     String browseId() {
         if (!valid()) throw new IllegalArgumentException("Invalid notification comment");
         ProtoWriter value = new ProtoWriter();

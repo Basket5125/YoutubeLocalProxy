@@ -30,7 +30,7 @@ class PostDetailCheck {
         static void setAnonymous(boolean value) { anonymous.set(value); }
     }
     static class ChannelEndpoint {
-        static class Post { String authorId = "UCabcdefghijklmnopqrstuv"; }
+        static class Post { String authorId = "UCabcdefghijklmnopqrstuv", comments = ""; }
         static class ChannelInfo {}
         static int requests;
         static Post postDetail(String params, Config config) { requests++; return new Post(); }
@@ -41,10 +41,12 @@ class PostDetailCheck {
     }
     static <T> T await(Future<T> future, T fallback) throws Exception { return future.get(); }
     static class InnertubeEndpoint {
-        static class Comment {}
+        static class Comment { String postId; }
         static class NotificationPostComments {
             List<Comment> comments = new ArrayList<>();
             String continuation = "", createParams = "";
+            String count = "";
+            List<String[]> sorts = new ArrayList<>();
         }
         static boolean fail;
         static String received;
@@ -62,12 +64,16 @@ class PostDetailCheck {
         static boolean first, failed;
         static byte[] postDetailPage(ChannelEndpoint.Post post, ChannelEndpoint.ChannelInfo channel,
                 String params, List<InnertubeEndpoint.Comment> comments, String createParams,
-                long now, String token, boolean initial, boolean error) {
+                long now, String token, boolean initial, boolean error, String count, List<String[]> sorts,
+                boolean reload) {
             if (initial && (post == null || channel == null)) throw new AssertionError("post and channel");
             if (!initial && post != null) throw new AssertionError("continuation refetched post");
             next = token; create = createParams; first = initial; failed = error;
             return new byte[0];
         }
+    }
+    static class NotificationCommentPage {
+        static String[] postContext(String params) { return new String[]{"channel", "post"}; }
     }
     static void resolveCommentNames(List<InnertubeEndpoint.Comment> comments, Config config) {}
     static String continuationToken(String kind, int offset, String argument) {

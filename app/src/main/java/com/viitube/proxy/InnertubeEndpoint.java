@@ -1090,6 +1090,7 @@ public class InnertubeEndpoint implements Endpoint {
     static final class Comment {
         String id = "";
         String videoId = "";
+        String postId = "";
         String author = "";
         String authorId = "";
         String avatar = "";
@@ -1123,6 +1124,7 @@ public class InnertubeEndpoint implements Endpoint {
             Comment result = new Comment();
             result.id = id;
             result.videoId = videoId;
+            result.postId = postId;
             result.author = author;
             result.authorId = authorId;
             result.avatar = avatar;
@@ -1668,6 +1670,11 @@ public class InnertubeEndpoint implements Endpoint {
 
     static List<Comment> replies(String commentId, String replyToken, int limit, Config config)
             throws Exception {
+        return replies(commentId, replyToken, limit, config, false);
+    }
+
+    static List<Comment> replies(String commentId, String replyToken, int limit, Config config, boolean postReplies)
+            throws Exception {
         String first;
         synchronized (REPLY_TOKENS) {
             first = REPLY_TOKENS.get(replyCacheKey(commentId));
@@ -1690,7 +1697,7 @@ public class InnertubeEndpoint implements Endpoint {
             for (int request = 0; request < COMMENT_REQUESTS && loaded.replies.size() < limit; request++) {
                 if (loaded.started && loaded.continuation.isEmpty()) break;
                 String token = loaded.started ? loaded.continuation : first;
-                JSONObject response = post("next", new JSONObject()
+                JSONObject response = post(postReplies ? "browse" : "next", new JSONObject()
                         .put("context", context(config).getJSONObject("context")).put("continuation", token), config);
                 loaded.started = true;
                 loaded.loadedAt = System.currentTimeMillis();
@@ -2061,6 +2068,8 @@ public class InnertubeEndpoint implements Endpoint {
         final List<Comment> comments = new ArrayList<Comment>();
         String continuation = "";
         String createParams = "";
+        String count = "";
+        final List<String[]> sorts = new ArrayList<String[]>();
     }
 
     static NotificationPostComments notificationPostComments(NotificationCommentPage page, String continuation,
@@ -2071,15 +2080,35 @@ public class InnertubeEndpoint implements Endpoint {
 
     static NotificationPostComments postComments(String postParams, String continuation, Config config)
             throws Exception {
-        String token = continuation.isEmpty() ? highlightedPostContinuation(postParams, "") : continuation;
+        boolean newest = "vtp-post-newest".equals(continuation);
+        String token = continuation.isEmpty() || newest || "vtp-post-top".equals(continuation)
+                ? postCommentsContinuation(postParams, "", newest) : continuation;
         JSONObject response = post("browse", context(config).put("continuation", token), config);
         LoadedComments loaded = new LoadedComments();
         addComments(response, loaded, 200);
         NotificationPostComments result = new NotificationPostComments();
         result.comments.addAll(loaded.comments);
         JSONObject header = firstObject(response, "commentsHeaderRenderer");
+        if (header != null) {
+            result.count = commentCountLabel(runs(header.optJSONObject("countText")));
+            if (result.count.isEmpty()) result.count = commentCountLabel(runs(header.optJSONObject("commentsCount")));
+            List<JSONObject> choices = new ArrayList<JSONObject>();
+            collectObjects(header, "sortFilterSubMenuRenderer", choices, 1);
+            JSONArray items = choices.isEmpty() ? null : choices.get(0).optJSONArray("subMenuItems");
+            for (int i = 0; items != null && i < items.length(); i++) {
+                JSONObject item = items.optJSONObject(i);
+                if (item == null) continue;
+                String sortToken = findFirst(item.optJSONObject("serviceEndpoint"), "token");
+                if (!sortToken.isEmpty()) result.sorts.add(new String[]{item.optString("title", ""), sortToken,
+                        item.optBoolean("selected", false) ? "1" : "0"});
+            }
+        }
         if (header != null && YouTubeAuth.signedIn()) {
             result.createParams = findFirst(header.optJSONObject("createRenderer"), "createCommentParams");
+        }
+        if (result.sorts.isEmpty()) {
+            result.sorts.add(new String[]{"Top comments", "vtp-post-top", newest ? "0" : "1"});
+            result.sorts.add(new String[]{"Newest first", "vtp-post-newest", newest ? "1" : "0"});
         }
         String next = findCommentsContinuation(response);
         if (!next.equals(token)) result.continuation = next;
@@ -2176,32 +2205,14 @@ public class InnertubeEndpoint implements Endpoint {
     }
 
     private static String highlightedPostContinuation(String params, String commentId) throws IOException {
-        byte[] decoded;
-        try {
-            decoded = Base64.decode(java.net.URLDecoder.decode(params, "UTF-8"),
-                    Base64.URL_SAFE | Base64.NO_WRAP);
-        } catch (IllegalArgumentException e) {
-            throw new IOException("Invalid post context", e);
-        }
-        com.viitube.proxy.proto.ProtoReader outer =
-                new com.viitube.proxy.proto.ProtoReader(decoded, 0, decoded.length);
-        String channel = "", post = "";
-        while (outer.hasMore()) {
-            int tag = outer.readTag();
-            if (tag == (56 << 3 | 2)) {
-                com.viitube.proxy.proto.ProtoReader content = outer.readMessage();
-                while (content.hasMore()) {
-                    int inner = content.readTag();
-                    if (inner == 18) channel = content.readString();
-                    else if (inner == 26) post = content.readString();
-                    else content.skip(inner);
-                }
-            } else outer.skip(tag);
-        }
-        if (!channel.matches("UC[A-Za-z0-9_-]{22}") || !post.matches("[A-Za-z0-9_-]{1,256}"))
-            throw new IOException("Post context is missing its channel or post");
+        return postCommentsContinuation(params, commentId, false);
+    }
+
+    private static String postCommentsContinuation(String params, String commentId, boolean newest) throws IOException {
+        String[] target = NotificationCommentPage.postContext(params);
+        String channel = target[0], post = target[1];
         ByteArrayOutputStream options = new ByteArrayOutputStream();
-        writeProtoVarintField(options, 6, 0);
+        writeProtoVarintField(options, 6, newest ? 1 : 0);
         writeProtoVarintField(options, 15, 2);
         if (!commentId.isEmpty()) writeProtoString(options, 16, commentId);
         writeProtoVarintField(options, 25, 0);

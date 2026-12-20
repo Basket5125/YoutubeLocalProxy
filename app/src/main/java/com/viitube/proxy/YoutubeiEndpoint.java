@@ -643,6 +643,15 @@ public class YoutubeiEndpoint implements Endpoint {
     private static final String REPLIES_TOKEN = "cr";
     private static final String NOTIFICATION_COMMENTS_TOKEN = "nc";
     private static final String POST_COMMENTS_TOKEN = "pc";
+    private static final String POST_SORT_TOKEN = "ps";
+
+    static String postSortToken(String params, String upstream) {
+        try {
+            return continuationToken(POST_SORT_TOKEN, 0, params + "|" + java.net.URLEncoder.encode(upstream, "UTF-8"));
+        } catch (java.io.UnsupportedEncodingException e) {
+            throw new IllegalStateException(e);
+        }
+    }
 
     /** The reload tokens of the comments' sort menu: top comments, newest first. */
     static String commentsSortToken(String videoId, boolean newest) {
@@ -835,6 +844,9 @@ public class YoutubeiEndpoint implements Endpoint {
             }
             if (token != null && POST_COMMENTS_TOKEN.equals(token[0])) {
                 return postDetailPage(token[2], tokenOffset(token), config, false);
+            }
+            if (token != null && POST_SORT_TOKEN.equals(token[0])) {
+                return postDetailPage(token[2], 0, config, true);
             }
             return browseContinuation(request.getContinuation(), config, context);
         }
@@ -2218,7 +2230,7 @@ public class YoutubeiEndpoint implements Endpoint {
             throws Exception {
         int separator = argument.indexOf('|');
         String params = separator < 0 ? argument : argument.substring(0, separator);
-        if (!params.matches("[A-Za-z0-9_/%+=-]{1,8192}") || (first && separator >= 0)) {
+        if (!params.matches("[A-Za-z0-9_/%+=-]{1,8192}")) {
             throw new IOException("Invalid community post");
         }
         String upstream = separator < 0 ? "" : java.net.URLDecoder.decode(
@@ -2255,6 +2267,9 @@ public class YoutubeiEndpoint implements Endpoint {
             failed = true;
         }
         resolveCommentNames(comments.comments, config);
+        if (post != null && post.comments.isEmpty() && !comments.count.isEmpty()) post.comments = comments.count;
+        String[] target = NotificationCommentPage.postContext(params);
+        for (InnertubeEndpoint.Comment comment : comments.comments) comment.postId = target[1];
         String next = "";
         if (!comments.continuation.isEmpty() && !comments.comments.isEmpty()
                 && offset + comments.comments.size() < MAX_OFFSET) {
@@ -2262,7 +2277,8 @@ public class YoutubeiEndpoint implements Endpoint {
                     params + "|" + java.net.URLEncoder.encode(comments.continuation, "UTF-8"));
         }
         return protobuf(YoutubeiResponses.postDetailPage(post, channel, params, comments.comments,
-                comments.createParams, System.currentTimeMillis(), next, first, failed));
+                comments.createParams, System.currentTimeMillis(), next, first, failed, comments.count, comments.sorts,
+                first && separator >= 0));
     }
 
     private NanoHTTPD.Response notificationCommentsPage(String argument, int offset, Config config,
@@ -2323,11 +2339,12 @@ public class YoutubeiEndpoint implements Endpoint {
                     System.currentTimeMillis(), "", true));
         }
         List<InnertubeEndpoint.Comment> loaded = InnertubeEndpoint.replies(
-                page.commentId, page.replyToken, offset + COMMENT_PAGE, config);
+                page.commentId, page.replyToken, offset + COMMENT_PAGE, config, page.videoId.isEmpty());
         List<InnertubeEndpoint.Comment> replies = new ArrayList<InnertubeEndpoint.Comment>();
         for (int i = offset; i < loaded.size() && replies.size() < COMMENT_PAGE; i++) {
             InnertubeEndpoint.Comment reply = loaded.get(i).copy();
             reply.videoId = page.videoId;
+            reply.postId = page.postId;
             replies.add(reply);
         }
         resolveCommentNames(replies, config);

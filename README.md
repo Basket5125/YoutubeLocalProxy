@@ -676,8 +676,8 @@ with every new search. **Clear cache** forgets it and the feed goes back to the 
 
 On YouTube 14.38.53, Home also places native community posts from channels in the feed after
 every three videos, when posts are available. Tapping a post opens a native detail page with its
-image, channel and comments. Comment submission is available when YouTube supplies a posting
-endpoint; the post detail page does not currently offer comment sorting.
+image, creator subscription bar, comment counts, sorting menu and replies. Comment submission
+is available when YouTube supplies a posting endpoint.
 
 ## The proof-of-origin token
 

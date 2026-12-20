@@ -3493,6 +3493,10 @@ final class YoutubeiResponses {
                 renderer.addRawField(8, commentMenu(comment, "https://www.youtube.com/watch?v="
                         + comment.videoId + "&lc=" + comment.id));
             }
+            if (!comment.postId.isEmpty() && comment.id.matches("[A-Za-z0-9_.-]+")) {
+                renderer.addRawField(8, shareMenu("https://www.youtube.com/post/"
+                        + comment.postId + "?lc=" + comment.id));
+            }
         }
         if (isClient143853() && (!YouTubeAuth.signedIn()
                 || comment.likeAction.isEmpty() || comment.dislikeAction.isEmpty())) {
@@ -3518,12 +3522,13 @@ final class YoutubeiResponses {
         if (!isClient143853()
                 || (comment.replyToken.isEmpty() && !comment.replyCount.trim().isEmpty()
                     && !comment.replyCount.trim().equals("0"))
-                || !InnertubeEndpoint.isValidVideoId(comment.videoId)
+                || !(InnertubeEndpoint.isValidVideoId(comment.videoId)
+                    || !comment.postId.isEmpty() && !comment.replyToken.isEmpty())
                 || !comment.id.matches("[A-Za-z0-9_-]+")) return null;
         byte[] parent = new AndroidFullNextProto.CommentThreadRenderer()
                 .setComment(new AndroidFullNextProto.CommentThreadRenderer.CommentWrapper()
                         .setComment(commentRenderer(comment, now, null, true, true))).toByteArray();
-        String id = new ReplyPage(comment.videoId, comment.id, comment.replyToken, parent).browseId();
+        String id = new ReplyPage(comment.videoId, comment.id, comment.replyToken, parent, comment.postId).browseId();
         com.viitube.proxy.proto.ProtoWriter command = new com.viitube.proxy.proto.ProtoWriter();
         command.writeString(1, id);
         command.writeBytes(3, formattedBytes(tr("Replies")));
@@ -3629,7 +3634,7 @@ final class YoutubeiResponses {
             parent.writeRawBytes(page.parent);
             parent.writeBool(10, true);
             section.writeBytes(1, rawField(62285833, parent.toByteArray()));
-            if (YouTubeAuth.signedIn()) {
+            if (YouTubeAuth.signedIn() && InnertubeEndpoint.isValidVideoId(page.videoId)) {
                 // A section header is drawn before its contents, so give the parent its own section.
                 list.writeBytes(1, rawField(50195462, section.toByteArray()));
                 section = new com.viitube.proxy.proto.ProtoWriter();
@@ -3660,27 +3665,60 @@ final class YoutubeiResponses {
                                  String postParams, List<InnertubeEndpoint.Comment> comments,
                                  String createParams, long now, String continuationToken,
                                  boolean first, boolean loadError) {
+        return postDetailPage(post, channel, postParams, comments, createParams, now, continuationToken,
+                first, loadError, "", java.util.Collections.<String[]>emptyList());
+    }
+
+    static byte[] postDetailPage(ChannelEndpoint.Post post, ChannelEndpoint.ChannelInfo channel,
+                                 String postParams, List<InnertubeEndpoint.Comment> comments,
+                                 String createParams, long now, String continuationToken,
+                                 boolean first, boolean loadError, String count, List<String[]> sorts) {
+        return postDetailPage(post, channel, postParams, comments, createParams, now, continuationToken,
+                first, loadError, count, sorts, false);
+    }
+
+    static byte[] postDetailPage(ChannelEndpoint.Post post, ChannelEndpoint.ChannelInfo channel,
+                                 String postParams, List<InnertubeEndpoint.Comment> comments,
+                                 String createParams, long now, String continuationToken,
+                                 boolean first, boolean loadError, String count, List<String[]> sorts,
+                                 boolean reloadPage) {
         com.viitube.proxy.proto.ProtoWriter list = new com.viitube.proxy.proto.ProtoWriter();
         if (first) {
             list.writeBytes(1, rawField(50195462,
                     rawField(1, rawField(62285833, communityPost(post).toByteArray()))));
-            AndroidFullNextProto.AuthorRendererData author = new AndroidFullNextProto.AuthorRendererData()
-                    .setAvatars(nextThumbnails(avatarOrDefault(post.avatar), 48, 48))
-                    .setName(nextRuns(post.author));
+            com.viitube.proxy.proto.ProtoWriter author = new com.viitube.proxy.proto.ProtoWriter();
+            author.writeBytes(1, formattedBytes(post.author));
             if (!post.authorId.isEmpty()) {
-                author.setNaviData(nextChannelNavigation(post.authorId));
+                author.writeMessage(2, nextChannelNavigation(post.authorId));
                 String subscribers = channel == null ? "" : channel.subscribers;
-                if (!subscribers.isEmpty()) author.setSubscribeCount(nextRuns(subscriberText(subscribers)));
-                author.addSubscribeButton(new AndroidFullNextProto.AuthorRendererData.SubscribeButtonData()
-                        .addContent(nextSubscribeButton(post.authorId, subscribers)));
+                AndroidFullNextProto.AuthorRendererData.SubscribeButtonData.SubContents subscribe =
+                        nextSubscribeButton(post.authorId, subscribers);
+                if (!subscribers.isEmpty()) subscribe.setLongSubscriberCount(nextRuns(subscriberText(subscribers)));
+                author.writeBytes(3, rawField(55419609, subscribe.toByteArray()));
             }
-            list.writeBytes(1, rawField(50195462, rawField(1, rawField(51779708, author.toByteArray()))));
+            list.writeBytes(1, rawField(50195462, rawField(1, rawField(156330933, author.toByteArray()))));
         }
         com.viitube.proxy.proto.ProtoWriter section = new com.viitube.proxy.proto.ProtoWriter();
         if (first) {
             com.viitube.proxy.proto.ProtoWriter header = new com.viitube.proxy.proto.ProtoWriter();
             header.writeBytes(1, formattedBytes(tr("Comments")));
             header.writeBytes(10, formattedBytes(tr("Comments")));
+            String commentCount = count.isEmpty() && post != null ? post.comments : count;
+            if (!commentCount.isEmpty()) header.writeBytes(11, formattedBytes(commentCount));
+            com.viitube.proxy.proto.ProtoWriter menu = new com.viitube.proxy.proto.ProtoWriter();
+            for (String[] sort : sorts) {
+                com.viitube.proxy.proto.ProtoWriter reload = new com.viitube.proxy.proto.ProtoWriter();
+                reload.writeString(1, YoutubeiEndpoint.postSortToken(postParams, sort[1]));
+                com.viitube.proxy.proto.ProtoWriter item = new com.viitube.proxy.proto.ProtoWriter();
+                item.writeString(1, tr(sort[0]));
+                item.writeBool(2, "1".equals(sort[2]));
+                item.writeBytes(3, rawField(60487319, reload.toByteArray()));
+                menu.writeBytes(1, item.toByteArray());
+            }
+            if (!sorts.isEmpty()) {
+                menu.writeString(2, tr("Sort by"));
+                header.writeBytes(3, rawField(76818770, menu.toByteArray()));
+            }
             boolean signedIn = YouTubeAuth.signedIn();
             String params = signedIn ? CommentActions.rememberPost(createParams, postParams) : "";
             if (!signedIn || !params.isEmpty()) {
@@ -3713,7 +3751,7 @@ final class YoutubeiResponses {
             token.writeString(1, continuationToken);
             list.writeBytes(2, rawField(52047593, token.toByteArray()));
         }
-        if (!first) return rawField(10, rawField(49399797, list.toByteArray()));
+        if (!first || reloadPage) return rawField(10, rawField(49399797, list.toByteArray()));
         com.viitube.proxy.proto.ProtoWriter tab = new com.viitube.proxy.proto.ProtoWriter();
         tab.writeInt32(3, 1);
         tab.writeBytes(4, rawField(49399797, list.toByteArray()));

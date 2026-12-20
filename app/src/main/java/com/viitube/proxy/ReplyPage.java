@@ -12,12 +12,18 @@ final class ReplyPage {
     final String commentId;
     final String replyToken;
     final byte[] parent;
+    final String postId;
 
     ReplyPage(String videoId, String commentId, String replyToken, byte[] parent) {
+        this(videoId, commentId, replyToken, parent, "");
+    }
+
+    ReplyPage(String videoId, String commentId, String replyToken, byte[] parent, String postId) {
         this.videoId = videoId;
         this.commentId = commentId;
         this.replyToken = replyToken;
         this.parent = parent;
+        this.postId = postId;
     }
 
     String browseId() {
@@ -26,6 +32,7 @@ final class ReplyPage {
         value.writeString(2, commentId);
         value.writeString(3, replyToken);
         value.writeBytes(4, parent);
+        if (!postId.isEmpty()) value.writeString(5, postId);
         return PREFIX + Base64.encodeToString(value.toByteArray(), Base64.URL_SAFE | Base64.NO_WRAP);
     }
 
@@ -40,7 +47,7 @@ final class ReplyPage {
             throw new IOException("Invalid replies browse id", e);
         }
         ProtoReader reader = new ProtoReader(bytes, 0, bytes.length);
-        String video = "", comment = "", token = "";
+        String video = "", comment = "", token = "", post = "";
         byte[] parent = new byte[0];
         while (reader.hasMore()) {
             int tag = reader.readTag();
@@ -49,13 +56,16 @@ final class ReplyPage {
                 case 18: comment = reader.readString(); break;
                 case 26: token = reader.readString(); break;
                 case 34: parent = reader.readBytes(); break;
+                case 42: post = reader.readString(); break;
                 default: reader.skip(tag);
             }
         }
-        if (!InnertubeEndpoint.isValidVideoId(video) || !comment.matches("[A-Za-z0-9_-]+")
+        if (!(InnertubeEndpoint.isValidVideoId(video) || video.isEmpty() && !token.isEmpty())
+                || !comment.matches("[A-Za-z0-9_-]+")
+                || !post.isEmpty() && !post.matches("[A-Za-z0-9_-]{1,256}")
                 || parent.length == 0) {
             throw new IOException("Incomplete replies browse id");
         }
-        return new ReplyPage(video, comment, token, parent);
+        return new ReplyPage(video, comment, token, parent, post);
     }
 }

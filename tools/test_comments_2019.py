@@ -10,10 +10,18 @@ innertube = (root / "app/src/main/java/com/viitube/proxy/InnertubeEndpoint.java"
 proto = root / "app/src/main/java/com/viitube/proxy/proto"
 
 
-def extract(signature):
-    start = source.index(signature)
+def extract(signature, offset=0):
+    start = source.index(signature, offset)
     return source[start:source.index("\n    }", start) + len("\n    }")]
 
+def overloads(signature):
+    methods = []
+    offset = 0
+    while signature in source[offset:]:
+        start = source.index(signature, offset)
+        methods.append(extract(signature, start))
+        offset = source.index("\n    }", start) + len("\n    }")
+    return "\n".join(methods)
 
 java = """
 import com.viitube.proxy.proto.*;
@@ -44,6 +52,7 @@ class Comments2019Check {
         }
         static class Comment {
             String id = "Ugz123", videoId = "abcdefghijk", author = "Creator",
+                postId = "",
                 authorId = "", avatar = "", text = "Hello", published = "1 month ago",
                 likeCount = "766", replyCount = "13", replyToken = "youtube-replies", likeAction = "", unlikeAction = "",
                 dislikeAction = "", undislikeAction = "", voteStatus = "", likeCountLiked = "", pinnedText = "",
@@ -91,6 +100,9 @@ class Comments2019Check {
             return channel.isEmpty() || post.isEmpty() ? "" : "post-params";
         }
         String browseId() { return "target:" + video + ":" + comment; }
+    }
+    static class YoutubeiEndpoint {
+        static String postSortToken(String params, String token) { return "ps|" + params + "|" + token; }
     }
     static VideoListProto.TextRuns browseRuns(String text) {
         return new VideoListProto.TextRuns().addRun(new VideoListProto.TextRuns.TextRun().setText(text));
@@ -161,10 +173,9 @@ class Comments2019Check {
     "    private static void addCommentSubmit(",
     "    private static byte[] replyComposerHeader(",
     "    static byte[] repliesPage(",
-    "    static byte[] postDetailPage(",
     "    private static VideoListProto.Root.HeaderRender textHeader(",
     "    static byte[] highlightedCommentPage(",
-)) + "\n" + innertube[innertube.index("    private static String commentCountLabel("):
+)) + overloads("    static byte[] postDetailPage(") + "\n" + innertube[innertube.index("    private static String commentCountLabel("):
                       innertube.index("\n    }", innertube.index("    private static String commentCountLabel(")) + len("\n    }")] + """
     static void check(boolean value, String message) {
         if (!value) throw new AssertionError(message);
@@ -250,7 +261,9 @@ class Comments2019Check {
         check(string(postNav, 3).equals("post-params"), "post detail receives target");
         byte[] detail = postDetailPage(post, new ChannelEndpoint.ChannelInfo(), "post-params",
                 java.util.Arrays.asList(new InnertubeEndpoint.Comment()), "create-token", 0,
-                "next-page", true, false);
+                "next-page", true, false, "85",
+                java.util.Arrays.asList(new String[]{"Top comments", "top", "1"},
+                        new String[]{"Newest first", "newest", "0"}));
         ProtoReader detailList = field(field(field(field(field(reader(detail), 9), 58173949), 1),
                 58174010), 4);
         detailList = field(detailList, 49399797);
@@ -258,13 +271,37 @@ class Comments2019Check {
         ProtoReader detailRenderer = field(field(detailPost, 1), 62285947);
         check(has(field(detailRenderer, 24), 120744665), "detail contains native full image attachment");
         ProtoReader authorSection = field(field(field(detailList, 1), 50195462), 1);
-        ProtoReader author = field(authorSection, 51779708);
-        check(has(author, 6), "native channel subscribe button");
+        ProtoReader author = field(authorSection, 156330933);
+        ProtoReader subscription = field(field(author, 3), 55419609);
+        check(string(field(field(subscription, 23), 1), 1).equals("123"),
+                "native backstage subscriber count field");
         ProtoReader commentSection = field(field(detailList, 1), 50195462);
         ProtoReader commentsHeader = field(field(commentSection, 5), 105977417);
         check(has(commentsHeader, 2), "signed-in post composer");
         check(has(commentSection, 1), "post comments are included");
         check(has(detailList, 2), "post comments continuation");
+        detailList = field(field(field(field(field(field(reader(detail), 9), 58173949), 1),
+                58174010), 4), 49399797);
+        field(detailList, 1);
+        field(detailList, 1);
+        commentsHeader = field(field(field(field(detailList, 1), 50195462), 5), 105977417);
+        check(string(field(field(commentsHeader, 11), 1), 1).equals("85"), "native comment count");
+        check(has(field(commentsHeader, 3), 76818770), "native comment sorting menu");
+        InnertubeEndpoint.Comment postComment = new InnertubeEndpoint.Comment();
+        postComment.videoId = "";
+        postComment.postId = "Ugpost123";
+        byte[] replyCommand = commentReplyEndpoint(postComment, 0);
+        check(replyCommand != null, "post comment has native reply navigation");
+        String replyBrowse = string(field(reader(replyCommand), 141942083), 1);
+        check(ReplyPage.parse(replyBrowse).videoId.isEmpty(), "post replies target accepts no video id");
+        check(ReplyPage.parse(replyBrowse).postId.equals(postComment.postId), "post replies retain post context");
+        ProtoReader postCommentRenderer = reader(commentRenderer(postComment, 0, replyCommand, false, true).toByteArray());
+        check(has(postCommentRenderer, 8), "post comment has three-dot menu");
+        byte[] sorted = postDetailPage(post, new ChannelEndpoint.ChannelInfo(), "post-params",
+                java.util.Collections.<InnertubeEndpoint.Comment>emptyList(), "", 0, "", true, false,
+                "85", java.util.Collections.<String[]>emptyList(), true);
+        check(has(reader(sorted), 10) && !has(reader(sorted), 9),
+                "sorting returns native section-list reload rather than another page");
         YouTubeAuth.signed = false;
         detail = postDetailPage(post, null, "post-params",
                 java.util.Collections.<InnertubeEndpoint.Comment>emptyList(), "", 0, "", true, true);

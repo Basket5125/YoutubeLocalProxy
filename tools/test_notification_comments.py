@@ -28,6 +28,7 @@ class NotificationCommentCheck {
 """ + "\n".join(extract(s) for s in (
     "    private static String linkedVideoParams(",
     "    private static String highlightedPostContinuation(",
+    "    private static String postCommentsContinuation(",
     "    static String browseContinuation(",
     "    private static String initialCommentsContinuation(String videoId, boolean newest, String commentId)",
     "    private static void writeProtoString(",
@@ -93,6 +94,14 @@ class NotificationCommentCheck {
         check(string(videoOptions, 16).equals("Ugx123.reply"), "video highlight target in continuation");
 
         String post = NotificationCommentPage.postParams("UCabcdefghijklmnopqrstuv", "Ugpost123");
+        String[] target = NotificationCommentPage.postContext(post);
+        check(target[0].equals("UCabcdefghijklmnopqrstuv") && target[1].equals("Ugpost123"),
+                "post context supplies missing creator and post ids");
+        ProtoReader newestBrowse = field(decoded(postCommentsContinuation(post, "", true), Base64.NO_WRAP),
+                80226972);
+        ProtoReader newestOptions = field(field(decoded(string(newestBrowse, 3), Base64.URL_SAFE), 53), 4);
+        check(newestOptions.readTag() == (6 << 3) && newestOptions.readInt32() == 1,
+                "newest post comments sort order");
         check(NotificationCommentPage.postParams("bad", "Ugpost123").isEmpty(), "invalid channel rejected");
         check(NotificationCommentPage.postParams("UCabcdefghijklmnopqrstuv", "bad post").isEmpty(),
                 "invalid post rejected");

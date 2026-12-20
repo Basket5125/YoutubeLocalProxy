@@ -1015,7 +1015,11 @@ public class ChannelEndpoint implements Endpoint {
                 InnertubeEndpoint.context(config).put("browseId", "FEpost_detail").put("params", params), config);
         JSONObject renderer = findObject(response, "backstagePostRenderer");
         if (renderer == null) throw new java.io.IOException("Community post not found");
-        return parsePost(renderer);
+        Post post = parsePost(renderer);
+        String[] target = NotificationCommentPage.postContext(params);
+        if (post.authorId.isEmpty()) post.authorId = target[0];
+        if (post.id.isEmpty()) post.id = target[1];
+        return post;
     }
 
     static void clearCommunity() {
