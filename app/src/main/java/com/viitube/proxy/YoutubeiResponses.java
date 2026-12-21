@@ -1678,6 +1678,7 @@ final class YoutubeiResponses {
 
     /** The browse id of the list of every subscribed channel (the bar's "ALL"). */
     static final String ALL_CHANNELS = "FEchannels";
+    static final String CHANNEL_LIST_OPEN = "vtp-channel-list-open";
 
     /** With a bar over the list (channels, categories) and a header on its first section. */
     static byte[] videoList(String identifier, String title, List<InnertubeEndpoint.Video> videos,
@@ -2033,15 +2034,17 @@ final class YoutubeiResponses {
             });
         }
         com.viitube.proxy.proto.ProtoWriter list = new com.viitube.proxy.proto.ProtoWriter();
+        list.writeBytes(1, channelListSpacing());
         list.writeBytes(1, rawField(117271479, channelListFilter(sort, manage)));
+        list.writeBytes(1, channelListSpacing());
         com.viitube.proxy.proto.ProtoWriter section = new com.viitube.proxy.proto.ProtoWriter();
         for (String[] channel : ordered) {
             com.viitube.proxy.proto.ProtoWriter row = new com.viitube.proxy.proto.ProtoWriter();
             row.writeMessage(1, browseRuns(channel[1]));
             row.writeMessage(2, browseThumbnails(avatarOrDefault(channel[2]), 88, 88));
-            row.writeMessage(3, browseNavigation(channel[0], null, "/channel/" + channel[0]));
+            row.writeMessage(3, browseNavigation(channel[0], CHANNEL_LIST_OPEN, "/channel/" + channel[0]));
             com.viitube.proxy.proto.ProtoWriter status = new com.viitube.proxy.proto.ProtoWriter();
-            status.writeInt32(1, channelHasNewContent(channel) ? 1 : 0);
+            status.writeInt32(1, YouTubeAuth.channelDotRead(channel[0]) ? 0 : 1);
             row.writeBytes(8, status.toByteArray());
             row.writeString(12, channel[0]);
             if (manage) {
@@ -2069,6 +2072,16 @@ final class YoutubeiResponses {
 
     private static boolean channelHasNewContent(String[] channel) {
         return channel.length > 3 && "1".equals(channel[3]);
+    }
+
+    private static byte[] channelListSpacing() {
+        // The native rich-section separator can have zero line thickness and padded insets.
+        com.viitube.proxy.proto.ProtoWriter spacer = new com.viitube.proxy.proto.ProtoWriter();
+        spacer.writeBool(1, true);
+        spacer.writeFixed32(2, Float.floatToIntBits(4f));
+        spacer.writeFixed32(3, Float.floatToIntBits(4f));
+        spacer.writeFixed32(4, Float.floatToIntBits(0f));
+        return rawField(119956144, rawField(11, spacer.toByteArray()));
     }
 
     private static byte[] channelListFilter(int selected, boolean manage) {

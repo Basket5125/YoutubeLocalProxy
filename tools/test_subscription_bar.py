@@ -9,6 +9,8 @@ import tempfile
 root = Path(__file__).resolve().parents[1]
 proto_dir = root / "app/src/main/java/com/viitube/proxy/proto"
 source = (root / "app/src/main/java/com/viitube/proxy/YoutubeiResponses.java").read_text()
+auth = (root / "app/src/main/java/com/viitube/proxy/YouTubeAuth.java").read_text()
+endpoint = (root / "app/src/main/java/com/viitube/proxy/YoutubeiEndpoint.java").read_text()
 
 
 def extract(signature):
@@ -19,8 +21,13 @@ def extract(signature):
 java = """
 import com.viitube.proxy.proto.*;
 import java.util.*;
+class YouTubeAuth {
+    static final Set<String> read = new HashSet<String>();
+    static boolean channelDotRead(String channel) { return read.contains(channel); }
+}
 class SubscriptionBarCheck {
     static final String ALL_CHANNELS = "FEchannels";
+    static final String CHANNEL_LIST_OPEN = "vtp-channel-list-open";
     static final ThreadLocal<Integer> CLIENT_VERSION = new ThreadLocal<Integer>();
     static final ThreadLocal<String> CLIENT_VERSION_FULL = new ThreadLocal<String>();
     static String avatarOrDefault(String avatar) { return avatar.isEmpty() ? "default" : avatar; }
@@ -31,6 +38,7 @@ class SubscriptionBarCheck {
     "    private static com.viitube.proxy.proto.ChannelBarProto channelBar(",
     "    static byte[] nativeChannelList(",
     "    private static boolean channelHasNewContent(",
+    "    private static byte[] channelListSpacing(",
     "    private static byte[] channelListFilter(",
     "    private static byte[] channelListButton(",
     "    private static VideoListProto.TextRuns browseRuns(",
@@ -71,6 +79,13 @@ class SubscriptionBarCheck {
         check(tab.readTag() == 18 && tab.readString().equals("Channel list"), "list title");
         return field(field(tab, 4), 49399797);
     }
+    static void spacing(ProtoReader list) throws Exception {
+        ProtoReader space = field(field(field(list, 1), 119956144), 11);
+        check(space.readTag() == 8 && space.readInt32() == 1, "native spacer enabled");
+        check(space.readTag() == 21 && Float.intBitsToFloat(space.readFixed32()) == 4f, "top inset");
+        check(space.readTag() == 29 && Float.intBitsToFloat(space.readFixed32()) == 4f, "bottom inset");
+        check(space.readTag() == 37 && Float.intBitsToFloat(space.readFixed32()) == 0f, "no line");
+    }
     static void channelLists() throws Exception {
         List<String[]> channels = Arrays.asList(
                 new String[]{"UCz", "Zebra", "z", "0"},
@@ -85,7 +100,9 @@ class SubscriptionBarCheck {
         check(parsedTab.getTabTitle().equals("Channel list"), "native toolbar title");
         check(field(reader(page), 13) != null, "native toolbar header");
         ProtoReader list = channelList(page, false);
+        spacing(list);
         ProtoReader filter = field(field(list, 1), 117271479);
+        spacing(list);
         ProtoReader menu = field(field(filter, 6), 76818770);
         for (int i = 0; i < 3; i++) {
             ProtoReader item = field(menu, 1);
@@ -97,30 +114,38 @@ class SubscriptionBarCheck {
             check(reload.readTag() == 10 && reload.readString().equals("vtp1|cl|0|" + i + ":0"),
                   "functional reload token");
         }
-        ProtoReader manage = field(field(field(channelList(page, false), 1), 117271479), 2);
+        list = channelList(page, false);
+        spacing(list);
+        ProtoReader manage = field(field(field(list, 1), 117271479), 2);
         ProtoReader destination = field(field(field(manage, 65153809), 9), 48687626);
         check(destination.readTag() == 18 && destination.readString().equals("FEchannels"), "Manage page");
         check(destination.readTag() == 26 && destination.readString().equals("vtpchannels:0:1"),
               "Manage enables native controls");
         for (int sort = 0; sort < 3; sort++) {
             list = channelList(nativeChannelList(channels, sort, false, true), true);
+            spacing(list);
             field(list, 1); // Skip filter.
+            spacing(list);
             ProtoReader section = field(field(list, 1), 50195462);
             String[][] expected = {{"UCz", "UCa", "UCb"}, {"UCa", "UCz", "UCb"}, {"UCa", "UCb", "UCz"}};
             for (String id : expected[sort]) {
                 ProtoReader row = field(field(section, 1), 48694381);
                 check(field(row, 1) != null, "compact native name");
                 check(field(row, 2) != null, "native avatar");
-                navigation(field(row, 3), id);
+                ProtoReader nav = field(field(row, 3), 48687626);
+                check(nav.readTag() == 18 && nav.readString().equals(id), "channel destination");
+                check(nav.readTag() == 26 && nav.readString().equals(CHANNEL_LIST_OPEN),
+                      "channel visit identifies the local dot");
                 ProtoReader status = field(row, 8);
-                check(status.readTag() == 8 && status.readInt32() == (id.equals("UCa") ? 1 : 0),
-                      "only upstream new content gets blue dot");
+                check(status.readTag() == 8 && status.readInt32() == 1, "dummy dot by default");
                 check(field(row, 11) == null, "view mode has no unsubscribe button");
             }
             check(!section.hasMore(), "all channels exactly once");
         }
         list = channelList(nativeChannelList(channels, 2, true, true), true);
+        spacing(list);
         field(list, 1);
+        spacing(list);
         ProtoReader row = field(field(field(field(list, 1), 50195462), 1), 48694381);
         ProtoReader action = field(field(field(row, 11), 65153809), 9);
         ProtoReader unsubscribe = field(action, 68997401);
@@ -132,6 +157,16 @@ class SubscriptionBarCheck {
         check(destination.readTag() == 26 && destination.readString().equals("vtpchannels:2:0"),
               "Done preserves selected sort");
         check(channels.get(0)[0].equals("UCz"), "sorting does not mutate cached guide order");
+        YouTubeAuth.read.add("UCa");
+        list = channelList(nativeChannelList(channels, 0, false, false), false);
+        spacing(list); field(list, 1); spacing(list);
+        ProtoReader rows = field(field(list, 1), 50195462);
+        ProtoReader first = field(field(rows, 1), 48694381);
+        ProtoReader second = field(field(rows, 1), 48694381);
+        ProtoReader firstStatus = field(first, 8);
+        ProtoReader secondStatus = field(second, 8);
+        check(firstStatus.readTag() == 8 && firstStatus.readInt32() == 1, "other dots stay visible");
+        check(secondStatus.readTag() == 8 && secondStatus.readInt32() == 0, "visited dot stays hidden");
     }
     public static void main(String[] args) throws Exception {
         channelLists();
@@ -183,3 +218,79 @@ with tempfile.TemporaryDirectory() as directory:
     )
     subprocess.run(["java", "-cp", str(directory), "SubscriptionBarCheck"], check=True)
 print("Subscription bar checks passed")
+
+assert 'YouTubeAuth.markChannelDotRead(channelId)' in endpoint
+assert 'YoutubeiResponses.CHANNEL_LIST_OPEN.equals(params)' in endpoint
+assert '.remove("channel").remove("hidden_notifications").remove("read_channel_dots")' in auth
+
+
+def extract_auth(signature):
+    start = auth.index(signature)
+    return auth[start:auth.index("\n    }", start) + len("\n    }")]
+
+
+auth_java = """
+import java.util.*;
+class NotificationActions { static void clear() {} }
+class DotPreferences {
+    final Map<String, Object> values = new HashMap<String, Object>();
+    boolean succeeds = true;
+    Set<String> getStringSet(String key, Set<String> fallback) {
+        Object value = values.get(key);
+        return value == null ? fallback : (Set<String>) value;
+    }
+    DotPreferences edit() { return this; }
+    DotPreferences putStringSet(String key, Set<String> value) {
+        if (succeeds) values.put(key, new HashSet<String>(value)); return this;
+    }
+    DotPreferences putString(String key, String value) { values.put(key, value); return this; }
+    DotPreferences remove(String key) { values.remove(key); return this; }
+    boolean commit() { return succeeds; }
+}
+class ChannelDotStateCheck {
+    static DotPreferences prefs = new DotPreferences();
+    static boolean signed = true;
+    static String datasyncId = "", accountName = "", accountEmail = "";
+    static boolean signedIn() { return signed; }
+""" + "\n".join(extract_auth(s) for s in (
+    "    static synchronized boolean channelDotRead(",
+    "    static synchronized void markChannelDotRead(",
+    "    static synchronized void saveAccount(",
+)) + """
+    static void check(boolean value, String message) {
+        if (!value) throw new AssertionError(message);
+    }
+    public static void main(String[] args) throws Exception {
+        check(!channelDotRead("UCa"), "new channel starts with dummy dot");
+        markChannelDotRead("UCa");
+        check(channelDotRead("UCa") && !channelDotRead("UCb"), "only opened channel is read");
+        markChannelDotRead("UCa");
+        check(channelDotRead("UCa"), "repeated visits are safe");
+        signed = false;
+        try {
+            markChannelDotRead("UCb");
+            throw new AssertionError("signed out visit accepted");
+        } catch (java.io.IOException expected) {}
+        signed = true;
+        prefs.succeeds = false;
+        try {
+            markChannelDotRead("UCb");
+            throw new AssertionError("failed save accepted");
+        } catch (java.io.IOException expected) {}
+        check(!channelDotRead("UCb"), "failed save does not clear a dot");
+        prefs.succeeds = true;
+        saveAccount("account1", "", "");
+        check(channelDotRead("UCa"), "same session retains read status");
+        saveAccount("account2", "", "");
+        check(!channelDotRead("UCa"), "account switch clears local dots");
+    }
+}
+"""
+
+with tempfile.TemporaryDirectory() as directory:
+    directory = Path(directory)
+    test = directory / "ChannelDotStateCheck.java"
+    test.write_text(auth_java)
+    subprocess.run(["javac", "-d", str(directory), str(test)], check=True)
+    subprocess.run(["java", "-cp", str(directory), "ChannelDotStateCheck"], check=True)
+print("Channel dot state checks passed")

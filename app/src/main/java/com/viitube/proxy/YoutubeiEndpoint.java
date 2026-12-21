@@ -1176,6 +1176,10 @@ public class YoutubeiEndpoint implements Endpoint {
                 return protobuf(new byte[0]);
             }
             String params = request.getParams();
+            if (YoutubeiResponses.isClient143853() && YouTubeAuth.signedIn()
+                    && YoutubeiResponses.CHANNEL_LIST_OPEN.equals(params)) {
+                YouTubeAuth.markChannelDotRead(channelId);
+            }
             int sort = -1;
             if (params.startsWith(YoutubeiResponses.SORT_PARAMS)) {
                 try {

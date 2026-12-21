@@ -136,7 +136,7 @@ final class YouTubeAuth {
         InnertubeEndpoint.clearCommentMemory();
         ChannelEndpoint.clearCommunity();
         prefs.edit().putString("cookies", cookieHeader).putString("sapisid", sapisid)
-                .remove("channel").remove("hidden_notifications").commit();
+                .remove("channel").remove("hidden_notifications").remove("read_channel_dots").commit();
         InnertubeEndpoint.forgetAccountLists();
         return true;
     }
@@ -144,7 +144,7 @@ final class YouTubeAuth {
     static synchronized void saveAccount(String datasync, String name, String email) {
         if (!datasyncId.isEmpty() && datasync != null && !datasyncId.equals(datasync)) {
             NotificationActions.clear();
-            prefs.edit().remove("hidden_notifications").commit();
+            prefs.edit().remove("hidden_notifications").remove("read_channel_dots").commit();
         }
         datasyncId = datasync == null ? "" : datasync;
         accountName = name == null ? "" : name;
@@ -190,6 +190,19 @@ final class YouTubeAuth {
         hidden.add(key);
         if (!prefs.edit().putStringSet("hidden_notifications", hidden).commit())
             throw new java.io.IOException("Could not save hidden notification");
+    }
+
+    static synchronized boolean channelDotRead(String channelId) {
+        return prefs != null && prefs.getStringSet("read_channel_dots",
+                java.util.Collections.<String>emptySet()).contains(channelId);
+    }
+
+    static synchronized void markChannelDotRead(String channelId) throws java.io.IOException {
+        if (!signedIn() || prefs == null) throw new java.io.IOException("Channel session unavailable");
+        java.util.Set<String> read = new java.util.HashSet<String>(
+                prefs.getStringSet("read_channel_dots", java.util.Collections.<String>emptySet()));
+        if (read.add(channelId) && !prefs.edit().putStringSet("read_channel_dots", read).commit())
+            throw new java.io.IOException("Could not save channel dot state");
     }
 
     static synchronized void saveOwnChannel(String channelId) {
