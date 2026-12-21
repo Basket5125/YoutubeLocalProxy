@@ -38,6 +38,7 @@ class SubscriptionBarCheck {
     "    private static VideoListProto.BrowseNavigation browseNavigation(",
     "    private static VideoListProto.Root browseRoot(",
     "    private static VideoListProto.Root.HeaderRender textHeader(",
+    "    private static byte[] finishBrowse(",
     "    private static byte[] rawField(",
     "    private static byte[] formattedBytes(",
 )) + """
@@ -67,7 +68,6 @@ class SubscriptionBarCheck {
     static ProtoReader channelList(byte[] bytes, boolean reload) throws Exception {
         if (reload) return field(field(reader(bytes), 10), 49399797);
         ProtoReader tab = field(field(field(field(reader(bytes), 9), 58173949), 1), 58174010);
-        check(tab.readTag() == 10 && tab.readString().equals("FEchannels"), "list browse id");
         check(tab.readTag() == 18 && tab.readString().equals("Channel list"), "list title");
         return field(field(tab, 4), 49399797);
     }
@@ -77,6 +77,12 @@ class SubscriptionBarCheck {
                 new String[]{"UCa", "Alpha", "a", "1"},
                 new String[]{"UCb", "Beta", "b"});
         byte[] page = nativeChannelList(channels, 0, false, false);
+        VideoListProto.Root parsed = VideoListProto.Root.parseFrom(page);
+        VideoListProto.Root.ResponseBody.SingleColumnBrowseResultsRenderer.Tabs.TabRenderer parsedTab =
+                parsed.getContents(0).getBrowseData(0).getTab(0).getTabRender(0);
+        check(parsedTab.getNavigationDataCount() == 0, "tab id is not a malformed navigation endpoint");
+        check(parsedTab.getTabIdentifier().equals("FEchannels"), "native tab identifier");
+        check(parsedTab.getTabTitle().equals("Channel list"), "native toolbar title");
         check(field(reader(page), 13) != null, "native toolbar header");
         ProtoReader list = channelList(page, false);
         ProtoReader filter = field(field(list, 1), 117271479);

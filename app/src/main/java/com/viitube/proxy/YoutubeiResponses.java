@@ -2056,16 +2056,15 @@ final class YoutubeiResponses {
         }
         list.writeBytes(1, rawField(50195462, section.toByteArray()));
         if (reload) return rawField(10, rawField(49399797, list.toByteArray()));
-        com.viitube.proxy.proto.ProtoWriter tab = new com.viitube.proxy.proto.ProtoWriter();
-        tab.writeString(1, ALL_CHANNELS);
-        tab.writeString(2, tr("Channel list"));
-        tab.writeBool(3, true);
-        tab.writeBytes(4, rawField(49399797, list.toByteArray()));
-        com.viitube.proxy.proto.ProtoWriter response = new com.viitube.proxy.proto.ProtoWriter();
-        response.writeRawBytes(browseRoot().toByteArray());
-        response.writeBytes(9, rawField(58173949, rawField(1, rawField(58174010, tab.toByteArray()))));
-        response.writeMessage(13, textHeader(tr("Channel list")));
-        return response.toByteArray();
+        VideoListProto.Root.ResponseBody.SingleColumnBrowseResultsRenderer.Tabs.TabRenderer tab =
+                new VideoListProto.Root.ResponseBody.SingleColumnBrowseResultsRenderer.Tabs.TabRenderer()
+                        .setTabIdentifier(ALL_CHANNELS).setTabTitle(tr("Channel list")).setSelected(1)
+                        .setRaw(rawField(4, rawField(49399797, list.toByteArray())));
+        VideoListProto.Root.ResponseBody.SingleColumnBrowseResultsRenderer tabs =
+                new VideoListProto.Root.ResponseBody.SingleColumnBrowseResultsRenderer().addTab(
+                        new VideoListProto.Root.ResponseBody.SingleColumnBrowseResultsRenderer.Tabs()
+                                .addTabRender(tab));
+        return finishBrowse(browseRoot(), tabs, textHeader(tr("Channel list")));
     }
 
     private static boolean channelHasNewContent(String[] channel) {
