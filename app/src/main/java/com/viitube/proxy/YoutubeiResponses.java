@@ -1667,8 +1667,10 @@ final class YoutubeiResponses {
         List<com.viitube.proxy.proto.ChannelBarProto.Channel> channels =
                 new java.util.ArrayList<com.viitube.proxy.proto.ChannelBarProto.Channel>();
         for (String[] channel : channelBar) {
+            boolean filter = isClient143853() && channel[0].matches("UC[A-Za-z0-9_-]{22}");
             channels.add(new com.viitube.proxy.proto.ChannelBarProto.Channel(
-                    channel[0], channel[1], avatarOrDefault(channel[2])));
+                    filter ? "FEsubscriptions" : channel[0], channel[1], avatarOrDefault(channel[2]),
+                    filter ? SUBSCRIPTION_CHANNEL_PARAMS + channel[0] : null));
         }
         com.viitube.proxy.proto.ChannelBarProto bar =
                 new com.viitube.proxy.proto.ChannelBarProto(channels);
@@ -1679,6 +1681,48 @@ final class YoutubeiResponses {
     /** The browse id of the list of every subscribed channel (the bar's "ALL"). */
     static final String ALL_CHANNELS = "FEchannels";
     static final String CHANNEL_LIST_OPEN = "vtp-channel-list-open";
+    static final String SUBSCRIPTION_CHANNEL_PARAMS = "vtpsubchannel:";
+
+    /** Native subscription bar, channel action, and channel-specific feed. */
+    static byte[] subscriptionChannelFeed(String[] channel, List<String[]> channels,
+            List<InnertubeEndpoint.Video> videos, java.util.Map<String, String> avatars,
+            long now, String continuation, boolean first) {
+        com.viitube.proxy.proto.ProtoWriter list = new com.viitube.proxy.proto.ProtoWriter();
+        if (first) {
+            com.viitube.proxy.proto.ProtoWriter header = new com.viitube.proxy.proto.ProtoWriter();
+            header.writeBytes(2, rawField(65153809, channelListButton(tr("VIEW CHANNEL"),
+                    browseNavigation(channel[0], null, "/channel/" + channel[0]).toByteArray())));
+            list.writeBytes(1, rawField(117271479, header.toByteArray()));
+        }
+        if (videos.isEmpty() && first) {
+            VideoListProto.ItemSectionRenderer section = new VideoListProto.ItemSectionRenderer()
+                    .addIcsContent(new VideoListProto.ItemSectionRenderer.IcsContents()
+                            .addMessage(new VideoListProto.MessageRenderer()
+                                    .setText(browseRuns(tr("No videos found")))));
+            list.writeBytes(1, rawField(50195462, section.toByteArray()));
+        } else {
+            for (InnertubeEndpoint.Video video : videos) {
+                list.writeBytes(1, videoSections(java.util.Collections.singletonList(video), now,
+                        true, avatars).toByteArray());
+            }
+        }
+        if (continuation != null && !continuation.isEmpty()) {
+            com.viitube.proxy.proto.ProtoWriter next = new com.viitube.proxy.proto.ProtoWriter();
+            next.writeString(1, continuation);
+            list.writeBytes(2, rawField(52047593, next.toByteArray()));
+        }
+        if (!first) return rawField(10, rawField(49399797, list.toByteArray()));
+        list.writeMessage(5, channelBar(channels));
+        VideoListProto.Root.ResponseBody.SingleColumnBrowseResultsRenderer.Tabs.TabRenderer tab =
+                new VideoListProto.Root.ResponseBody.SingleColumnBrowseResultsRenderer.Tabs.TabRenderer()
+                        .setTabIdentifier("FEsubscriptions").setTabTitle(channel[1]).setSelected(1)
+                        .setRaw(rawField(4, rawField(49399797, list.toByteArray())));
+        VideoListProto.Root.ResponseBody.SingleColumnBrowseResultsRenderer tabs =
+                new VideoListProto.Root.ResponseBody.SingleColumnBrowseResultsRenderer().addTab(
+                        new VideoListProto.Root.ResponseBody.SingleColumnBrowseResultsRenderer.Tabs()
+                                .addTabRender(tab));
+        return finishBrowse(browseRoot(), tabs, textHeader(channel[1]));
+    }
 
     /** With a bar over the list (channels, categories) and a header on its first section. */
     static byte[] videoList(String identifier, String title, List<InnertubeEndpoint.Video> videos,
