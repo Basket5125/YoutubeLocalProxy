@@ -221,7 +221,7 @@ print("Subscription bar checks passed")
 
 assert 'YouTubeAuth.markChannelDotRead(channelId)' in endpoint
 assert 'YoutubeiResponses.CHANNEL_LIST_OPEN.equals(params)' in endpoint
-assert '.remove("channel").remove("hidden_notifications").remove("read_channel_dots")' in auth
+assert '.remove("channel").remove("hidden_notifications_list").remove("read_channel_dots_list")' in auth
 
 
 def extract_auth(signature):
@@ -243,7 +243,13 @@ class DotPreferences {
     DotPreferences putStringSet(String key, Set<String> value) {
         if (succeeds) values.put(key, new HashSet<String>(value)); return this;
     }
-    DotPreferences putString(String key, String value) { values.put(key, value); return this; }
+    String getString(String key, String fallback) {
+        Object value = values.get(key);
+        return value == null ? fallback : (String) value;
+    }
+    DotPreferences putString(String key, String value) {
+        if (succeeds) values.put(key, value); return this;
+    }
     DotPreferences remove(String key) { values.remove(key); return this; }
     boolean commit() { return succeeds; }
 }
@@ -253,6 +259,8 @@ class ChannelDotStateCheck {
     static String datasyncId = "", accountName = "", accountEmail = "";
     static boolean signedIn() { return signed; }
 """ + "\n".join(extract_auth(s) for s in (
+    "    private static java.util.Set<String> stringSet(",
+    "    private static boolean putStringSet(",
     "    static synchronized boolean channelDotRead(",
     "    static synchronized void markChannelDotRead(",
     "    static synchronized void saveAccount(",

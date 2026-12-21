@@ -82,6 +82,9 @@ message root {
         }
         repeated format nondashFormat = 2;
         repeated format dashFormat = 3;
+        // A live stream's HLS playlist (StreamingData afmi.e of 12.45.56): the app plays it
+        // with its own HLS player when there is no file for the video.
+        string hlsManifestUrl = 5;
         string serverAbrStreamingUrl = 15;
     }
     repeated playerFormats formats = 4;

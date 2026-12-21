@@ -9,6 +9,7 @@
         android:allowBackup="true"
         android:label="YouTube Proxy"
         android:largeHeap="true"
+        android:usesCleartextTraffic="true"
         android:icon="@android:drawable/ic_menu_info_details">
 
         <activity

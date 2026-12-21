@@ -1904,9 +1904,13 @@ public class InnertubeEndpoint implements Endpoint {
         headers.put("Accept", "*/*");
         // A signed-in session (see YouTubeAuth) goes with the web clients, the ones a browser
         // signs in with; the app clients (ANDROID, IOS...) would need an OAuth token instead.
-        if (YouTubeAuth.signedIn() && ("WEB".equals(clientName) || "MWEB".equals(clientName))) {
-            YouTubeAuth.sign(headers, "MWEB".equals(clientName)
-                    ? "https://m.youtube.com" : "https://www.youtube.com");
+        // Not the player of a stream to play: a signed-in answer's links want a PO token
+        // (403 without one), the anonymous one's 360p file plays as it is.
+        if (YouTubeAuth.signedIn() && ("WEB".equals(clientName) || "MWEB".equals(clientName))
+                && !"player".equals(endpoint)) {
+            // The origin has to be the host the request goes to (www.youtube.com) for both;
+            // m.youtube.com was refused with "Origin doesn't match Host for XD3".
+            YouTubeAuth.sign(headers, "https://www.youtube.com");
         }
         if (extraHeaders != null) headers.putAll(extraHeaders);
 
@@ -1965,11 +1969,80 @@ public class InnertubeEndpoint implements Endpoint {
             synchronized (ACCOUNT_FEEDS) {
                 ACCOUNT_FEEDS.put(browseId, new Object[]{videos, System.currentTimeMillis(), Math.max(limit, 50)});
             }
+            synchronized (FEED_CONTINUATIONS) {
+                FEED_CONTINUATIONS.put(browseId, new Object[]{lastContinuation(response),
+                        System.currentTimeMillis()});
+            }
             return copies(videos, limit);
         } catch (Exception e) {
             android.util.Log.w("YouTubeAuth", "feed " + browseId + " failed: " + e);
             return new ArrayList<Video>();
         }
+    }
+
+    /** One page of an account feed and YouTube's token for the page after it ("" at the end). */
+    static final class FeedPage {
+        final List<Video> videos = new ArrayList<Video>();
+        String next = "";
+    }
+
+    /**
+     * The page of an account feed that YouTube's continuation token points at, so a feed can be
+     * scrolled past its first page (the home feed of youtube.com goes on for hundreds of videos).
+     */
+    static FeedPage accountFeedPage(String continuation, Config config) {
+        FeedPage page = new FeedPage();
+        if (!YouTubeAuth.signedIn() || continuation == null || continuation.isEmpty()) return page;
+        try {
+            JSONObject response = post("browse", context(config).put("continuation", continuation), config);
+            page.videos.addAll(collectVideos(response, 100));
+            page.next = lastContinuation(response);
+        } catch (Exception e) {
+            android.util.Log.w("YouTubeAuth", "feed page failed: " + e);
+        }
+        return page;
+    }
+
+    /** YouTube's token for the next page of the account feed, read along with its first page. */
+    static String accountFeedContinuation(String browseId, Config config) {
+        if (!YouTubeAuth.signedIn()) return "";
+        synchronized (FEED_CONTINUATIONS) {
+            Object[] kept = FEED_CONTINUATIONS.get(browseId);
+            if (kept != null && System.currentTimeMillis() - (Long) kept[1] < ACCOUNT_FEED_TTL) {
+                return (String) kept[0];
+            }
+        }
+        return "";
+    }
+
+    private static final java.util.Map<String, Object[]> FEED_CONTINUATIONS =
+            new java.util.HashMap<String, Object[]>();
+
+    /** The token of the last "load more" item in an answer, wherever it is nested. */
+    static String lastContinuation(Object node) {
+        String found = "";
+        if (node instanceof JSONObject) {
+            JSONObject object = (JSONObject) node;
+            JSONObject renderer = object.optJSONObject("continuationItemRenderer");
+            if (renderer != null) {
+                JSONObject endpoint = renderer.optJSONObject("continuationEndpoint");
+                JSONObject command = endpoint == null ? null : endpoint.optJSONObject("continuationCommand");
+                String token = command == null ? "" : command.optString("token", "");
+                if (!token.isEmpty()) return token;
+            }
+            java.util.Iterator<String> keys = object.keys();
+            while (keys.hasNext()) {
+                String token = lastContinuation(object.opt(keys.next()));
+                if (!token.isEmpty()) found = token;
+            }
+        } else if (node instanceof JSONArray) {
+            JSONArray array = (JSONArray) node;
+            for (int i = 0; i < array.length(); i++) {
+                String token = lastContinuation(array.opt(i));
+                if (!token.isEmpty()) found = token;
+            }
+        }
+        return found;
     }
 
     static final class Notification {

@@ -143,7 +143,20 @@ final class GpmStream {
                 byte[] audio = clen > 0 ? DiskCache.get(AUDIO_AREA, diskKey) : null;
                 boolean fromDisk = audio != null && audio.length == clen;
                 if (!fromDisk) {
-                    audio = download(streams.audioUrl, clen);
+                    try {
+                        audio = download(streams.audioUrl, clen);
+                    } catch (java.io.IOException e) {
+                        // That instance answers lookups but not with the file (refused, or a link
+                        // it cannot be reached at): once more with another one.
+                        android.util.Log.w("Gpm", "audio of " + songId + " from " + streams.instance
+                                + " failed, trying another instance: " + e);
+                        InvidiousLookup.mediaRefused(songId);
+                        streams = InvidiousLookup.streams(songId, config);
+                        if (streams == null || streams.audio == null || streams.audioUrl.isEmpty()) throw e;
+                        clen = parseLong(streams.audio.optString("contentLength", "0"));
+                        diskKey = songId + "_" + clen;
+                        audio = download(streams.audioUrl, clen);
+                    }
                     if (clen > 0) DiskCache.put(AUDIO_AREA, diskKey, audio, AUDIO_CACHE_BYTES);
                 }
                 Mp4Mux.putBuffer(songId, audio);
@@ -235,9 +248,8 @@ final class GpmStream {
         return response;
     }
 
-    private static final String UA =
-            "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) "
-                    + "Chrome/131.0.0.0 Safari/537.36";
+    /** The audio comes from an Invidious instance, so the app names itself (issue #29). */
+    private static final String UA = InvidiousLookup.USER_AGENT;
 
     /**
      * Reads a whole stream into memory. The length is known (the format's contentLength), so one

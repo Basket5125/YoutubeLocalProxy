@@ -68,9 +68,8 @@ public class SettingsActivity extends Activity {
         }
 
         boolean possible() {
-            return instanceField.getText().toString().trim().length() > 0
-                    || listField.getText().toString().trim().length() > 0
-                    || token.isChecked();
+            // YouTube's own streams (IOS_PRODUCER) give every quality without an instance.
+            return true;
         }
 
         void update() {
@@ -233,6 +232,8 @@ public class SettingsActivity extends Activity {
     private CheckBox captions;
     private CheckBox ryd;
     private CheckBox poToken;
+    /** The gecko flavor's JavaScript engine (null in the classic flavor). */
+    private CheckBox jsEngine;
     private CheckBox preload;
 
     @Override
@@ -370,19 +371,18 @@ public class SettingsActivity extends Activity {
         playbackModes.addView(select);
         option(screen, "Playback format", playbackModes,
                 "One file straight from YouTube is what the old apps play best. The qualities "
-                        + "above 360p are put together on this phone out of an Invidious "
-                        + "instance's streams, so they need one below; \"Select in app\" lists "
-                        + "them all and leaves the choice to the app's own quality menu.");
+                        + "above 360p are put together on this phone out of YouTube's own "
+                        + "streams (an Invidious instance's only when YouTube has none); "
+                        + "\"Select in app\" lists them all and leaves the choice to the app's "
+                        + "own quality menu.");
 
         invidious = new EditText(this);
         invidious.setSingleLine(true);
         invidious.setHint("https://instance.example (optional)");
         invidious.setText(config.getString("invidious_instance", ""));
         option(screen, "Invidious instance", invidious,
-                "An instance to try before the list below. With one set, the playback links come "
-                        + "from it, which is what makes 720p with sound in one file possible, and "
-                        + "its links keep working past the first minute, which YouTube's own no "
-                        + "longer do. Leave it empty to use only the list.");
+                "A fallback for when YouTube itself gives no playable stream: tried before the "
+                        + "list below. Leave it empty to use only the list.");
 
         invidiousList = new EditText(this);
         invidiousList.setSingleLine(true);
@@ -394,7 +394,21 @@ public class SettingsActivity extends Activity {
                         + "after another until one answers - so a dead instance is skipped by "
                         + "itself. Empty means the manual instance above only.");
 
-        boolean canMint = android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.M;
+        boolean gecko = "gecko".equals(BuildConfig.FLAVOR);
+        if (gecko) {
+            jsEngine = new CheckBox(this);
+            jsEngine.setText("Use GeckoView for tokens");
+            jsEngine.setChecked(config.getBool("js_engine", true));
+            option(screen, null, jsEngine,
+                    "Mints proof-of-origin tokens (the option below) with the GeckoView engine "
+                            + "this build carries. GeckoView starts in a process of its own only "
+                            + "while it works (20-30 seconds, about 130 MB of memory, once in "
+                            + "six hours) and ends a minute later. Applies after the proxy is "
+                            + "restarted.");
+        }
+
+        boolean canMint = gecko
+                || android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.M;
         poToken = new CheckBox(this);
         poToken.setText(canMint ? "Mint a proof-of-origin token"
                 : "Mint a proof-of-origin token (needs Android 6)");
@@ -556,6 +570,7 @@ public class SettingsActivity extends Activity {
         }
         if (PLAYBACK.equals(category)) {
             config.setBool("po_token", poToken.isChecked());
+            if (jsEngine != null) config.setBool("js_engine", jsEngine.isChecked());
             String instance = invidious.getText().toString().trim();
             config.setString("invidious_instance", instance);
             String listUrl = invidiousList.getText().toString().trim();

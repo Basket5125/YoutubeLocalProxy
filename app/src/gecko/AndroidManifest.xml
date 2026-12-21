@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <application>
+        <!-- GeckoView, started only while a token is minted and ended after (GeckoClient). -->
+        <service
+            android:name=".GeckoService"
+            android:exported="false"
+            android:process=":gecko" />
+    </application>
+</manifest>

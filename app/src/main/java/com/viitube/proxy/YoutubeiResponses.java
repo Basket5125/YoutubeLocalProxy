@@ -535,6 +535,14 @@ final class YoutubeiResponses {
                 .addSectionListContinuation(data)).toByteArray();
     }
 
+    /** The next page of Home (12.x): the same cards as its first page, and the token after it. */
+    static byte[] homeContinuation(List<InnertubeEndpoint.Video> videos, long now,
+                                   java.util.Map<String, String> avatars, String continuationToken) {
+        return new VideoListProto.Root().setContinuation(new VideoListProto.Root.ContinuationContents()
+                .addSectionListContinuation(sectionList(videoSections(videos, now, true, avatars),
+                        continuationToken))).toByteArray();
+    }
+
     /** More posts of a channel's Community tab, as the answer to a continuation request. */
     static byte[] communityContinuation(List<ChannelEndpoint.Post> posts, String continuationToken) {
         VideoListProto.ItemSectionRenderer section = new VideoListProto.ItemSectionRenderer();
@@ -768,6 +776,8 @@ final class YoutubeiResponses {
         String popularAvatar = POPULAR_AVATAR;
         /** Newest uploads of the channel that uploaded last: the first shelf of Home. */
         List<InnertubeEndpoint.Video> firstChannelVideos = new java.util.ArrayList<InnertubeEndpoint.Video>();
+        /** The token of Home's next page (12.x), so the feed goes on when scrolled; "" for none. */
+        String continuation = "";
     }
 
     /** YouTube's auto-generated "#PopularOnYouTube" channel. */
@@ -787,7 +797,8 @@ final class YoutubeiResponses {
         if (clientMajorVersion >= PIVOT_BAR_VERSION) {
             VideoListProto.Root.ResponseBody.SingleColumnBrowseResultsRenderer.Tabs homeTab =
                     tab("FEwhat_to_watch", "Home", true, 0, isClient143853()
-                            ? homeTopics(extras) : videoSections(home, now, true, avatars));
+                            ? homeTopics(extras) : videoSections(home, now, true, avatars),
+                            isClient143853() ? null : extras.continuation);
             if (isClient143853()) {
                 VideoListProto.Root.ResponseBody.SingleColumnBrowseResultsRenderer.Tabs.TabRenderer
                         .ContentEntry.ContentData.ContentActualData feed = homeVideoSections(home, now, avatars, extras.posts);
@@ -4187,6 +4198,8 @@ final class YoutubeiResponses {
         String description = "";
         long viewCount;
         boolean isLiveContent = true;
+        /** A stream that is live now: its HLS playlist, played by the app's own HLS player. */
+        String hlsUrl = "";
         String storyboardSpec = "";
         boolean isEquirectangular;
         AndroidPlayerProto.Root.InfoCards infoCards;
@@ -4345,7 +4358,7 @@ final class YoutubeiResponses {
     static byte[] player(PlayerInfo info, int clientMajorVersion) {
         AndroidPlayerProto.Root root = new AndroidPlayerProto.Root();
         AndroidPlayerProto.Root.PlayabilityStatus playability = new AndroidPlayerProto.Root.PlayabilityStatus();
-        if (info.error.isEmpty() && !info.formats.isEmpty()) {
+        if (info.error.isEmpty() && (!info.formats.isEmpty() || !info.hlsUrl.isEmpty())) {
             playability.setStatus(0).setPlayableInEmbed(1).setContentParams("CAESAggB");
         } else {
             // Innertube status 2 is UNPLAYABLE; the reason is shown to the user.
@@ -4387,9 +4400,9 @@ final class YoutubeiResponses {
             root.addPlayerconfigmsg(config);
         }
 
-        if (!info.formats.isEmpty()) {
+        if (!info.formats.isEmpty() || !info.hlsUrl.isEmpty()) {
             AndroidPlayerProto.Root.PlayerFormats formats = new AndroidPlayerProto.Root.PlayerFormats()
-                    .setExpiresInSeconds(21540);
+                    .setExpiresInSeconds(21540).setHlsManifestUrl(info.hlsUrl);
             for (StreamFormat format : info.formats) {
                 AndroidPlayerProto.Root.PlayerFormats.Format entry =
                         new AndroidPlayerProto.Root.PlayerFormats.Format()

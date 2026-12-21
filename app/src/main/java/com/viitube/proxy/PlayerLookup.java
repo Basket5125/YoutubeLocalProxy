@@ -37,6 +37,19 @@ public class PlayerLookup {
             "", "", "", "", "", 0)
     };
 
+    /**
+     * YouTube's creator app for iPhone. Its answer has H.264 streams up to 1080p with plain
+     * links that play to the end with neither a token nor the player script (tested December
+     * 2026, the client yt-dlp also uses); muxed by this proxy, they replace an instance.
+     */
+    private static final PlayerProfile IOS_PRODUCER = new PlayerProfile("IOS_PRODUCER", "0.147.945",
+        "com.google.ios.youtubeproducer/0.147.945 (iPhone16,2; U; CPU iOS 18_3_2 like Mac OS X;)",
+        "92", "MOBILE", "iPhone", "18.3.2.22D82", "Apple", "iPhone16,2", "", 0);
+
+    static JSONObject fetchProducerPlayer(String videoId, Config config) throws Exception {
+        return fetchProfilePlayer(videoId, config, IOS_PRODUCER);
+    }
+
     private static final String VR_USER_AGENT_FORMAT =
         "com.google.android.apps.youtube.vr.oculus/%s (Linux; U; Android 12L; "
             + "eureka-user Build/SQ3A.220605.009.A1) gzip";
@@ -47,6 +60,7 @@ public class PlayerLookup {
      * ANDROID_VR versions still get complete files for some videos, so they come first.
      */
     private static final PlayerProfile[] MUX_PROFILES = {
+        IOS_PRODUCER,
         new PlayerProfile("ANDROID_VR", "1.62.27", String.format(VR_USER_AGENT_FORMAT, "1.62.27"),
             "28", "", "Android", "12L", "Oculus", "Quest 3", "", 32),
         new PlayerProfile("ANDROID_VR", "1.65.10", String.format(VR_USER_AGENT_FORMAT, "1.65.10"),
@@ -63,10 +77,14 @@ public class PlayerLookup {
             // Never the browser: its links carry an "n" that has to be put through the player
             // script before the server serves them at full speed, and this proxy cannot run
             // that script, so a stream muxed out of one of them arrives a trickle at a time.
-            if (profile.name.startsWith("WEB") || "MWEB".equals(profile.name)) continue;
+            if ((profile.name.startsWith("WEB") || "MWEB".equals(profile.name))
+                    && !JsSolver.available()) continue;
             try {
                 JSONObject player = fetchProfilePlayer(videoId, config, profile);
-                if (findMuxFormats(player, 720) != null) players.add(player);
+                boolean usable = findMuxFormats(player, 720) != null;
+                android.util.Log.i("PlayerLookup", videoId + " mux " + profile.name + " "
+                        + profile.version + (usable ? ": streams" : ": none"));
+                if (usable) players.add(player);
             } catch (Exception error) {
                 android.util.Log.w("PlayerLookup", profile.name + " " + profile.version
                         + " player failed: " + error.getMessage());
@@ -93,6 +111,15 @@ public class PlayerLookup {
     private static final long LOOKUP_RETRY_MS = 10L * 60 * 1000;
     private static long signatureTimestampFailed;
 
+    /** The player script the signature timestamp was read from; the links are signed with it. */
+    private static volatile String playerHash = "";
+
+    static String playerScriptUrl() {
+        String hash = playerHash;
+        return hash.isEmpty() ? null
+                : "https://www.youtube.com/s/player/" + hash + "/player_ias.vflset/en_US/base.js";
+    }
+
     static synchronized String signatureTimestamp(Config config) {
         long now = System.currentTimeMillis();
         if (!signatureTimestamp.isEmpty() && now - signatureTimestampTime < 24L * 3600 * 1000) {
@@ -110,6 +137,8 @@ public class PlayerLookup {
                             + "/player_ias.vflset/en_US/base.js", SIGNATURE_TIMESTAMP, WEB_USER_AGENT);
             if (!found.isEmpty()) {
                 signatureTimestamp = found;
+                playerHash = hash;
+                JsSolver.warm(playerScriptUrl());
                 signatureTimestampTime = System.currentTimeMillis();
                 signatureTimestampFailed = 0;
                 android.util.Log.i("PlayerLookup", "player " + hash + ", signature timestamp " + found);
@@ -394,7 +423,23 @@ public class PlayerLookup {
             try {
                 JSONObject candidate = fetchProfilePlayer(videoId, config, profile);
                 latest = candidate;
-                if (findModeUrl(candidate, mode) != null) return candidate;
+                JSONObject status = candidate.optJSONObject("playabilityStatus");
+                boolean found = findModeUrl(candidate, mode) != null;
+                android.util.Log.i("PlayerLookup", videoId + " " + profile.name + ": "
+                        + (status == null ? "no status" : status.optString("status"))
+                        + (candidate.optJSONObject("videoDetails") == null ? ", no details" : "")
+                        + (found ? ", " + mode + " stream" : ", no " + mode + " stream"));
+                if (found) return candidate;
+                // Since December 2026 YouTube answers OK with no single file for many videos.
+                // The other clients then have none usable either (MWEB's needs its signature
+                // deciphered, IOS has none), so asking them only delays the instance fallback.
+                // Another client is tried only after an error or a refusal.
+                // With a JavaScript engine (gecko flavor) MWEB's file is signed and used instead.
+                if ("360p".equals(mode) && !JsSolver.available()
+                        && status != null && "OK".equals(status.optString("status"))
+                        && candidate.optJSONObject("videoDetails") != null) {
+                    return candidate;
+                }
             } catch (Exception error) {
                 lastError = error;
                 android.util.Log.w("PlayerLookup", profile.name
@@ -469,7 +514,10 @@ public class PlayerLookup {
                 // the whole video; without it the server stops after the first minute. The one
                 // sent here belongs to the session, and it is the one put on the links as well.
                 if (profile.name.startsWith("WEB") || "MWEB".equals(profile.name)) {
-                    String token = sessionToken(config);
+                    // With GeckoView (as NewPipe does): the player request carries a token for
+                    // the video, the links the one for the visitor (see playableFormatUrl).
+                    String token = JsSolver.available() ? poToken(videoId, config) : sessionToken(config);
+                    if (JsSolver.available()) sessionToken(config);
                     if (!token.isEmpty()) {
                         payload.put("serviceIntegrityDimensions",
                                 new JSONObject().put("poToken", token));
@@ -734,8 +782,13 @@ public class PlayerLookup {
                     generation = playerCacheGeneration;
                 }
                 JSONObject response = loader.load();
+                // "Sign in to confirm you're not a bot" passes after a while; kept, it would
+                // leave the video unplayable until the proxy restarts.
+                JSONObject status = response.optJSONObject("playabilityStatus");
+                boolean refusal = status != null
+                        && "LOGIN_REQUIRED".equals(status.optString("status"));
                 synchronized (PLAYER_CACHE) {
-                    if (generation == playerCacheGeneration) {
+                    if (generation == playerCacheGeneration && !refusal) {
                         PLAYER_CACHE.put(key, response);
                         while (PLAYER_CACHE.size() > PLAYER_CACHE_LIMIT) {
                             Iterator<String> oldest = PLAYER_CACHE.keySet().iterator();
@@ -787,15 +840,27 @@ public class PlayerLookup {
         }
     }
 
+    private static final java.util.regex.Pattern WEB_CLIENT_LINK =
+            java.util.regex.Pattern.compile("[?&]c=(MWEB|WEB[A-Z_]*)(&|$)");
+
     private static String playableFormatUrl(JSONObject format) {
         String url = format.optString("url", "");
-        if (!url.isEmpty()) return url;
+        if (!url.isEmpty()) {
+            // A browser client's link carries an "n" the player script has to turn into the
+            // one the server takes (403 or a trickle otherwise).
+            if (JsSolver.available() && WEB_CLIENT_LINK.matcher(url).find()) {
+                String signed = withSolvedN(url, playerScriptUrl());
+                return signed == null ? "" : withSessionToken(signed);
+            }
+            return url;
+        }
 
         String cipher = format.optString("signatureCipher", format.optString("cipher", ""));
         if (cipher.isEmpty()) return "";
         try {
             String cipherUrl = null;
             String signature = null;
+            String scrambled = null;
             String signatureParameter = "signature";
             for (String pair : cipher.split("&")) {
                 int separator = pair.indexOf('=');
@@ -805,13 +870,75 @@ public class PlayerLookup {
                 if ("url".equals(key)) cipherUrl = value;
                 else if ("sig".equals(key) || "signature".equals(key)) signature = value;
                 else if ("sp".equals(key)) signatureParameter = value;
+                else if ("s".equals(key)) scrambled = value;
             }
             if (cipherUrl != null && signature != null) {
                 String joiner = cipherUrl.contains("?") ? "&" : "?";
                 return cipherUrl + joiner + URLEncoder.encode(signatureParameter, "UTF-8")
                         + "=" + URLEncoder.encode(signature, "UTF-8");
             }
+            // A scrambled signature ("s"): YouTube's player script turns it into the real one,
+            // and the link's "n" with it (unchanged, the server sends a trickle). Only with
+            // the JavaScript engine of the gecko flavor.
+            if (cipherUrl != null && scrambled != null && JsSolver.available()) {
+                String[] signed = signWebLink(cipherUrl, scrambled, playerScriptUrl());
+                if (signed == null) return "";
+                String joiner = signed[0].contains("?") ? "&" : "?";
+                return withSessionToken(signed[0] + joiner + URLEncoder.encode(signatureParameter, "UTF-8")
+                        + "=" + URLEncoder.encode(signed[1], "UTF-8"));
+            }
         } catch (Exception ignored) { }
         return "";
+    }
+
+    private static final java.util.regex.Pattern N_PARAMETER =
+            java.util.regex.Pattern.compile("([?&]n=)([^&]+)");
+
+    /**
+     * The visitor's token on a browser link as "pot": without it the server stops serving
+     * the adaptive streams after their first bytes.
+     */
+    private static String withSessionToken(String url) {
+        String token = sessionToken;
+        if (token.isEmpty() || url.contains("&pot=") || url.contains("?pot=")) return url;
+        try {
+            return url + (url.contains("?") ? "&" : "?") + "pot=" + URLEncoder.encode(token, "UTF-8");
+        } catch (java.io.UnsupportedEncodingException e) {
+            return url;
+        }
+    }
+
+    /** The link with its "n" put through the player script, or null when that failed. */
+    private static String withSolvedN(String url, String player) {
+        try {
+            java.util.regex.Matcher m = N_PARAMETER.matcher(url);
+            if (!m.find()) return url;
+            String challenge = URLDecoder.decode(m.group(2), "UTF-8");
+            String[] solved = JsSolver.solve(player, null, challenge);
+            if (solved == null || solved[1] == null) return null;
+            return url.substring(0, m.start(2)) + URLEncoder.encode(solved[1], "UTF-8")
+                    + url.substring(m.end(2));
+        } catch (Exception e) {
+            return null;
+        }
+    }
+
+    /**
+     * {the link with its "n" put through the player script, the real signature}, or null when
+     * the solver failed.
+     */
+    private static String[] signWebLink(String url, String scrambled, String player) {
+        try {
+            java.util.regex.Matcher m = N_PARAMETER.matcher(url);
+            String challenge = m.find() ? URLDecoder.decode(m.group(2), "UTF-8") : null;
+            String[] solved = JsSolver.solve(player, scrambled, challenge);
+            if (solved == null || solved[0] == null) return null;
+            if (challenge == null) return new String[]{url, solved[0]};
+            if (solved[1] == null) return null;
+            return new String[]{url.substring(0, m.start(2)) + URLEncoder.encode(solved[1], "UTF-8")
+                    + url.substring(m.end(2)), solved[0]};
+        } catch (Exception e) {
+            return null;
+        }
     }
 }

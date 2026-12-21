@@ -136,7 +136,7 @@ final class YouTubeAuth {
         InnertubeEndpoint.clearCommentMemory();
         ChannelEndpoint.clearCommunity();
         prefs.edit().putString("cookies", cookieHeader).putString("sapisid", sapisid)
-                .remove("channel").remove("hidden_notifications").remove("read_channel_dots").commit();
+                .remove("channel").remove("hidden_notifications_list").remove("read_channel_dots_list").commit();
         InnertubeEndpoint.forgetAccountLists();
         return true;
     }
@@ -144,7 +144,7 @@ final class YouTubeAuth {
     static synchronized void saveAccount(String datasync, String name, String email) {
         if (!datasyncId.isEmpty() && datasync != null && !datasyncId.equals(datasync)) {
             NotificationActions.clear();
-            prefs.edit().remove("hidden_notifications").remove("read_channel_dots").commit();
+            prefs.edit().remove("hidden_notifications_list").remove("read_channel_dots_list").commit();
         }
         datasyncId = datasync == null ? "" : datasync;
         accountName = name == null ? "" : name;
@@ -178,30 +178,45 @@ final class YouTubeAuth {
         return ownChannel;
     }
 
+    /**
+     * A set of strings kept in the preferences as one line, one entry per line: the preferences'
+     * own string sets only exist from Android 3.0, and this app runs on 2.3.
+     */
+    private static java.util.Set<String> stringSet(String key) {
+        java.util.Set<String> set = new java.util.HashSet<String>();
+        String value = prefs.getString(key, "");
+        for (String part : value.split("\n")) if (!part.isEmpty()) set.add(part);
+        return set;
+    }
+
+    private static boolean putStringSet(String key, java.util.Set<String> set) {
+        StringBuilder value = new StringBuilder();
+        for (String part : set) value.append(part).append('\n');
+        return prefs.edit().putString(key, value.toString()).commit();
+    }
+
     static synchronized boolean notificationHidden(String key) {
-        return prefs != null && prefs.getStringSet("hidden_notifications",
-                java.util.Collections.<String>emptySet()).contains(key);
+        return prefs != null && stringSet("hidden_notifications_list").contains(key);
     }
 
     static synchronized void hideNotification(String key) throws java.io.IOException {
         if (!signedIn() || prefs == null) throw new java.io.IOException("Notification session unavailable");
         java.util.Set<String> hidden = new java.util.HashSet<String>(
-                prefs.getStringSet("hidden_notifications", java.util.Collections.<String>emptySet()));
+                stringSet("hidden_notifications_list"));
         hidden.add(key);
-        if (!prefs.edit().putStringSet("hidden_notifications", hidden).commit())
+        if (!putStringSet("hidden_notifications_list", hidden))
             throw new java.io.IOException("Could not save hidden notification");
     }
 
     static synchronized boolean channelDotRead(String channelId) {
-        return prefs != null && prefs.getStringSet("read_channel_dots",
-                java.util.Collections.<String>emptySet()).contains(channelId);
+        return prefs != null && stringSet("read_channel_dots_list").contains(channelId);
     }
 
     static synchronized void markChannelDotRead(String channelId) throws java.io.IOException {
         if (!signedIn() || prefs == null) throw new java.io.IOException("Channel session unavailable");
         java.util.Set<String> read = new java.util.HashSet<String>(
-                prefs.getStringSet("read_channel_dots", java.util.Collections.<String>emptySet()));
-        if (read.add(channelId) && !prefs.edit().putStringSet("read_channel_dots", read).commit())
+                stringSet("read_channel_dots_list"));
+        if (read.add(channelId) && !putStringSet("read_channel_dots_list", read))
             throw new java.io.IOException("Could not save channel dot state");
     }
 

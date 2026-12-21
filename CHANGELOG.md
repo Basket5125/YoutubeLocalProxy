@@ -1,5 +1,47 @@
 # Changelog
 
+## 0.7 - 2026-12-21
+
+- **Every quality plays straight from YouTube again, without an Invidious instance** (issues
+  #13, #36, #41, #44). YouTube's creator app for iPhone (the IOS_PRODUCER client) still gets
+  H.264 streams up to 1080p whose links play to the end with no token; the proxy muxes 360p,
+  720p and 1080p out of them. "Select in app" no longer needs an instance. The single 360p file
+  is used where YouTube still hands it out. Invidious instances are only a fallback now, for a
+  video YouTube gives nothing for or whose links it refuses.
+- **New "gecko" build** for Android 4.1 and later (much bigger: GeckoView 118). It can mint
+  YouTube's proof-of-origin tokens on phones older than Android 6 (switch "Mint a
+  proof-of-origin token" on; off by default, since tokens unlock nothing more today). GeckoView
+  runs in a process of its own only while it mints, a few seconds once in six hours, and ends a
+  minute later, so the proxy keeps its usual memory the rest of the time. When it happens to run,
+  it also signs the web client's 360p links (yt-dlp's EJS solver). The classic build is
+  unchanged in size, runs from Android 2.3 and plays every quality without it.
+- **Android 9 and later can use the instance list.** The app blocked plain-http traffic, so the
+  list (and every http instance on it) failed there; only a manually entered https instance
+  worked.
+- **Instance links that pointed nowhere are fixed.** Some instances name an internal port, a LAN
+  address or another domain of theirs in their video links; those are now pointed at the address
+  the instance was reached at. On Android before 7.1, which does not trust Let's Encrypt's newer
+  certificates, an http-listed instance's https links are opened over http.
+- Signed-in requests of the mobile web client were refused ("Origin doesn't match Host").
+- **The proxy names itself to the instances** ("YoutubeLocalProxy/0.7" with a link to this page)
+  instead of pretending to be Firefox (issue #29). Instances are still tried in a random order.
+- **Play Music:** a song whose instance fails to deliver the audio is tried once more with another
+  instance.
+- **YouTube 12.x Home goes on when scrolled**: the account's own feed page after page when signed
+  in, the chart up to about 100 videos when not (issue #25).
+- **Live streams** are answered with YouTube's HLS playlist on 12.x, which plays them in the app's
+  own HLS player when YouTube hands the playlist out.
+- A "confirm you're not a bot" answer from YouTube is no longer kept in the cache, so a video works
+  again once YouTube lets the requests through.
+- **From the YoutubeLocalProxy-Plus fork by ErikaXGH** (merged with its history), mostly for
+  YouTube 14.38.53: playback speed and VR/360-degree playback, video size kept for non-16:9
+  videos (issue #7), Library with recent history and shortcuts (issues #37, #38), comment posting
+  and deletion, 2019 comment layout with replies, hearts and pinned comments, Inbox with
+  notifications, community posts and polls, Trending icons from the real app (issue #26) and a
+  Creator on the Rise shelf, Up next countdown and end screen, miniplayer, Autoplay settings,
+  channel list and search channel cards. The fork's account notes are stored in a form Android 2.3
+  can read.
+
 ## 0.61 - 2026-12-14
 
 - **Invidious instances from the list are tried in a random order** for every video, instead of the

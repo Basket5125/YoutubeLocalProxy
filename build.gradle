@@ -12,5 +12,7 @@ allprojects {
     repositories {
         google()
         mavenCentral()
+        // GeckoView, for the "gecko" flavor only.
+        maven { url "https://maven.mozilla.org/maven2/" }
     }
 }

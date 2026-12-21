@@ -671,6 +671,12 @@ public class YoutubeiEndpoint implements Endpoint {
     private static final String COMMUNITY_TOKEN = "p";
     private static final String PLAYLISTS_TOKEN = "l";
     private static final String RELATED_TOKEN = "r";
+    /**
+     * Home's next pages (12.x). The argument is YouTube's own token for the account's feed, or
+     * "-" for the chart shown signed out, which goes on up to {@link #HOME_CHART_MAX} videos.
+     */
+    private static final String HOME_TOKEN = "h";
+    private static final int HOME_CHART_MAX = 200;
 
     private static String continuationToken(String kind, int offset, String argument) {
         return TOKEN_PREFIX + kind + "|" + offset + "|" + argument;
@@ -854,6 +860,7 @@ public class YoutubeiEndpoint implements Endpoint {
                         InnertubeEndpoint.subscribedChannels(config), token[2].charAt(0) - '0',
                         token[2].endsWith(":1"), true));
             }
+            if (token != null && HOME_TOKEN.equals(token[0])) return homePage(token, gl, config);
             return browseContinuation(request.getContinuation(), config, context);
         }
         if ("FEpost_detail".equals(id) && YoutubeiResponses.isClient143853()) {
@@ -909,7 +916,7 @@ public class YoutubeiEndpoint implements Endpoint {
                 ? homeTopicExtras("", config) : new YoutubeiResponses.HomeExtras();
         if (id.startsWith("FEwhat_to_watch") && YouTubeAuth.signedIn()) {
             // Signed in: the account's own recommendations, as youtube.com shows them.
-            String key = "home_account_" + Integer.toHexString(YouTubeAuth.accountName().hashCode()) + "_t7" + (version >= YoutubeiResponses.PIVOT_BAR_VERSION ? "v12" : version >= 11 ? "v11" : "v10") + feedCardCacheSuffix()
+            String key = "home_account_" + Integer.toHexString(YouTubeAuth.accountName().hashCode()) + "_t7more" + (version >= YoutubeiResponses.PIVOT_BAR_VERSION ? "v12" : version >= 11 ? "v11" : "v10") + feedCardCacheSuffix()
                     + (YoutubeiResponses.isClient143853() ? "_controls6postdetail_" + homeTopics.showHomeShortcuts : "");
             byte[] cached = cached(context, key, POPULAR_MAX_AGE_MS);
             if (cached != null) return protobuf(YoutubeiResponses.homeWithInboxBadge(cached, version, true));
@@ -984,6 +991,12 @@ public class YoutubeiEndpoint implements Endpoint {
                         if (extras.accountPhoto.isEmpty()) extras.accountPhoto = own.avatar;
                     }
                 }
+                if (version >= YoutubeiResponses.PIVOT_BAR_VERSION && !YoutubeiResponses.isClient143853()) {
+                    String upstream = InnertubeEndpoint.accountFeedContinuation("FEwhat_to_watch", config);
+                    if (!upstream.isEmpty()) {
+                        extras.continuation = continuationToken(HOME_TOKEN, home.size(), upstream);
+                    }
+                }
                 List<InnertubeEndpoint.Video> all = new ArrayList<InnertubeEndpoint.Video>(home);
                 all.addAll(extras.subscriptionVideos);
                 HomePosts posts = YoutubeiResponses.isClient143853() ? homePosts(home, config) : new HomePosts();
@@ -996,7 +1009,7 @@ public class YoutubeiEndpoint implements Endpoint {
         }
         if (id.startsWith("FEwhat_to_watch")) {
             final boolean v11 = version >= 11;
-            String key = "home_" + gl + "_t7"
+            String key = "home_" + gl + "_t7more"
                     + (version >= YoutubeiResponses.PIVOT_BAR_VERSION ? "v12" : v11 ? "v11" : "v10")
                     + feedCardCacheSuffix()
                     + (YoutubeiResponses.isClient143853() ? "_controls6postdetail_" + homeTopics.showHomeShortcuts : "");
@@ -1013,6 +1026,10 @@ public class YoutubeiEndpoint implements Endpoint {
             // Version 11 apps show the same chart as Trending; older apps have a Music tab.
             List<InnertubeEndpoint.Video> second = v11 ? home : popular(gl, "Music", 20, config);
             YoutubeiResponses.HomeExtras signedOut = homeTopics;
+            if (version >= YoutubeiResponses.PIVOT_BAR_VERSION && !YoutubeiResponses.isClient143853()
+                    && !profiled && home.size() > 0) {
+                signedOut.continuation = continuationToken(HOME_TOKEN, home.size(), "-");
+            }
             HomePosts posts = YoutubeiResponses.isClient143853() ? homePosts(home, config) : new HomePosts();
             signedOut.posts = posts.items;
             byte[] answer = YoutubeiResponses.home(version, home, second, now,
@@ -1276,6 +1293,31 @@ public class YoutubeiEndpoint implements Endpoint {
      * Popular videos, shared for an hour by every tab and app version, so Home and Trending
      * show the same chart (YouTube's ranking shifts a little between two searches).
      */
+    /** The next page of Home (12.x), for the token of the page before it. */
+    private NanoHTTPD.Response homePage(String[] token, String gl, Config config) {
+        int offset = tokenOffset(token);
+        String upstream = token[2];
+        List<InnertubeEndpoint.Video> page;
+        String next = "";
+        if (!"-".equals(upstream)) {
+            // The account's feed: YouTube's next page, whatever its size.
+            InnertubeEndpoint.FeedPage feed = InnertubeEndpoint.accountFeedPage(upstream, config);
+            page = feed.videos;
+            if (!feed.next.isEmpty() && !page.isEmpty() && offset + page.size() < MAX_OFFSET) {
+                next = continuationToken(HOME_TOKEN, offset + page.size(), feed.next);
+            }
+        } else {
+            int wanted = Math.min(offset + PAGE_SIZE, HOME_CHART_MAX);
+            List<InnertubeEndpoint.Video> chart = popular(gl, "", wanted, config);
+            page = slice(chart, offset, PAGE_SIZE);
+            next = nextToken(HOME_TOKEN, offset, page.size(),
+                    chart.size() >= wanted && wanted < HOME_CHART_MAX, "-");
+        }
+        android.util.Log.i(TAG, "home from " + offset + ": " + page.size() + " videos");
+        return protobuf(YoutubeiResponses.homeContinuation(page, System.currentTimeMillis(),
+                feedAvatars(page, config), next));
+    }
+
     private static List<InnertubeEndpoint.Video> popular(String gl, String category, int limit,
                                                          Config config) {
         String key = gl + "|" + category + "|" + limit;
@@ -2477,6 +2519,16 @@ public class YoutubeiEndpoint implements Endpoint {
                     CaptionsEndpoint.proxyUrl(base, videoId, track), track.languageName,
                     track.languageCode, track.vssId, track.translatable));
         }
+        // A stream that is live now has no file at all, only YouTube's HLS playlist, which the
+        // ANDROID client still hands out and whose segments play without a token. The apps have
+        // an HLS player of their own and use it when the answer carries the playlist.
+        JSONObject streaming = player.optJSONObject("streamingData");
+        String hls = streaming == null ? "" : streaming.optString("hlsManifestUrl", "");
+        if (details != null && details.optBoolean("isLive", false) && !hls.isEmpty()) {
+            info.hlsUrl = hls;
+            android.util.Log.i(TAG, videoId + " is live: HLS");
+            return protobuf(YoutubeiResponses.player(info, version));
+        }
         // These apps switch to the file with only sound the moment the screen goes off, so it
         // is made ready here, while the video is still being asked for.
         AudioWarmup.prepare(videoId, config, player);
@@ -2487,7 +2539,9 @@ public class YoutubeiEndpoint implements Endpoint {
         // instance, so those exist only when an instance is set. The app plays the first format
         // in the list, so the playback format of the settings decides the order.
         String mode = config.getString("playback_mode", "360p");
-        InvidiousLookup.Streams streams = InvidiousLookup.streams(videoId, config);
+        // In 360p mode YouTube's own file is all that is offered: no instance is asked then.
+        InvidiousLookup.Streams streams = "360p".equals(mode) && url != null
+                ? null : InvidiousLookup.streams(videoId, config);
         boolean withInstance = streams != null;
         info.isEquirectangular = PlayerLookup.isEquirectangularPlayer(player)
                 || (withInstance && streams.isEquirectangular());

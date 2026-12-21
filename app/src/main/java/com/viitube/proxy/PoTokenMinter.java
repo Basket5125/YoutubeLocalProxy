@@ -53,8 +53,11 @@ final class PoTokenMinter {
 
     /** Whether this phone can run the program at all. */
     static boolean supported(Config config) {
-        // Off unless it is asked for: what it unlocks needs the browser's own links, which this
-        // proxy cannot sign, so with it on nothing is gained and the phone does extra work.
+        // The gecko flavor can mint with GeckoView too, but off unless asked for: tested in
+        // December 2026, MWEB's adaptive streams are SABR-only with or without a token, and its
+        // 360p file plays without one, so a token only costs the phone a BotGuard run.
+        // Otherwise off unless asked for: what it unlocks needs the browser's own links.
+        if (JsSolver.installed()) return config.getBool("po_token", false);
         return Build.VERSION.SDK_INT >= MIN_ANDROID && config.getBool("po_token", false);
     }
 
@@ -70,6 +73,24 @@ final class PoTokenMinter {
      * "" when this phone cannot mint one. Kept for six hours, and minted once at a time.
      */
     String token(String identifier) {
+        if (JsSolver.installed() && identifier != null && !identifier.isEmpty()) {
+            synchronized (this) {
+                String known = tokens.get(identifier);
+                Long when = minted.get(identifier);
+                if (known != null && when != null
+                        && System.currentTimeMillis() - when.longValue() < MAX_AGE_MS) {
+                    return known;
+                }
+            }
+            String token = JsSolver.mint(identifier);
+            if (!token.isEmpty()) {
+                synchronized (this) {
+                    tokens.put(identifier, token);
+                    minted.put(identifier, Long.valueOf(System.currentTimeMillis()));
+                }
+            }
+            return token;
+        }
         if (Build.VERSION.SDK_INT < MIN_ANDROID || broken || identifier == null
                 || identifier.isEmpty()) {
             return "";

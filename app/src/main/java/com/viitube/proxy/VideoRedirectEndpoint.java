@@ -37,7 +37,10 @@ public class VideoRedirectEndpoint implements Endpoint {
                     "Mozilla/5.0 (Windows NT 10.0; Win64; x64)");
             return true;
         } catch (java.io.IOException e) {
-            android.util.Log.i("Mp4Mux", "itag " + format.optInt("itag") + " stops early: " + e.getMessage());
+            java.util.regex.Matcher c = java.util.regex.Pattern.compile("[?&]c=([A-Z_]+)")
+                    .matcher(PlayerLookup.formatUrl(format));
+            android.util.Log.i("Mp4Mux", "itag " + format.optInt("itag") + " of "
+                    + (c.find() ? c.group(1) : "?") + " stops early: " + e.getMessage());
             return false;
         }
     }
@@ -135,21 +138,22 @@ public class VideoRedirectEndpoint implements Endpoint {
                 long started = System.currentTimeMillis();
                 JSONObject[] formats = null;
                 String[] urls = null;
-                // An Invidious instance serves the two streams itself, so they stay reachable
-                // past the first minute; YouTube's own links do not without a PO token.
-                InvidiousLookup.Streams instance = InvidiousLookup.streams(videoId, config);
-                InvidiousLookup.Pair pair = instance == null ? null : instance.pair(maxHeight);
-                if (pair != null) {
-                    formats = new JSONObject[]{pair.video, pair.audio};
-                    urls = new String[]{pair.videoUrl, pair.audioUrl};
-                }
-                for (JSONObject player : formats != null
-                        ? java.util.Collections.<JSONObject>emptyList()
-                        : PlayerLookup.fetchPlaybackCandidatesForMux(videoId, config)) {
+                // YouTube's own streams first, when their whole file is reachable without a PO
+                // token (often it is not past the first minute); the streams of an Invidious
+                // instance, which stay reachable, only when none is.
+                for (JSONObject player : PlayerLookup.fetchPlaybackCandidatesForMux(videoId, config)) {
                     JSONObject[] candidate = PlayerLookup.findMuxFormats(player, maxHeight);
                     if (candidate != null && endReachable(candidate[0]) && endReachable(candidate[1])) {
                         formats = candidate;
                         break;
+                    }
+                }
+                if (formats == null) {
+                    InvidiousLookup.Streams instance = InvidiousLookup.streams(videoId, config);
+                    InvidiousLookup.Pair pair = instance == null ? null : instance.pair(maxHeight);
+                    if (pair != null) {
+                        formats = new JSONObject[]{pair.video, pair.audio};
+                        urls = new String[]{pair.videoUrl, pair.audioUrl};
                     }
                 }
                 if (formats == null) {
@@ -314,21 +318,37 @@ public class VideoRedirectEndpoint implements Endpoint {
         // 1080p, so the warm-up builds 720p from now on.
         if ("mux1080".equals(mode) && wanted == 720) appCapsAt720 = true;
         if ("select".equals(mode) && wanted > 0) lastSelected = wanted;
-        if (wanted == 360) {
-            // 360p plays straight from YouTube, with no instance in between.
-            JSONObject direct = PlayerLookup.fetchPlaybackPlayer(videoId, config, "360p");
-            String url360 = PlayerLookup.findProgressive360pUrl(direct);
+        if (wanted == 360 || (wanted == 0 && "360p".equals(mode))) {
+            // 360p plays straight from YouTube, with no instance in between. YouTube has
+            // stopped handing the single 360p file to many clients and videos (Dec 2026), so
+            // the instance's copy of it is the next choice before giving up.
+            String url360 = direct360p(videoId, config);
+            if (url360 != null) return redirectTo(url360);
+            // Without it, 360p is muxed out of YouTube's own streams (see InvidiousLookup.streams);
+            // an instance's single file is the last choice.
+            InvidiousLookup.Streams own = InvidiousLookup.streams(videoId, config);
+            if (own != null && InvidiousLookup.YOUTUBE.equals(own.instance) && own.pair(360) != null) {
+                try {
+                    return muxed(session, videoId, config, 360);
+                } catch (Exception e) {
+                    android.util.Log.w("VideoRedirect", "No muxed 360p for " + videoId + ": " + e);
+                    forgetPlans(videoId);
+                }
+            }
+            if (InvidiousLookup.hasInstance(config)) {
+                url360 = InvidiousLookup.progressiveUrl(videoId, config);
+            }
             if (url360 != null) return redirectTo(url360);
         }
-        // The other formats are muxed from the streams of the Invidious instance, whose links
-        // keep working past the first minute.
-        if (shouldMux(wanted, mode, qs.containsKey("q")) && InvidiousLookup.hasInstance(config)) {
+        // The other formats are muxed from YouTube's own streams, or an instance's when YouTube
+        // has none (see InvidiousLookup.streams); both keep working past the first minute.
+        if (shouldMux(wanted, mode, qs.containsKey("q"))) {
             int height = wanted > 0 ? wanted : defaultHeight(mode);
             for (int attempt = 0; attempt < 2; attempt++) {
                 try {
                     return muxed(session, videoId, config, height);
                 } catch (Exception e) {
-                    android.util.Log.w("VideoRedirect", "No " + height + "p from the Invidious instance for "
+                    android.util.Log.w("VideoRedirect", "No muxed " + height + "p for "
                             + videoId + " (attempt " + (attempt + 1) + "): " + e);
                     String reason = String.valueOf(e);
                     boolean refused = reason.contains("HTTP 401") || reason.contains("HTTP 403");
@@ -342,8 +362,7 @@ public class VideoRedirectEndpoint implements Endpoint {
                 }
             }
             // 360p with sound instead: YouTube's own file first, which needs no instance.
-            String direct = PlayerLookup.findProgressive360pUrl(
-                    PlayerLookup.fetchPlaybackPlayer(videoId, config, "360p"));
+            String direct = direct360p(videoId, config);
             if (direct != null) return redirectTo(direct);
             String single = InvidiousLookup.progressiveUrl(videoId, config);
             if (single != null) return redirectTo(single);
@@ -367,6 +386,10 @@ public class VideoRedirectEndpoint implements Endpoint {
             if (url != null) player = fallback;
         }
 
+        if (url == null && InvidiousLookup.hasInstance(config)) {
+            // Last resort: the instance's own file with sound.
+            url = InvidiousLookup.progressiveUrl(videoId, config);
+        }
         if (url == null) {
             JSONObject playability = player.optJSONObject("playabilityStatus");
             String playabilityStatus = playability == null ? "" : playability.optString("status", "");
@@ -428,6 +451,17 @@ public class VideoRedirectEndpoint implements Endpoint {
      * 302, not 301: a permanent redirect is cached by players and HTTP stacks, which kept
      * serving the stream of the previously selected format (and expired stream URLs).
      */
+    /** YouTube's own single 360p file, or null when it gave none or did not answer. */
+    private static String direct360p(String videoId, Config config) {
+        try {
+            return PlayerLookup.findProgressive360pUrl(
+                    PlayerLookup.fetchPlaybackPlayer(videoId, config, "360p"));
+        } catch (Exception e) {
+            android.util.Log.w("VideoRedirect", "No direct 360p for " + videoId + ": " + e);
+            return null;
+        }
+    }
+
     private static NanoHTTPD.Response redirectTo(String url) {
         NanoHTTPD.Response resp = NanoHTTPD.newFixedLengthResponse(
                 NanoHTTPD.Response.Status.FOUND, "text/plain", "");

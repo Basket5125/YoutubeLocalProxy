@@ -686,7 +686,10 @@ public final class AndroidPlayerProto {
             private int mExpiresInSeconds = 0;
             private final java.util.List<AndroidPlayerProto.Root.PlayerFormats.Format> mNondashFormat = new java.util.ArrayList<AndroidPlayerProto.Root.PlayerFormats.Format>();
             private final java.util.List<AndroidPlayerProto.Root.PlayerFormats.Format> mDashFormat = new java.util.ArrayList<AndroidPlayerProto.Root.PlayerFormats.Format>();
+            private String mHlsManifestUrl = "";
             private String mServerAbrStreamingUrl = "";
+            public PlayerFormats setHlsManifestUrl(String value) { mHlsManifestUrl = value == null ? "" : value; return this; }
+            public String getHlsManifestUrl() { return mHlsManifestUrl; }
             public PlayerFormats setExpiresInSeconds(int value) { mExpiresInSeconds = value; return this; }
             public int getExpiresInSeconds() { return mExpiresInSeconds; }
             public PlayerFormats addNondashFormat(AndroidPlayerProto.Root.PlayerFormats.Format value) {
@@ -713,6 +716,7 @@ public final class AndroidPlayerProto {
                 if (mExpiresInSeconds != 0) writer.writeInt32(1, mExpiresInSeconds);
                 for (int i = 0; i < mNondashFormat.size(); i++) writer.writeMessage(2, mNondashFormat.get(i));
                 for (int i = 0; i < mDashFormat.size(); i++) writer.writeMessage(3, mDashFormat.get(i));
+                if (mHlsManifestUrl.length() > 0) writer.writeString(5, mHlsManifestUrl);
                 if (mServerAbrStreamingUrl.length() > 0) writer.writeString(15, mServerAbrStreamingUrl);
             }
 
@@ -732,6 +736,10 @@ public final class AndroidPlayerProto {
                         case 3:
                             if ((tag & 7) != 2) { reader.skip(tag); break; }
                             { AndroidPlayerProto.Root.PlayerFormats.Format item = new AndroidPlayerProto.Root.PlayerFormats.Format(); item.mergeFrom(reader.readMessage()); mDashFormat.add(item); }
+                            break;
+                        case 5:
+                            if ((tag & 7) != 2) { reader.skip(tag); break; }
+                            mHlsManifestUrl = reader.readString();
                             break;
                         case 15:
                             if ((tag & 7) != 2) { reader.skip(tag); break; }

@@ -1,0 +1,20 @@
+{
+  "manifest_version": 2,
+  "name": "YouTube Proxy player script solver",
+  "version": "1.5",
+  "description": "Runs YouTube's player script to sign stream links for the proxy.",
+  "browser_specific_settings": {
+    "gecko": {
+      "id": "solver@ytproxy"
+    }
+  },
+  "permissions": [
+    "nativeMessaging",
+    "geckoViewAddons",
+    "https://www.youtube.com/*"
+  ],
+  "content_security_policy": "script-src 'self' 'unsafe-eval'; object-src 'self'",
+  "background": {
+    "scripts": ["lib.min.js", "shim.js", "core.min.js", "mint.js", "solver.js"]
+  }
+}

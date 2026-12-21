@@ -76,8 +76,9 @@ final class AudioWarmup {
                 Thread.sleep(SETTLE_MS);
                 String url = audioUrl();
                 if (url.isEmpty()) return;
-                HttpClient.getRange(url, 0, FIRST_BYTES - 1,
-                        "Mozilla/5.0 (Windows NT 10.0; Win64; x64)");
+                // An instance's link gets the app's own name (issue #29); YouTube's the browser's.
+                HttpClient.getRange(url, 0, FIRST_BYTES - 1, url.contains(".googlevideo.com/")
+                        ? "Mozilla/5.0 (Windows NT 10.0; Win64; x64)" : InvidiousLookup.USER_AGENT);
                 android.util.Log.i(TAG, "sound of " + videoId + " ready");
             } catch (Exception e) {
                 android.util.Log.i(TAG, "Could not get the sound of " + videoId + " ready: " + e);

@@ -8,13 +8,39 @@ android {
         applicationId "net.truehosting.ytproxy"
         minSdkVersion 9
         targetSdkVersion 33
-        versionCode 10
-        versionName "0.61"
+        versionCode 12
+        versionName "0.7"
     }
 
     compileOptions {
         sourceCompatibility JavaVersion.VERSION_1_8
         targetCompatibility JavaVersion.VERSION_1_8
+    }
+
+    // classic: the proxy as it always was, from Android 2.3 on.
+    // gecko: also carries GeckoView 118 (the last one for Android 4.1-4.4), a JavaScript engine
+    // the proxy runs YouTube's player script in, so the web client's own 360p file plays
+    // directly from YouTube instead of from an Invidious instance. Much bigger APK.
+    flavorDimensions "engine"
+    productFlavors {
+        classic {
+            dimension "engine"
+        }
+        gecko {
+            dimension "engine"
+            minSdkVersion 16
+            versionNameSuffix "-gecko"
+        }
+    }
+
+    // One APK per CPU for the gecko flavor (GeckoView is ~50 MB per architecture).
+    splits {
+        abi {
+            enable gradle.startParameter.taskNames.any { it.toLowerCase().contains("gecko") }
+            reset()
+            include 'armeabi-v7a', 'arm64-v8a', 'x86', 'x86_64'
+            universalApk false
+        }
     }
 
     buildTypes {
@@ -27,4 +53,8 @@ android {
 dependencies {
     implementation 'org.nanohttpd:nanohttpd:2.3.1'
     implementation 'org.conscrypt:conscrypt-android:2.5.2'
+    geckoImplementation('org.mozilla.geckoview:geckoview:118.0.20231009140911') {
+        exclude module: 'snakeyaml' // the bundled one does not run on old Android
+    }
+    geckoImplementation 'org.yaml:snakeyaml:1.26:android'
 }

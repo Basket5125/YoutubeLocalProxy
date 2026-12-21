@@ -39,6 +39,8 @@ public class ProxyService extends Service {
             stopSelf();
             return;
         }
+        // The gecko flavor's JavaScript engine, which signs the web client's links.
+        JsEngines.start(this, config);
         int port = config.getInt("port", 8080);
         listeningPort = port;
 

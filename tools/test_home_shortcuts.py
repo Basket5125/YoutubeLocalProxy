@@ -65,6 +65,7 @@ class HomeShortcutsCheck {
         List<ChannelEndpoint.Post> posts = new ArrayList<>();
         List<InnertubeEndpoint.Video> subscriptionVideos = new ArrayList<>();
         List<String[]> channels = new ArrayList<>();
+        String continuation;
     }
     static class ChannelEndpoint { static class Post {} }
     static class HomePosts {
