@@ -848,6 +848,12 @@ public class YoutubeiEndpoint implements Endpoint {
             if (token != null && POST_SORT_TOKEN.equals(token[0])) {
                 return postDetailPage(token[2], 0, config, true);
             }
+            if (token != null && "cl".equals(token[0]) && YoutubeiResponses.isClient143853()
+                    && YouTubeAuth.signedIn() && token[2].matches("[0-2]:[01]")) {
+                return protobuf(YoutubeiResponses.nativeChannelList(
+                        InnertubeEndpoint.subscribedChannels(config), token[2].charAt(0) - '0',
+                        token[2].endsWith(":1"), true));
+            }
             return browseContinuation(request.getContinuation(), config, context);
         }
         if ("FEpost_detail".equals(id) && YoutubeiResponses.isClient143853()) {
@@ -1127,6 +1133,14 @@ public class YoutubeiEndpoint implements Endpoint {
         }
         if (id.equals(YoutubeiResponses.ALL_CHANNELS) && YouTubeAuth.signedIn()) {
             // "ALL" of the Subscriptions bar: every subscribed channel.
+            if (YoutubeiResponses.isClient143853()) {
+                String params = request.getParams();
+                boolean selection = params.matches("vtpchannels:[0-2]:[01]");
+                return protobuf(YoutubeiResponses.nativeChannelList(
+                        InnertubeEndpoint.subscribedChannels(config),
+                        selection ? params.charAt("vtpchannels:".length()) - '0' : 0,
+                        selection && params.endsWith(":1"), false));
+            }
             return protobuf(YoutubeiResponses.channelList(id, YoutubeiResponses.tr("Subscriptions"),
                     InnertubeEndpoint.subscribedChannels(config)));
         }

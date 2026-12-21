@@ -2015,6 +2015,92 @@ final class YoutubeiResponses {
         return about;
     }
 
+    /** The 2019 client's channel_list_item and mysubs_content_filter, not channel cards. */
+    static byte[] nativeChannelList(List<String[]> channels, int sort, boolean manage, boolean reload) {
+        List<String[]> ordered = new java.util.ArrayList<String[]>(channels);
+        if (sort == 1) {
+            java.util.Collections.sort(ordered, new java.util.Comparator<String[]>() {
+                @Override public int compare(String[] a, String[] b) {
+                    return Boolean.compare(channelHasNewContent(b), channelHasNewContent(a));
+                }
+            });
+        } else if (sort == 2) {
+            final java.text.Collator collator = java.text.Collator.getInstance();
+            java.util.Collections.sort(ordered, new java.util.Comparator<String[]>() {
+                @Override public int compare(String[] a, String[] b) {
+                    return collator.compare(a[1], b[1]);
+                }
+            });
+        }
+        com.viitube.proxy.proto.ProtoWriter list = new com.viitube.proxy.proto.ProtoWriter();
+        list.writeBytes(1, rawField(117271479, channelListFilter(sort, manage)));
+        com.viitube.proxy.proto.ProtoWriter section = new com.viitube.proxy.proto.ProtoWriter();
+        for (String[] channel : ordered) {
+            com.viitube.proxy.proto.ProtoWriter row = new com.viitube.proxy.proto.ProtoWriter();
+            row.writeMessage(1, browseRuns(channel[1]));
+            row.writeMessage(2, browseThumbnails(avatarOrDefault(channel[2]), 88, 88));
+            row.writeMessage(3, browseNavigation(channel[0], null, "/channel/" + channel[0]));
+            com.viitube.proxy.proto.ProtoWriter status = new com.viitube.proxy.proto.ProtoWriter();
+            status.writeInt32(1, channelHasNewContent(channel) ? 1 : 0);
+            row.writeBytes(8, status.toByteArray());
+            row.writeString(12, channel[0]);
+            if (manage) {
+                VideoListProto.SubscribeButtonData.SubContents.SubAction action =
+                        new VideoListProto.SubscribeButtonData.SubContents.SubAction().addSubscr2(
+                                new VideoListProto.SubscribeButtonData.SubContents.SubAction.Sub2()
+                                        .setId(channel[0]).setParams("c"));
+                row.writeBytes(11, rawField(65153809,
+                        channelListButton(tr("UNSUBSCRIBE"), action.toByteArray())));
+            }
+            section.writeBytes(1, rawField(48694381, row.toByteArray()));
+        }
+        list.writeBytes(1, rawField(50195462, section.toByteArray()));
+        if (reload) return rawField(10, rawField(49399797, list.toByteArray()));
+        com.viitube.proxy.proto.ProtoWriter tab = new com.viitube.proxy.proto.ProtoWriter();
+        tab.writeString(1, ALL_CHANNELS);
+        tab.writeString(2, tr("Channel list"));
+        tab.writeBool(3, true);
+        tab.writeBytes(4, rawField(49399797, list.toByteArray()));
+        com.viitube.proxy.proto.ProtoWriter response = new com.viitube.proxy.proto.ProtoWriter();
+        response.writeRawBytes(browseRoot().toByteArray());
+        response.writeBytes(9, rawField(58173949, rawField(1, rawField(58174010, tab.toByteArray()))));
+        response.writeMessage(13, textHeader(tr("Channel list")));
+        return response.toByteArray();
+    }
+
+    private static boolean channelHasNewContent(String[] channel) {
+        return channel.length > 3 && "1".equals(channel[3]);
+    }
+
+    private static byte[] channelListFilter(int selected, boolean manage) {
+        com.viitube.proxy.proto.ProtoWriter menu = new com.viitube.proxy.proto.ProtoWriter();
+        String[] labels = {"Most relevant", "New activity", "A-Z"};
+        for (int i = 0; i < labels.length; i++) {
+            com.viitube.proxy.proto.ProtoWriter item = new com.viitube.proxy.proto.ProtoWriter();
+            item.writeString(1, tr(labels[i]));
+            item.writeBool(2, i == selected);
+            com.viitube.proxy.proto.ProtoWriter continuation = new com.viitube.proxy.proto.ProtoWriter();
+            continuation.writeString(1, "vtp1|cl|0|" + i + ":" + (manage ? "1" : "0"));
+            item.writeBytes(3, rawField(60487319, continuation.toByteArray()));
+            menu.writeBytes(1, item.toByteArray());
+        }
+        com.viitube.proxy.proto.ProtoWriter filter = new com.viitube.proxy.proto.ProtoWriter();
+        filter.writeBytes(6, rawField(76818770, menu.toByteArray()));
+        filter.writeBytes(2, rawField(65153809, channelListButton(tr(manage ? "DONE" : "MANAGE"),
+                browseNavigation(ALL_CHANNELS, "vtpchannels:" + selected + ":" + (manage ? "0" : "1"),
+                        null).toByteArray())));
+        return filter.toByteArray();
+    }
+
+    private static byte[] channelListButton(String label, byte[] endpoint) {
+        com.viitube.proxy.proto.ProtoWriter button = new com.viitube.proxy.proto.ProtoWriter();
+        button.writeInt32(1, 13);
+        button.writeInt32(2, 1);
+        button.writeBytes(5, formattedBytes(label));
+        button.writeBytes(9, endpoint);
+        return button.toByteArray();
+    }
+
     /** A page listing channels ({id, name, avatar}), as cards opening them. */
     static byte[] channelList(String identifier, String title, List<String[]> channels) {
         VideoListProto.ItemSectionRenderer section = new VideoListProto.ItemSectionRenderer();

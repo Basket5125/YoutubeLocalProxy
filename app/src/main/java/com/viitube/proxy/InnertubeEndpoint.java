@@ -2323,7 +2323,8 @@ public class InnertubeEndpoint implements Endpoint {
                     avatar = thumbs.optJSONObject(thumbs.length() - 1).optString("url", "");
                     if (avatar.startsWith("//")) avatar = "https:" + avatar;
                 }
-                out.add(new String[]{id, name, avatar});
+                out.add(new String[]{id, name, avatar,
+                        entry.optBoolean("hasNewContent", false) ? "1" : "0"});
             }
         }
         java.util.Iterator<String> keys = object.keys();

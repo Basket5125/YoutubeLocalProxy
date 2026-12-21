@@ -308,6 +308,11 @@ These apps ignore two of the messages the 2015-2016 apps used, so they are answe
   present, independently of server settings. Removing that shortcut requires an APK change.
 - **Subscriptions channel bar.** Versions 13+ are sent larger channel pictures with names and
   an ALL button opening the subscriptions list. Older clients keep their existing channel bar.
+  On 14.38.53, ALL opens **Channel list** with compact native circular-avatar rows, a native
+  Most relevant / New activity / A-Z selector, and MANAGE / DONE controls. Most relevant keeps
+  YouTube's guide order; New activity puts channels marked `hasNewContent` first. Blue dots
+  use that same upstream flag (no synthetic unread activity). MANAGE exposes native unsubscribe
+  actions; other clients retain their existing channel cards.
   These renderer formats were verified against 14.38.53; rendering may differ in other versions.
 - **Search channel cards.** Version 14.38.53 receives subscriber and video counts when available,
   a subscribe button, and a menu for sharing the channel.
