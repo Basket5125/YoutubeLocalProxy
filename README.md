@@ -308,9 +308,6 @@ These apps ignore two of the messages the 2015-2016 apps used, so they are answe
   present, independently of server settings. Removing that shortcut requires an APK change.
 - **Subscriptions channel bar.** Versions 13+ are sent larger channel pictures with names and
   an ALL button opening the subscriptions list. Older clients keep their existing channel bar.
-  On 14.38.53, tapping a subscribed channel filters the feed to its uploads, with a native
-  VIEW CHANNEL button and further pages. The supplied APK's avatar renderer does not expose a
-  persistent selected-background field, so the blue selection backdrop is not reproduced.
   On 14.38.53, ALL opens **Channel list** with compact native circular-avatar rows, a native
   Most relevant / New activity / A-Z selector, and MANAGE / DONE controls. Most relevant keeps
   YouTube's guide order; New activity puts channels marked `hasNewContent` first. The blue dots

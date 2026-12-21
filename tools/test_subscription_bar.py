@@ -25,34 +25,17 @@ class YouTubeAuth {
     static final Set<String> read = new HashSet<String>();
     static boolean channelDotRead(String channel) { return read.contains(channel); }
 }
-class InnertubeEndpoint {
-    static class Video { String id; Video(String id) { this.id = id; } }
-}
 class SubscriptionBarCheck {
     static final String ALL_CHANNELS = "FEchannels";
     static final String CHANNEL_LIST_OPEN = "vtp-channel-list-open";
-    static final String SUBSCRIPTION_CHANNEL_PARAMS = "vtpsubchannel:";
     static final ThreadLocal<Integer> CLIENT_VERSION = new ThreadLocal<Integer>();
     static final ThreadLocal<String> CLIENT_VERSION_FULL = new ThreadLocal<String>();
     static String avatarOrDefault(String avatar) { return avatar.isEmpty() ? "default" : avatar; }
     static String tr(String text) { return text; }
-    static VideoListProto.Root.ResponseBody.SingleColumnBrowseResultsRenderer.Tabs.TabRenderer
-            .ContentEntry.ContentData.ContentActualData videoSections(
-                    List<InnertubeEndpoint.Video> videos, long now, boolean cards, Map<String, String> avatars) {
-        VideoListProto.ItemSectionRenderer section = new VideoListProto.ItemSectionRenderer();
-        for (InnertubeEndpoint.Video video : videos) {
-            section.addIcsContent(new VideoListProto.ItemSectionRenderer.IcsContents()
-                    .addMessage(new VideoListProto.MessageRenderer().setText(browseRuns(video.id))));
-        }
-        return new VideoListProto.Root.ResponseBody.SingleColumnBrowseResultsRenderer.Tabs.TabRenderer
-                .ContentEntry.ContentData.ContentActualData().addSection(section);
-    }
 """ + "\n".join(extract(s) for s in (
     "    static void setClientVersion(int major, String version) {",
-    "    static boolean isClient143853() {",
     "    static boolean useModernFeedLayout() {",
     "    private static com.viitube.proxy.proto.ChannelBarProto channelBar(",
-    "    static byte[] subscriptionChannelFeed(",
     "    static byte[] nativeChannelList(",
     "    private static boolean channelHasNewContent(",
     "    private static byte[] channelListSpacing(",
@@ -185,52 +168,8 @@ class SubscriptionBarCheck {
         check(firstStatus.readTag() == 8 && firstStatus.readInt32() == 1, "other dots stay visible");
         check(secondStatus.readTag() == 8 && secondStatus.readInt32() == 0, "visited dot stays hidden");
     }
-    static void filteredFeed() throws Exception {
-        String id = "UCabcdefghijklmnopqrstuv";
-        String[] channel = {id, "Creator", "avatar"};
-        List<String[]> channels = Collections.singletonList(channel);
-        setClientVersion(14, "14.38.53");
-        ProtoReader avatar = field(field(menu(channelBar(channels)), 1), 48474525);
-        ProtoReader dest = field(field(avatar, 3), 48687626);
-        check(dest.readTag() == 18 && dest.readString().equals("FEsubscriptions"), "filter route");
-        check(dest.readTag() == 26 && dest.readString().equals(SUBSCRIPTION_CHANNEL_PARAMS + id),
-              "selected channel in filter parameters");
-        List<InnertubeEndpoint.Video> videos = Arrays.asList(
-                new InnertubeEndpoint.Video("v1"), new InnertubeEndpoint.Video("v2"));
-        byte[] response = subscriptionChannelFeed(channel, channels, videos, Collections.emptyMap(),
-                0, "vtp1|sc|2|" + id, true);
-        VideoListProto.Root parsed = VideoListProto.Root.parseFrom(response);
-        VideoListProto.Root.ResponseBody.SingleColumnBrowseResultsRenderer.Tabs.TabRenderer tab =
-                parsed.getContents(0).getBrowseData(0).getTab(0).getTabRender(0);
-        check(tab.getTabTitle().equals("Creator") && tab.getTabIdentifier().equals("FEsubscriptions"),
-              "filtered native tab title");
-        ProtoReader data = field(field(field(field(field(reader(response), 9), 58173949), 1),
-                58174010), 4);
-        ProtoReader list = field(data, 49399797);
-        ProtoReader header = field(field(list, 1), 117271479);
-        ProtoReader button = field(field(header, 2), 65153809);
-        navigation(field(button, 9), id);
-        check(field(field(list, 1), 50195462) != null, "first filtered video");
-        check(field(field(list, 1), 50195462) != null, "second filtered video");
-        ProtoReader next = field(field(list, 2), 52047593);
-        check(next.readTag() == 10 && next.readString().equals("vtp1|sc|2|" + id), "next page");
-        check(field(list, 5) != null, "subscription channel bar retained");
-        response = subscriptionChannelFeed(channel, channels, Collections.emptyList(),
-                Collections.emptyMap(), 0, "", false);
-        check(field(field(reader(response), 10), 49399797) != null, "continuation shape");
-        response = subscriptionChannelFeed(channel, channels, Collections.emptyList(),
-                Collections.emptyMap(), 0, "", true);
-        data = field(field(field(field(field(reader(response), 9), 58173949), 1), 58174010), 4);
-        list = field(data, 49399797);
-        field(list, 1);
-        check(field(field(list, 1), 50195462) != null, "empty feed is explicit");
-        setClientVersion(14, "14.37.00");
-        avatar = field(field(menu(channelBar(channels)), 1), 48474525);
-        navigation(field(avatar, 3), id);
-    }
     public static void main(String[] args) throws Exception {
         channelLists();
-        filteredFeed();
         List<String[]> channels = new ArrayList<String[]>();
         channels.add(new String[]{"UC1", "Creator", "https://example.com/avatar"});
         setClientVersion(14, "14.38.53");
@@ -282,9 +221,6 @@ print("Subscription bar checks passed")
 
 assert 'YouTubeAuth.markChannelDotRead(channelId)' in endpoint
 assert 'YoutubeiResponses.CHANNEL_LIST_OPEN.equals(params)' in endpoint
-assert 'params.startsWith(YoutubeiResponses.SUBSCRIPTION_CHANNEL_PARAMS)' in endpoint
-assert 'if (selected == null) throw new java.io.IOException' in endpoint
-assert 'ChannelEndpoint.loadUploads(channelId, offset + PAGE_SIZE, config)' in endpoint
 assert '.remove("channel").remove("hidden_notifications").remove("read_channel_dots")' in auth
 
 

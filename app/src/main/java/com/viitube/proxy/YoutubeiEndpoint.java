@@ -854,10 +854,6 @@ public class YoutubeiEndpoint implements Endpoint {
                         InnertubeEndpoint.subscribedChannels(config), token[2].charAt(0) - '0',
                         token[2].endsWith(":1"), true));
             }
-            if (token != null && "sc".equals(token[0]) && YoutubeiResponses.isClient143853()
-                    && YouTubeAuth.signedIn()) {
-                return subscriptionChannelFeed(token[2], tokenOffset(token), config, false);
-            }
             return browseContinuation(request.getContinuation(), config, context);
         }
         if ("FEpost_detail".equals(id) && YoutubeiResponses.isClient143853()) {
@@ -1086,18 +1082,11 @@ public class YoutubeiEndpoint implements Endpoint {
             return protobuf(answer);
         }
         if (id.startsWith("FEsubscriptions") && YouTubeAuth.signedIn()) {
-            String params = request.getParams();
-            if (YoutubeiResponses.isClient143853()
-                    && params.startsWith(YoutubeiResponses.SUBSCRIPTION_CHANNEL_PARAMS)) {
-                return subscriptionChannelFeed(
-                        params.substring(YoutubeiResponses.SUBSCRIPTION_CHANNEL_PARAMS.length()),
-                        0, config, true);
-            }
             String key = "subscriptions_account_" + Integer.toHexString(YouTubeAuth.accountName().hashCode())
                     + (version >= YoutubeiResponses.PIVOT_BAR_VERSION ? "_v12" : "")
                     + feedCardCacheSuffix()
                     + (YoutubeiResponses.useModernFeedLayout()
-                            ? "_bar6_" + Integer.toHexString(YoutubeiResponses.tr("ALL").hashCode()) : "");
+                            ? "_bar5_" + Integer.toHexString(YoutubeiResponses.tr("ALL").hashCode()) : "");
             byte[] cached = cached(context, key, 5L * 60 * 1000);
             if (cached != null) return protobuf(cached);
             List<InnertubeEndpoint.Video> videos = InnertubeEndpoint.accountFeed("FEsubscriptions", 40, config);
@@ -1203,34 +1192,6 @@ public class YoutubeiEndpoint implements Endpoint {
         }
         android.util.Log.i(TAG, "No answer for browse id " + id);
         return protobuf(new byte[0]);
-    }
-
-    private NanoHTTPD.Response subscriptionChannelFeed(String channelId, int offset,
-            Config config, boolean first) throws Exception {
-        if (!channelId.matches("UC[A-Za-z0-9_-]{22}")) {
-            throw new java.io.IOException("Invalid subscription channel");
-        }
-        List<String[]> channels = InnertubeEndpoint.subscribedChannels(config);
-        String[] selected = null;
-        for (String[] channel : channels) {
-            if (channelId.equals(channel[0])) {
-                selected = channel;
-                break;
-            }
-        }
-        if (selected == null) throw new java.io.IOException("Subscription channel unavailable");
-        ChannelEndpoint.Uploads uploads = ChannelEndpoint.loadUploads(channelId, offset + PAGE_SIZE, config);
-        List<InnertubeEndpoint.Video> videos = slice(uploads.videos, offset, PAGE_SIZE);
-        for (InnertubeEndpoint.Video video : videos) {
-            if (video.channel.isEmpty()) video.channel = selected[1];
-            video.channelId = channelId;
-        }
-        boolean more = uploads.hasMore || uploads.videos.size() > offset + videos.size();
-        String next = nextToken("sc", offset, videos.size(), more, channelId);
-        java.util.Map<String, String> avatars = new java.util.HashMap<String, String>();
-        avatars.put(channelId, selected[2]);
-        return protobuf(YoutubeiResponses.subscriptionChannelFeed(
-                selected, channels, videos, avatars, System.currentTimeMillis(), next, first));
     }
 
     /** A page of the Videos tab sorted by popularity or oldest first. */
